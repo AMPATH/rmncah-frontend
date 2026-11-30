@@ -1,5 +1,5 @@
 import './IssueDetailPage.scss';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import type { FormEvent } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import { Button, DataTableSkeleton, InlineNotification, TextArea } from '@carbon/react';
@@ -59,23 +59,24 @@ function IssueEditPage() {
   const [showErrors, setShowErrors] = useState(false);
   const [busy, setBusy] = useState(false);
 
-  useEffect(() => {
-    if (issue) {
-      setValues({
-        dateOfBirth: issue.dateOfBirth ?? '',
-        gender: issue.gender ?? '',
-        causeOfDeath: issue.causeOfDeath ?? '',
-        periodOfDeath: issue.periodOfDeath ?? '',
-        gestationWeeks: issue.gestationWeeks ?? '',
-        daysPostpartum: issue.daysPostpartum ?? '',
-        dateOfDeath: issue.dateOfDeath ?? '',
-        dateOfNotification: issue.dateOfNotification ?? '',
-        dateOfAudit: issue.dateOfAudit ?? '',
-        contributingFactors: issue.contributingFactors ?? [],
-        comments: issue.comments ?? '',
-      });
-    }
-  }, [issue]);
+  // Fill the form once the issue has loaded (and again if it reloads).
+  const [filledFrom, setFilledFrom] = useState<typeof issue>(undefined);
+  if (issue && issue !== filledFrom) {
+    setFilledFrom(issue);
+    setValues({
+      dateOfBirth: issue.dateOfBirth ?? '',
+      gender: issue.gender ?? '',
+      causeOfDeath: issue.causeOfDeath ?? '',
+      periodOfDeath: issue.periodOfDeath ?? '',
+      gestationWeeks: issue.gestationWeeks ?? '',
+      daysPostpartum: issue.daysPostpartum ?? '',
+      dateOfDeath: issue.dateOfDeath ?? '',
+      dateOfNotification: issue.dateOfNotification ?? '',
+      dateOfAudit: issue.dateOfAudit ?? '',
+      contributingFactors: issue.contributingFactors ?? [],
+      comments: issue.comments ?? '',
+    });
+  }
 
   if (issuesData.loading || recommendationsData.loading) {
     return <DataTableSkeleton columnCount={2} rowCount={8} showHeader={false} showToolbar={false} />;
@@ -194,6 +195,8 @@ function IssueEditPage() {
                 causeOfDeath={values.causeOfDeath}
                 causeOptions={causeOptionsFor(causesData.data, issue.issueType)}
                 onCauseOfDeathChange={(value) => set('causeOfDeath', value)}
+                loading={causesData.loading}
+                loadFailed={causesData.failed}
               />
               <PeriodDetailFields
                 periodOfDeath={values.periodOfDeath}
