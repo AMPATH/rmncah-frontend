@@ -16,6 +16,8 @@ export interface CurrentUserValue {
   locations: Location[];
   scope: Set<string>;
   ready: boolean;
+  // The users or places could not be loaded, so who the person is in MPDSR is not known.
+  setupFailed: boolean;
   setCurrentUserId: (id: string) => void;
   reloadSetup: () => void;
 }
