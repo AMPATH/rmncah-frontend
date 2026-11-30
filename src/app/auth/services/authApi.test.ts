@@ -48,6 +48,19 @@ describe('authApi', () => {
     await expect(login(user.email, 'password1')).rejects.toMatchObject({ status: 0 });
   });
 
+  it('says the server cannot be reached when the proxy finds no backend', async () => {
+    mockFetch(new Response('', { status: 500 }));
+    await expect(login(user.email, 'password1')).rejects.toMatchObject({ status: 0, message: expect.stringContaining("Can't reach the server") });
+  });
+
+  it('keeps the server error message for a real backend error', async () => {
+    mockFetch(fail(500, 'Internal server error'));
+    await expect(login(user.email, 'password1')).rejects.toMatchObject({
+      status: 500,
+      message: 'Something went wrong on the server. Try again in a moment.',
+    });
+  });
+
   it('renews an expired access token and tries again', async () => {
     localStorage.setItem('rmncah.accessToken', 'a1');
     localStorage.setItem('rmncah.refreshToken', 'r1');
