@@ -21,6 +21,11 @@ describe('apiClient sign-in handling', () => {
     expect((fetchMock.mock.calls[0][1] as { headers: Headers }).headers.get('Authorization')).toBe('Bearer a1');
   });
 
+  it('says the server cannot be reached on a gateway error', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(new Response('Bad gateway', { status: 502 })));
+    await expect(apiGet('/issues')).rejects.toMatchObject({ status: 0, message: expect.stringContaining("Can't reach the server") });
+  });
+
   it('renews the token on a 401 and repeats the request', async () => {
     const fetchMock = vi
       .fn()
