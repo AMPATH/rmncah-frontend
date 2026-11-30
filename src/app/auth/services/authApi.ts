@@ -27,8 +27,8 @@ export interface AuthUser {
   mustChangePassword: boolean;
   // Sent by /auth/me (not by login): which session this browser is using.
   sessionId?: string;
-  // The user's roles. The backend does not send these yet (gap 3 in the backend review);
-  // until it does, the welcome page shows every programme.
+  // The user's roles, from GET /auth/me/access. Left out when the backend doesn't offer that
+  // yet; the welcome page then shows every programme.
   roles?: AuthRole[];
 }
 
@@ -125,7 +125,31 @@ export async function login(email: string, password: string): Promise<AuthUser> 
     body: JSON.stringify({ email, password }),
   });
   saveTokens(result.accessToken, result.refreshToken);
-  return result.user;
+  return withRoles(result.user);
+}
+
+// What GET /auth/me/access sends: platform roles, and the roles held at each place.
+interface MyAccess {
+  platform: { roles: AuthRole[] };
+  places: { roles: AuthRole[] }[];
+}
+
+export function rolesFrom(access: MyAccess): AuthRole[] {
+  const all = [...access.platform.roles, ...access.places.flatMap((place) => place.roles)];
+  return all.map(({ code, module }) => ({ code, module }));
+}
+
+// Adds the user's roles. If the backend can't say (an older backend without /auth/me/access),
+// the roles stay unknown and every programme is offered; the backend still checks each request.
+async function withRoles(user: AuthUser): Promise<AuthUser> {
+  // A new account must choose its own password and sign in again before it goes anywhere.
+  if (user.mustChangePassword) return user;
+  try {
+    const access = await callSignedIn<MyAccess>('/auth/me/access');
+    return { ...user, roles: rolesFrom(access) };
+  } catch {
+    return user;
+  }
 }
 
 let refreshing: Promise<boolean> | null = null;
@@ -190,7 +214,7 @@ export async function backendRequest<T>(path: string, init: RequestInit = {}): P
 export async function loadCurrentUser(): Promise<AuthUser | null> {
   if (!getRefreshToken()) return null;
   try {
-    return await callSignedIn<AuthUser>('/auth/me');
+    return await withRoles(await callSignedIn<AuthUser>('/auth/me'));
   } catch (error) {
     if (error instanceof AuthError && error.status === 401) {
       clearTokens();

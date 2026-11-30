@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { changePassword, loadCurrentUser, login, logout, refreshAccessToken } from './authApi';
+import { changePassword, loadCurrentUser, login, logout, refreshAccessToken, rolesFrom } from './authApi';
 
 const user = {
   id: '1',
@@ -33,6 +33,30 @@ describe('authApi', () => {
     expect((await login(user.email, 'password1')).firstName).toBe('Test');
     expect(localStorage.getItem('rmncah.accessToken')).toBe('a1');
     expect(localStorage.getItem('rmncah.refreshToken')).toBe('r1');
+  });
+
+  it('adds the roles the backend says the user holds', async () => {
+    const access = {
+      modules: ['MPDSR'],
+      platform: { roles: [], permissions: [] },
+      places: [{ roles: [{ code: 'FACILITY_REPORTER', name: 'Facility Reporter', module: 'MPDSR' }] }],
+    };
+    const fetchMock = mockFetch(ok({ ...tokens(1), user }), ok(access));
+    expect((await login(user.email, 'password1')).roles).toEqual([{ code: 'FACILITY_REPORTER', module: 'MPDSR' }]);
+    expect(fetchMock.mock.calls[1][0]).toContain('/auth/me/access');
+  });
+
+  it('leaves the roles unknown when the backend has no access endpoint', async () => {
+    mockFetch(ok({ ...tokens(1), user }), fail(404, 'Cannot GET /api/auth/me/access'));
+    expect((await login(user.email, 'password1')).roles).toBeUndefined();
+  });
+
+  it('collects platform roles and the roles held at every place', () => {
+    const roles = rolesFrom({
+      platform: { roles: [{ code: 'SYSTEM_ADMIN', module: 'PLATFORM' }] },
+      places: [{ roles: [{ code: 'MENTOR', module: 'EMONC' }] }, { roles: [{ code: 'CHA', module: 'MPDSR' }] }],
+    });
+    expect(roles.map((role) => role.code)).toEqual(['SYSTEM_ADMIN', 'MENTOR', 'CHA']);
   });
 
   it('shows the first validation detail from the backend', async () => {

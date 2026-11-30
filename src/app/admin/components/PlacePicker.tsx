@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ComboBox, InlineNotification } from '@carbon/react';
+import { ComboBox } from '@carbon/react';
 import {
   listCommunityUnits,
   listCounties,
@@ -16,7 +16,8 @@ interface Props {
 }
 
 // Loads a list when its parent is chosen. Lists for an earlier parent are not shown.
-function usePlaces(parentId: string | null, load: (id: string) => Promise<Place[]>) {
+// Gives null until the list for the current parent has loaded.
+function usePlaces(parentId: string | null, load: (id: string) => Promise<Place[]>): Place[] | null {
   const [loaded, setLoaded] = useState<{ parentId: string; places: Place[] } | null>(null);
   useEffect(() => {
     if (parentId === null) return;
@@ -34,22 +35,39 @@ function usePlaces(parentId: string | null, load: (id: string) => Promise<Place[
     // load is a stable module function.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [parentId]);
-  return parentId !== null && loaded?.parentId === parentId ? loaded.places : [];
+  return parentId !== null && loaded?.parentId === parentId ? loaded.places : null;
 }
 
 const ROOT = 'root';
 
+interface PlaceSelectProps {
+  id: string;
+  label: string;
+  places: Place[] | null;
+  // Shown when the list has loaded and is empty.
+  emptyText: string;
+  value: string;
+  onPick: (id: string) => void;
+}
+
+function placeholderFor(label: string, places: Place[] | null, emptyText: string) {
+  if (places === null) return 'Nothing to choose';
+  if (places.length === 0) return emptyText;
+  return `Type or choose a ${label.toLowerCase()}`;
+}
+
 // A list you can type into, so long facility lists stay usable.
-function PlaceSelect({ id, label, places, value, onPick }: { id: string; label: string; places: Place[]; value: string; onPick: (id: string) => void }) {
+function PlaceSelect({ id, label, places, emptyText, value, onPick }: PlaceSelectProps) {
+  const items = places ?? [];
   return (
     <ComboBox<Place>
       id={id}
       titleText={label}
-      placeholder={places.length === 0 ? 'Nothing to choose' : `Type or choose a ${label.toLowerCase()}`}
-      items={places}
+      placeholder={placeholderFor(label, places, emptyText)}
+      items={items}
       itemToString={(place) => place?.name ?? ''}
-      selectedItem={places.find((place) => place.id === value) ?? null}
-      disabled={places.length === 0}
+      selectedItem={items.find((place) => place.id === value) ?? null}
+      disabled={items.length === 0}
       shouldFilterItem={({ item, inputValue }) => item.name.toLowerCase().includes((inputValue ?? '').toLowerCase())}
       onChange={({ selectedItem }) => onPick(selectedItem?.id ?? '')}
     />
@@ -71,7 +89,6 @@ function PlacePicker({ level, onChange }: Props) {
   const chosen: Record<OrgLevel, string> = {
     COUNTY: countyId,
     SUB_COUNTY: subCountyId,
-    PCN: '',
     FACILITY: facilityId,
     COMMUNITY: unitId,
   };
@@ -83,24 +100,13 @@ function PlacePicker({ level, onChange }: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [level, placeId]);
 
-  if (level === 'PCN') {
-    return (
-      <InlineNotification
-        kind="info"
-        lowContrast
-        hideCloseButton
-        title="PCN roles can't be given yet"
-        subtitle="The backend has no list of PCNs to choose from."
-      />
-    );
-  }
-
   return (
     <div className="place-picker">
       <PlaceSelect
         id="place-county"
         label="County"
         places={counties}
+        emptyText="No counties yet"
         value={countyId}
         onPick={(id) => {
           setCountyId(id);
@@ -114,6 +120,7 @@ function PlacePicker({ level, onChange }: Props) {
           id="place-sub-county"
           label="Sub-county"
           places={subCounties}
+          emptyText="No sub-counties in this county yet"
           value={subCountyId}
           onPick={(id) => {
             setSubCountyId(id);
@@ -127,6 +134,7 @@ function PlacePicker({ level, onChange }: Props) {
           id="place-facility"
           label="Facility"
           places={facilities}
+          emptyText="No facilities in this sub-county yet"
           value={facilityId}
           onPick={(id) => {
             setFacilityId(id);
@@ -135,7 +143,14 @@ function PlacePicker({ level, onChange }: Props) {
         />
       )}
       {level === 'COMMUNITY' && (
-        <PlaceSelect id="place-unit" label="Community unit" places={units} value={unitId} onPick={setUnitId} />
+        <PlaceSelect
+          id="place-unit"
+          label="Community unit"
+          places={units}
+          emptyText="No community units at this facility yet"
+          value={unitId}
+          onPick={setUnitId}
+        />
       )}
     </div>
   );
