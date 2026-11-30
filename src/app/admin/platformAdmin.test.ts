@@ -16,7 +16,6 @@ const org = (over: Partial<OrgAssignment> = {}): OrgAssignment => ({
   level: 'FACILITY',
   countyId: null,
   subCountyId: null,
-  pcnId: null,
   facilityId: 'f1',
   communityUnitId: null,
   startDate: '2026-01-01',
@@ -61,7 +60,9 @@ describe('heldRoles', () => {
 describe('levelOfRole', () => {
   it('knows the place each role covers', () => {
     expect(levelOfRole('CHP')).toBe('COMMUNITY');
-    expect(levelOfRole('PCN_COORDINATOR')).toBe('PCN');
+    expect(levelOfRole('CHA')).toBe('COMMUNITY');
+    expect(levelOfRole('PCN_COORDINATOR')).toBe('FACILITY');
+    expect(levelOfRole('PROGRAM_LEAD')).toBe('COUNTY');
     expect(levelOfRole('SYSTEM_ADMIN')).toBeNull();
   });
 });
