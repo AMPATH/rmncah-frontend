@@ -24,8 +24,8 @@ function sameEmail(a: string | undefined, b: string) {
 
 export function CurrentUserProvider({ children }: { children: ReactNode }) {
   const { state } = useAuth();
-  const { data: users, loading, reload: reloadUsers } = useApiData<User[]>(getUsers, []);
-  const { data: locations, reload: reloadLocations } = useApiData(getLocations, []);
+  const { data: users, loading, failed: usersFailed, reload: reloadUsers } = useApiData<User[]>(getUsers, []);
+  const { data: locations, failed: locationsFailed, reload: reloadLocations } = useApiData(getLocations, []);
   const [actingAsId, setStoredId] = useState(readStoredId);
 
   // The MPDSR user is the person who signed in, matched by email.
@@ -63,6 +63,7 @@ export function CurrentUserProvider({ children }: { children: ReactNode }) {
         locations,
         scope,
         ready: !loading,
+        setupFailed: usersFailed || locationsFailed,
         setCurrentUserId,
         reloadSetup,
       }}
