@@ -123,6 +123,8 @@ function ReviewCasePage() {
       issue={issue}
       recommendations={recommendations}
       causeOptions={causeOptionsFor(causesData.data, issue.issueType)}
+      causesLoading={causesData.loading}
+      causesFailed={causesData.failed}
       userId={currentUser!.id}
       users={users}
       locations={locations}
@@ -182,12 +184,14 @@ interface ReviewFormProps {
   issue: StoredIssue;
   recommendations: StoredRecommendation[];
   causeOptions: string[];
+  causesLoading: boolean;
+  causesFailed: boolean;
   userId: string;
   users: ReturnType<typeof useCurrentUser>['users'];
   locations: ReturnType<typeof useCurrentUser>['locations'];
 }
 
-function ReviewForm({ issue, recommendations, causeOptions, userId, users, locations }: ReviewFormProps) {
+function ReviewForm({ issue, recommendations, causeOptions, causesLoading, causesFailed, userId, users, locations }: ReviewFormProps) {
   const delayData = useApiData(getDelayLevels, emptyDelayLevels);
   const navigate = useNavigate();
   const today = getToday();
@@ -484,6 +488,8 @@ function ReviewForm({ issue, recommendations, causeOptions, userId, users, locat
                       causeOfDeath={finalCause}
                       causeOptions={causeOptions}
                       onCauseOfDeathChange={setFinalCause}
+                      loading={causesLoading}
+                      loadFailed={causesFailed}
                     />
                     {showErrors && causeOptions.length > 0 && finalCause === '' && (
                       <p className="review-case__error">Choose the final cause of death</p>
