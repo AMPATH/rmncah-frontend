@@ -1,9 +1,11 @@
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { Button, ClickableTile, InlineNotification, Theme } from '@carbon/react';
 import { ArrowRight } from '@carbon/icons-react';
 import { useAuth } from '../auth/hooks/useAuth';
 import { canOpenProgramme } from '../auth/utils/programmeAccess';
 import type { ProgrammeModule } from '../auth/services/authApi';
+import { canManageUsers } from '../admin/services/platformApi';
 import './ProgrammeSelectPage.scss';
 
 const programmes: { path: string; name: string; fullName: string; description: string; code: string; module: ProgrammeModule }[] = [
@@ -33,6 +35,17 @@ function ProgrammeSelectPage() {
   const user = state.status === 'signedIn' ? state.user : null;
   const firstName = user?.firstName ?? '';
   const available = programmes.filter((programme) => canOpenProgramme(user, programme.module));
+  const [isAdmin, setIsAdmin] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    void canManageUsers().then((result) => {
+      if (!cancelled) setIsAdmin(result);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   return (
     <Theme theme="g10" className="programme-select">
@@ -99,6 +112,11 @@ function ProgrammeSelectPage() {
           <p>Maternal and Newborn Health Programmes</p>
           <p>AMPATH</p>
           <span className="programme-select__account">
+            {isAdmin && (
+              <Button kind="ghost" size="sm" onClick={() => navigate('/platform/users')}>
+                Manage users
+              </Button>
+            )}
             <Button kind="ghost" size="sm" onClick={() => navigate('/change-password')}>
               Change password
             </Button>
