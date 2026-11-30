@@ -29,6 +29,13 @@ export default defineConfig({
         target: 'http://localhost:3000',
       },
 
+      // Platform administration (users, roles, places) on the real backend. MPDSR still has its
+      // own /api/users in db.json, so these use /backend, which becomes /api on the backend.
+      '/backend': {
+        target: 'http://localhost:3000',
+        rewrite: (path) => path.replace(/^\/backend/, '/api'),
+      },
+
       // MPDSR and other programme data — db.json
       '/api': {
         target: 'http://localhost:3001',
