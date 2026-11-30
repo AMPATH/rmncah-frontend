@@ -14,6 +14,10 @@ import ContributingFactors from '../components/log-issue/ContributingFactors';
 import DateFields from '../components/log-issue/DateFields';
 import PeriodDetailFields from '../components/log-issue/PeriodDetailFields';
 import PersonFields from '../components/log-issue/PersonFields';
+import BirthOutcomeField from '../components/log-issue/BirthOutcomeField';
+import NearMissFields from '../components/log-issue/NearMissFields';
+import { emptyNearMiss } from '../types/nearMiss.types';
+import { nearMissProblems } from '../utils/nearMiss';
 import { getIssues, getStoredRecommendations } from '../services/issueService';
 import type { StoredIssue, StoredRecommendation } from '../services/issueService';
 import { editIssue, issueDifferences } from '../services/issueEditService';
@@ -75,6 +79,8 @@ function IssueEditPage() {
       dateOfAudit: issue.dateOfAudit ?? '',
       contributingFactors: issue.contributingFactors ?? [],
       comments: issue.comments ?? '',
+      ...(issue.issueType === 'perinatal' ? { birthOutcome: issue.birthOutcome ?? '' } : {}),
+      ...(issue.issueType === 'near-miss' ? { nearMiss: { ...emptyNearMiss, ...issue.nearMiss } } : {}),
     });
   }
 
@@ -102,6 +108,9 @@ function IssueEditPage() {
   const isDeath = issue.issueType !== 'near-miss';
   const isPerinatal = issue.issueType === 'perinatal';
   const differences = issueDifferences(issue, values);
+  // Older cases may not have these yet; they are needed before the case can go to the backend.
+  const birthOutcomeMissing = isPerinatal && !values.birthOutcome;
+  const nearMissInvalid = values.nearMiss !== undefined && Object.keys(nearMissProblems(values.nearMiss, today)).length > 0;
 
   const dateProblem =
     values.dateOfDeath !== '' && values.dateOfBirth !== '' && values.dateOfDeath < values.dateOfBirth
@@ -151,11 +160,14 @@ function IssueEditPage() {
 
   function handleSave(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (reason.trim() === '' || dateProblem !== '') {
+    if (reason.trim() === '' || dateProblem !== '' || birthOutcomeMissing || nearMissInvalid) {
       setShowErrors(true);
       return;
     }
-    run(() => editIssue(issue!, currentUser!.id, values, reason.trim()), 'Issue updated');
+    const changes = values.nearMiss
+      ? { ...values, nearMiss: { ...values.nearMiss, clinicalSummary: values.nearMiss.clinicalSummary.trim() } }
+      : values;
+    run(() => editIssue(issue!, currentUser!.id, changes, reason.trim()), 'Issue updated');
   }
 
   return (
@@ -187,6 +199,28 @@ function IssueEditPage() {
             onDateOfBirthChange={(value) => set('dateOfBirth', value)}
             onGenderChange={(value) => set('gender', value)}
           />
+
+          {isPerinatal && (
+            <BirthOutcomeField
+              birthOutcome={values.birthOutcome ?? ''}
+              showErrors={showErrors}
+              onChange={(value) => set('birthOutcome', value)}
+            />
+          )}
+
+          {values.nearMiss && (
+            <>
+              <h2 className="form-section-title">Near miss</h2>
+              <NearMissFields
+                info={values.nearMiss}
+                today={today}
+                showErrors={showErrors}
+                onChange={(changes) =>
+                  setValues((current) => ({ ...current, nearMiss: { ...(current.nearMiss ?? emptyNearMiss), ...changes } }))
+                }
+              />
+            </>
+          )}
 
           {isDeath && (
             <>
