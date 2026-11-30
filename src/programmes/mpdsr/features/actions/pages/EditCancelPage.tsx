@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import type { FormEvent } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import { Button, DataTableSkeleton, DatePicker, DatePickerInput, TextArea, TextInput } from '@carbon/react';
@@ -25,12 +25,13 @@ function EditCancelPage() {
   const [showErrors, setShowErrors] = useState(false);
   const [busy, setBusy] = useState(false);
 
-  useEffect(() => {
-    if (recommendation) {
-      setText(recommendation.text);
-      setDueDate(recommendation.dueDate);
-    }
-  }, [recommendation]);
+  // Fill the form once the recommendation has loaded (and again if it reloads).
+  const [filledFrom, setFilledFrom] = useState<typeof recommendation>(null);
+  if (recommendation && recommendation !== filledFrom) {
+    setFilledFrom(recommendation);
+    setText(recommendation.text);
+    setDueDate(recommendation.dueDate);
+  }
 
   if (loading) {
     return <DataTableSkeleton columnCount={2} rowCount={5} showHeader={false} showToolbar={false} />;

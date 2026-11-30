@@ -16,11 +16,12 @@ import EscalateForm from '../components/accept-escalate/EscalateForm';
 import type { EscalationAction } from '../types/action.types';
 import { useApiData } from '../../../hooks/useApiData';
 import { daysText, defaultEscalationMatrix, getEscalationMatrix } from '../../recommendations/services/escalationMatrix';
+import { responsiblePeople } from '../../issues/utils/responsiblePeople';
 
 function AcceptEscalatePage() {
   const { id: code = '' } = useParams();
   const navigate = useNavigate();
-  const { currentUser, users } = useCurrentUser();
+  const { currentUser, users, locations } = useCurrentUser();
   const { recommendation, issue, loading, failed } = useRecommendation(code);
   const { data: matrix } = useApiData(getEscalationMatrix, defaultEscalationMatrix);
 
@@ -30,9 +31,9 @@ function AcceptEscalatePage() {
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
 
-  const peopleAtLevel = users.filter(
-    (user) =>
-      user.level === targetLevel && user.role !== 'SYSTEM_ADMIN' && user.id !== currentUser?.id && user.active !== false
+  // Only people at the new level in the issue's county, never the person moving it.
+  const peopleAtLevel = responsiblePeople(users, locations, issue?.loggedAt ?? '', targetLevel).filter(
+    (user) => user.id !== currentUser?.id
   );
 
   function changeLevel(level: Level | '') {

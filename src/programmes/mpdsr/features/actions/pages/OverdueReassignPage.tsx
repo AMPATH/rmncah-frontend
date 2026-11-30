@@ -13,12 +13,13 @@ import RecommendationSummary from '../../recommendations/components/Recommendati
 import RecommendationNotFound from '../../recommendations/components/RecommendationNotFound';
 import OverdueRecord from '../components/overdue/OverdueRecord';
 import ReassignForm from '../components/overdue/ReassignForm';
+import { peopleInIssueCounty } from '../../issues/utils/responsiblePeople';
 
 function OverdueReassignPage() {
   const { id: code = '' } = useParams();
   const navigate = useNavigate();
-  const { currentUser, users, scope } = useCurrentUser();
-  const { recommendation, events, loading, failed } = useRecommendation(code);
+  const { currentUser, users, locations } = useCurrentUser();
+  const { recommendation, issue, events, loading, failed } = useRecommendation(code);
 
   const [newResponsiblePersonId, setNewResponsiblePersonId] = useState('');
   const [newCompletionDate, setNewCompletionDate] = useState('');
@@ -26,9 +27,9 @@ function OverdueReassignPage() {
   const [showErrors, setShowErrors] = useState(false);
   const [busy, setBusy] = useState(false);
 
-  const candidates = users.filter(
-    (user) =>
-      user.role !== 'SYSTEM_ADMIN' && user.active !== false && user.assignedLocations.some((place) => scope.has(place))
+  // Anyone working in the issue's county, at any level, except the person who let it go overdue.
+  const candidates = peopleInIssueCounty(users, locations, issue?.loggedAt ?? '').filter(
+    (user) => user.id !== recommendation?.responsiblePersonId
   );
 
   if (loading) {

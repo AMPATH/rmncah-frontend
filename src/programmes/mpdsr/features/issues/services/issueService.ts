@@ -12,6 +12,7 @@ import type {
   RecommendationStatus,
   Setting,
 } from '../types/issue.types';
+import type { BirthOutcome, NearMissInfo } from '../types/nearMiss.types';
 
 export interface NewIssue {
   setting: Setting | '';
@@ -29,6 +30,10 @@ export interface NewIssue {
   contributingFactors: string[];
   comments: string;
   loggedById?: string;
+  // Perinatal deaths only.
+  birthOutcome?: BirthOutcome | '';
+  // Near misses only.
+  nearMiss?: NearMissInfo;
 }
 
 export interface StoredIssue extends NewIssue {

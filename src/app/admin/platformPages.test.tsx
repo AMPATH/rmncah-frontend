@@ -1,0 +1,231 @@
+// @vitest-environment jsdom
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { createMemoryRouter, RouterProvider } from 'react-router';
+import { AuthContext, type AuthContextValue } from '../auth/context/AuthContext';
+import type { BackendRole, BackendUser, RoleAssignment } from './services/platformApi';
+
+vi.mock('./services/platformApi', () => ({
+  canManageUsers: vi.fn(),
+  listUsers: vi.fn(),
+  listRoles: vi.fn(),
+  listRoleAssignments: vi.fn(),
+  listOrgAssignments: vi.fn(),
+  getUser: vi.fn(),
+  roleAssignmentsOf: vi.fn(),
+  orgAssignmentsOf: vi.fn(),
+  createUser: vi.fn(),
+  updateUser: vi.fn(),
+  deactivateUser: vi.fn(),
+  restoreUser: vi.fn(),
+  resendInvitation: vi.fn(),
+  revokeRole: vi.fn(),
+  assignRole: vi.fn(),
+  listCounties: vi.fn(),
+  listSubCounties: vi.fn(),
+  listFacilities: vi.fn(),
+  listCommunityUnits: vi.fn(),
+}));
+
+import * as api from './services/platformApi';
+import { platformRoutes } from './routes';
+
+const mocked = vi.mocked(api);
+
+const user = (id: string, firstName: string, lastName: string, extra: Partial<BackendUser> = {}): BackendUser => ({
+  id,
+  firstName,
+  lastName,
+  email: `${firstName}.${lastName}@mpdsr.test`.toLowerCase().replace(/ /g, ''),
+  phoneNumber: null,
+  cadreId: null,
+  status: 'ACTIVE',
+  mustChangePassword: false,
+  lastLoginAt: null,
+  createdAt: '2026-11-01T08:00:00.000Z',
+  updatedAt: '2026-11-01T08:00:00.000Z',
+  ...extra,
+});
+
+const admin = user('me', 'Test', 'Admin');
+const reporter = user('u1', 'Test', 'Reporter 01');
+const roles: BackendRole[] = [
+  { id: 'r-admin', code: 'SYSTEM_ADMIN', name: 'System Administrator', description: null, module: 'PLATFORM' },
+  { id: 'r-rep', code: 'FACILITY_REPORTER', name: 'Facility Reporter', description: null, module: 'MPDSR' },
+  { id: 'r-lead', code: 'PROGRAM_LEAD', name: 'Program Lead', description: null, module: 'EMONC' },
+];
+const reporterRole: RoleAssignment = {
+  id: 'a1',
+  userId: 'u1',
+  roleId: 'r-rep',
+  organizationAssignmentId: 'o1',
+  assignedAt: '2026-11-01',
+  expiresAt: null,
+  revokedAt: null,
+  organizationAssignment: {
+    id: 'o1',
+    userId: 'u1',
+    level: 'FACILITY',
+    countyId: null,
+    subCountyId: null,
+    pcnId: null,
+    facilityId: 'f1',
+    communityUnitId: null,
+    startDate: '2026-11-01',
+    endDate: null,
+    facility: { id: 'f1', name: 'Huruma SCH' },
+  },
+};
+
+const auth: AuthContextValue = {
+  state: { status: 'signedIn', user: { ...admin, sessionId: 's1' } },
+  signIn: vi.fn(),
+  signOut: vi.fn(),
+  endSession: vi.fn(),
+  retry: vi.fn(),
+};
+
+function renderAt(path: string) {
+  const router = createMemoryRouter(platformRoutes, { initialEntries: [path] });
+  render(
+    <AuthContext.Provider value={auth}>
+      <RouterProvider router={router} />
+    </AuthContext.Provider>,
+  );
+  return router;
+}
+
+// Carbon's text inputs and lists measure themselves; jsdom has no ResizeObserver.
+globalThis.ResizeObserver ??= class {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+} as unknown as typeof ResizeObserver;
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  mocked.canManageUsers.mockResolvedValue(true);
+  mocked.listRoles.mockResolvedValue(roles);
+  mocked.listOrgAssignments.mockResolvedValue([]);
+  mocked.orgAssignmentsOf.mockResolvedValue([]);
+  mocked.listCounties.mockResolvedValue([]);
+});
+afterEach(cleanup);
+
+describe('users list', () => {
+  it('shows every user with their roles, and filters them', async () => {
+    mocked.listUsers.mockResolvedValue([admin, reporter]);
+    mocked.listRoleAssignments.mockResolvedValue([reporterRole]);
+    renderAt('/platform/users');
+
+    expect(await screen.findByText('Test Reporter 01')).toBeTruthy();
+    expect(screen.getByText('MPDSR: Facility Reporter')).toBeTruthy();
+    expect(screen.getByText('Showing 2 of 2 users')).toBeTruthy();
+
+    fireEvent.change(screen.getByPlaceholderText('Name, email or phone'), { target: { value: 'reporter' } });
+    expect(screen.getByText('Showing 1 of 2 users')).toBeTruthy();
+    expect(screen.queryByText('Test Admin')).toBeNull();
+  });
+
+  it('shows 20 users a page', async () => {
+    const many = Array.from({ length: 25 }, (_, index) => user(`u${index}`, 'Test', `User ${String(index + 1).padStart(2, '0')}`));
+    mocked.listUsers.mockResolvedValue(many);
+    mocked.listRoleAssignments.mockResolvedValue([]);
+    renderAt('/platform/users');
+
+    expect(await screen.findByText('Test User 01')).toBeTruthy();
+    expect(screen.queryByText('Test User 21')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Next page' }));
+    expect(screen.getByText('Test User 21')).toBeTruthy();
+  });
+
+  it('offers to try again when the users cannot be loaded', async () => {
+    mocked.listUsers.mockRejectedValueOnce(new Error('down')).mockResolvedValue([reporter]);
+    mocked.listRoleAssignments.mockResolvedValue([]);
+    renderAt('/platform/users');
+
+    expect(await screen.findByText("Couldn't load users")).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByText('Test Reporter 01')).toBeTruthy();
+  });
+
+  it('turns away someone who is not an administrator', async () => {
+    mocked.canManageUsers.mockResolvedValue(false);
+    renderAt('/platform/users');
+    expect(await screen.findByText('Only a system administrator can manage users.')).toBeTruthy();
+    expect(mocked.listUsers).not.toHaveBeenCalled();
+  });
+});
+
+describe('add user', () => {
+  it('checks the form, then creates the user and opens their page', async () => {
+    mocked.createUser.mockResolvedValue(user('u9', 'Test', 'Mentor 01'));
+    mocked.getUser.mockResolvedValue(user('u9', 'Test', 'Mentor 01', { status: 'PENDING' }));
+    mocked.roleAssignmentsOf.mockResolvedValue([]);
+    const router = renderAt('/platform/users/new');
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Add and send invitation' }));
+    expect(screen.getByText('Enter a first name.')).toBeTruthy();
+    expect(mocked.createUser).not.toHaveBeenCalled();
+
+    fireEvent.change(screen.getByLabelText('First name'), { target: { value: 'Test' } });
+    fireEvent.change(screen.getByLabelText('Last name'), { target: { value: 'Mentor 01' } });
+    fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'test.mentor01@mpdsr.test' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Add and send invitation' }));
+
+    await waitFor(() => expect(router.state.location.pathname).toBe('/platform/users/u9'));
+    expect(mocked.createUser).toHaveBeenCalledWith({
+      firstName: 'Test',
+      lastName: 'Mentor 01',
+      email: 'test.mentor01@mpdsr.test',
+      phoneNumber: '',
+    });
+    expect(await screen.findByText(/Invitation sent to/)).toBeTruthy();
+  });
+});
+
+describe('user page', () => {
+  beforeEach(() => {
+    mocked.getUser.mockResolvedValue(reporter);
+    mocked.roleAssignmentsOf.mockResolvedValue([reporterRole]);
+  });
+
+  it('asks before removing a role', async () => {
+    mocked.revokeRole.mockResolvedValue();
+    renderAt('/platform/users/u1');
+
+    expect(await screen.findByText(/Facility Reporter at Huruma SCH/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Remove Facility Reporter at Huruma SCH' }));
+    const dialog = screen.getByRole('dialog', { name: 'Remove Facility Reporter?' });
+    expect(mocked.revokeRole).not.toHaveBeenCalled();
+
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Remove' }));
+    await waitFor(() => expect(mocked.revokeRole).toHaveBeenCalledWith('a1'));
+  });
+
+  it('gives a programme-wide role without asking for a place', async () => {
+    mocked.assignRole.mockResolvedValue();
+    renderAt('/platform/users/u1');
+
+    fireEvent.change(await screen.findByLabelText('Programme'), { target: { value: 'EMONC' } });
+    fireEvent.change(screen.getByLabelText('Role'), { target: { value: 'r-lead' } });
+    expect(screen.getByText('This role covers the whole programme.')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Give role' }));
+    await waitFor(() => expect(mocked.assignRole).toHaveBeenCalledWith('u1', 'r-lead', null));
+  });
+
+  it('needs a place before giving a facility role', async () => {
+    renderAt('/platform/users/u1');
+    fireEvent.change(await screen.findByLabelText('Role'), { target: { value: 'r-rep' } });
+    expect(screen.getByText('This role covers one facility.')).toBeTruthy();
+    expect((screen.getByRole('button', { name: 'Give role' }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it('does not offer to deactivate your own account', async () => {
+    mocked.getUser.mockResolvedValue(admin);
+    mocked.roleAssignmentsOf.mockResolvedValue([]);
+    renderAt('/platform/users/me');
+    expect(await screen.findByText("This is your own account, so you can't deactivate it here.")).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Deactivate account' })).toBeNull();
+  });
+});

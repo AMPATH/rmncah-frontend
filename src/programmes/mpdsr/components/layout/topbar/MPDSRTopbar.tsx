@@ -21,12 +21,14 @@ import {
 } from '@carbon/react';
 import type { CarbonIconType } from '@carbon/icons-react';
 import {
+  Devices,
   DocumentAdd,
   Edit,
   Home,
   Location,
   Logout,
   Notification,
+  Password,
   Report,
   Time,
   Timer,
@@ -201,6 +203,30 @@ function HeaderContent({ isSideNavExpanded, onClickSideNavExpand }: HeaderConten
             View my profile
           </Button>
         )}
+
+        <Button
+          className="profile-panel__button"
+          kind="ghost"
+          renderIcon={Password}
+          onClick={() => {
+            setProfileOpen(false);
+            navigate('/change-password', { state: { from: location.pathname } });
+          }}
+        >
+          Change password
+        </Button>
+
+        <Button
+          className="profile-panel__button"
+          kind="ghost"
+          renderIcon={Devices}
+          onClick={() => {
+            setProfileOpen(false);
+            navigate('/sessions', { state: { from: location.pathname } });
+          }}
+        >
+          Signed-in devices
+        </Button>
 
         {/* Only in development (npm run dev): try the app as another user. */}
         {CAN_ACT_AS && (

@@ -1,6 +1,12 @@
 import { clearTokens, getAccessToken, getRefreshToken, saveTokens } from './authSession';
+import { serverUnreachable, UNREACHABLE_MESSAGE } from '../utils/serverReach';
 
 const BASE_URL = import.meta.env.VITE_API_BASE_URL ?? '/api';
+
+// The rest of the real backend (users, roles, places). While MPDSR still reads its own /api/users
+// and other lists from db.json, these go through their own prefix; the dev server sends /backend
+// to the backend's /api.
+const BACKEND_URL = import.meta.env.VITE_BACKEND_URL ?? '/backend';
 
 // Fired when the session can no longer be renewed, so the app sends the user to sign in.
 export const SESSION_ENDED_EVENT = 'rmncah:session-ended';
@@ -64,8 +70,14 @@ export class AuthError extends Error {
   }
 }
 
-// Calls the backend and returns the "data" part of its { success, data } reply.
-async function call<T>(path: string, init: RequestInit = {}, token?: string | null): Promise<T> {
+// The backend wraps every reply as { success, data, meta? }; meta is on paged lists.
+export interface Envelope<T> {
+  data: T;
+  meta?: { total: number; page: number; limit: number; totalPages: number };
+}
+
+// Calls the backend and returns its whole { success, data, meta } reply.
+async function callFull<T>(path: string, init: RequestInit = {}, token?: string | null, base = BASE_URL): Promise<Envelope<T>> {
   const headers = new Headers(init.headers);
   headers.set('Accept', 'application/json');
   if (init.body) headers.set('Content-Type', 'application/json');
@@ -73,19 +85,24 @@ async function call<T>(path: string, init: RequestInit = {}, token?: string | nu
 
   let response: Response;
   try {
-    response = await fetch(`${BASE_URL}${path}`, { ...init, headers });
+    response = await fetch(`${base}${path}`, { ...init, headers });
   } catch {
-    throw new AuthError(0, "Can't reach the server. Check your connection and try again.");
+    throw new AuthError(0, UNREACHABLE_MESSAGE);
   }
 
-  if (response.status === 204) return undefined as T;
+  if (response.status === 204) return { data: undefined as T };
 
-  let body: { data?: T; message?: string; details?: string[] } = {};
+  let body: { data?: T; meta?: Envelope<T>['meta']; message?: string; details?: string[] } = {};
+  let gotJson = false;
   try {
     body = await response.json();
+    gotJson = true;
   } catch {
     // No JSON body.
   }
+
+  // Status 0, like a failed fetch, so callers keep the session and offer to try again.
+  if (serverUnreachable(response.status, gotJson)) throw new AuthError(0, UNREACHABLE_MESSAGE);
 
   if (!response.ok) {
     const message =
@@ -94,7 +111,12 @@ async function call<T>(path: string, init: RequestInit = {}, token?: string | nu
         : body.details?.[0] ?? body.message ?? `Request failed (${response.status})`;
     throw new AuthError(response.status, message);
   }
-  return body.data as T;
+  return { data: body.data as T, meta: body.meta };
+}
+
+// Calls the backend and returns the "data" part of its reply.
+async function call<T>(path: string, init: RequestInit = {}, token?: string | null): Promise<T> {
+  return (await callFull<T>(path, init, token)).data;
 }
 
 export async function login(email: string, password: string): Promise<AuthUser> {
@@ -145,6 +167,22 @@ async function callSignedIn<T>(path: string, init: RequestInit = {}): Promise<T>
     if (!(error instanceof AuthError) || error.status !== 401) throw error;
     if (!(await refreshAccessToken())) throw error;
     return call<T>(path, init, getAccessToken());
+  }
+}
+
+// For other parts of the app (such as platform administration) that call the backend as the
+// signed-in user. Renews the token once on a 401; if it can't, the session ends and the app
+// sends the user to sign in.
+export async function backendRequest<T>(path: string, init: RequestInit = {}): Promise<Envelope<T>> {
+  try {
+    return await callFull<T>(path, init, getAccessToken(), BACKEND_URL);
+  } catch (error) {
+    if (!(error instanceof AuthError) || error.status !== 401) throw error;
+    if (!(await refreshAccessToken())) {
+      endSessionHere();
+      throw error;
+    }
+    return callFull<T>(path, init, getAccessToken(), BACKEND_URL);
   }
 }
 

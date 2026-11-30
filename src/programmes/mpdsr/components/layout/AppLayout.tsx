@@ -9,14 +9,20 @@ import { useCurrentUser } from '../../context/currentUserContext';
 import { canAny } from '../../auth/permissions';
 import { permissionsForPath } from '../../auth/pageAccess';
 import NoAccess from './NoAccess';
+import ApiErrorNotice from '../shared/ApiErrorNotice';
 import './AppLayout.scss';
 
 const pagesWithOwnBackButton = ['/issues/new', '/mpdsr'];
 
 function GuardedPage() {
   const { pathname } = useLocation();
-  const { currentUser, ready } = useCurrentUser();
+  const { currentUser, ready, setupFailed, reloadSetup } = useCurrentUser();
   const needed = permissionsForPath(pathname);
+
+  // Without the user list, "no MPDSR role" would be wrong: say the server can't be reached.
+  if (ready && setupFailed) {
+    return <ApiErrorNotice onRetry={reloadSetup} />;
+  }
 
   if (ready && currentUser === null) {
     return <NoAccess noRole />;

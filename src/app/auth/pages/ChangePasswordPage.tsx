@@ -1,16 +1,18 @@
 import { useState, type FormEvent } from 'react';
-import { Link } from 'react-router';
+import { Link, useLocation } from 'react-router';
 import { Button, Form, InlineNotification, PasswordInput } from '@carbon/react';
 import { AuthError, changePassword } from '../services/authApi';
 import { useAuth } from '../hooks/useAuth';
 import NewPasswordFields from '../components/NewPasswordFields';
 import { newPasswordProblem } from '../utils/passwordRules';
 import AuthLayout from '../components/AuthLayout';
+import { backPath } from '../utils/backPath';
 
 
 function ChangePasswordPage() {
   const { state, signOut, endSession } = useAuth();
   const forced = state.status === 'signedIn' && state.user.mustChangePassword;
+  const back = backPath(useLocation().state);
 
   const [current, setCurrent] = useState('');
   const [password, setPassword] = useState('');
@@ -97,7 +99,7 @@ function ChangePasswordPage() {
             Sign out
           </Button>
         ) : (
-          <Link to="/" className="login__link">
+          <Link to={back} className="login__link">
             Cancel
           </Link>
         )}

@@ -5,7 +5,7 @@ import { useCurrentUser } from '../../../context/currentUserContext';
 import type { Location, LocationType } from '../../../auth/locations';
 import { showToast } from '../../../components/shared/toast/toast';
 import { createLocation } from '../services/adminService';
-import { parentTypeOf, placeTypeLabels } from '../utils/roleRules';
+import { parentTypesOf, placeTypeLabels } from '../utils/roleRules';
 import '../admin.scss';
 
 const placeTypes = Object.keys(placeTypeLabels) as LocationType[];
@@ -39,8 +39,9 @@ function PlacesPage() {
   const [showErrors, setShowErrors] = useState(false);
   const [busy, setBusy] = useState(false);
 
-  const parentType = type === '' ? '' : parentTypeOf[type];
-  const parentChoices = locations.filter((location) => location.type === parentType);
+  const parentTypes = type === '' ? [] : parentTypesOf[type];
+  const parentWords = parentTypes.map((parentType) => placeTypeLabels[parentType].toLowerCase()).join(' or ');
+  const parentChoices = locations.filter((location) => parentTypes.includes(location.type));
   const usersPerPlace: Record<string, number> = {};
   for (const user of users) {
     for (const place of user.assignedLocations) {
@@ -50,7 +51,7 @@ function PlacesPage() {
 
   const nameTaken = locations.some((location) => location.name.toLowerCase() === name.trim().toLowerCase());
   const nameError = name.trim() === '' ? 'Enter the name' : nameTaken ? 'A location with this name already exists' : '';
-  const parentError = parentType !== '' && parent === '' ? `Choose the ${placeTypeLabels[parentType].toLowerCase()} it belongs to` : '';
+  const parentError = parentTypes.length > 0 && parent === '' ? `Choose the ${parentWords} it belongs to` : '';
 
   function changeType(value: LocationType | '') {
     setType(value);
@@ -84,8 +85,8 @@ function PlacesPage() {
         <div>
           <h1>Locations</h1>
           <p className="page-subtitle">
-            Counties, sub-counties, facilities and community units. Users see records at their locations and
-            everything under them.
+            Counties, sub-counties, PCNs, facilities and community units. Users see records at their locations
+            and everything under them.
           </p>
         </div>
       </div>
@@ -117,19 +118,23 @@ function PlacesPage() {
             ))}
           </Select>
 
-          {parentType !== '' && (
+          {parentTypes.length > 0 && (
             <Select
               id="placeParent"
-              labelText={`Belongs to (${placeTypeLabels[parentType].toLowerCase()})`}
+              labelText={`Belongs to (${parentWords})`}
               value={parent}
               onChange={(event) => setParent(event.target.value)}
               invalid={showErrors && parentError !== ''}
               invalidText={parentError}
-              helperText={parentChoices.length === 0 ? `Add a ${placeTypeLabels[parentType].toLowerCase()} first` : undefined}
+              helperText={parentChoices.length === 0 ? `Add a ${parentWords} first` : undefined}
             >
               <SelectItem value="" text="Select" />
               {parentChoices.map((location) => (
-                <SelectItem key={location.id} value={location.name} text={location.name} />
+                <SelectItem
+                  key={location.id}
+                  value={location.name}
+                  text={parentTypes.length > 1 ? `${location.name} (${placeTypeLabels[location.type]})` : location.name}
+                />
               ))}
             </Select>
           )}

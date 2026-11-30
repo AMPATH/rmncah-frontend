@@ -33,6 +33,7 @@ import { countIn, dateFields, facilityRows, periodsFor, trackedTypes } from '../
 import type { DateField, PeriodKey } from '../utils/trackerFigures';
 import './OverviewPage.scss';
 import '../components/Tracker.scss';
+import { placeTypeLabels, placeTypeOrder } from '../../admin/utils/roleRules';
 
 const decisionsByRole: Partial<Record<string, { status: string; text: string }>> = {
   FACILITY_CHAIR: { status: 'Pending approval', text: 'plus work waiting for your approval' },
@@ -41,13 +42,6 @@ const decisionsByRole: Partial<Record<string, { status: string; text: string }>>
 
 const generalRoles = ['FACILITY_CHAIR', 'PCN_COORDINATOR', 'SUBCOUNTY_COORDINATOR', 'COUNTY_SURVEILLANCE_LEAD'];
 
-const placeTypeOrder = ['county', 'sub-county', 'facility', 'community-unit'];
-const placeTypeLabels: Record<string, string> = {
-  county: 'County',
-  'sub-county': 'Sub-county',
-  facility: 'Facility',
-  'community-unit': 'Community unit',
-};
 
 function OverviewPage() {
   const navigate = useNavigate();
