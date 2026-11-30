@@ -9,6 +9,8 @@ import { deviceName } from '../utils/deviceName';
 
 const ok = (data: unknown) => new Response(JSON.stringify({ success: true, data }), { status: 200 });
 const noContent = () => new Response(null, { status: 204 });
+// GET /auth/me/access for someone with no roles.
+const noAccess = () => ok({ modules: [], platform: { roles: [], permissions: [] }, places: [] });
 const me = {
   id: '1',
   sessionId: 's-this',
@@ -63,7 +65,7 @@ describe('signed-in devices', () => {
   it('lists active devices, marks this one, and hides ended sessions', async () => {
     vi.stubGlobal(
       'fetch',
-      vi.fn().mockResolvedValueOnce(ok(me)).mockResolvedValueOnce(
+      vi.fn().mockResolvedValueOnce(ok(me)).mockResolvedValueOnce(noAccess()).mockResolvedValueOnce(
         ok([
           session('s-this', CHROME_WINDOWS),
           session('s-phone', SAFARI_IPHONE),
@@ -82,6 +84,7 @@ describe('signed-in devices', () => {
     const fetchMock = vi
       .fn()
       .mockResolvedValueOnce(ok(me))
+      .mockResolvedValueOnce(noAccess())
       .mockResolvedValueOnce(ok([session('s-this', CHROME_WINDOWS), session('s-phone', SAFARI_IPHONE)]))
       .mockResolvedValueOnce(noContent());
     vi.stubGlobal('fetch', fetchMock);
@@ -89,7 +92,7 @@ describe('signed-in devices', () => {
     const list = await screen.findByRole('list', { name: 'Signed-in devices' });
     fireEvent.click(within(list).getByRole('button', { name: 'Sign out' }));
     await screen.findByText('Safari on iPhone or iPad has been signed out.');
-    expect(fetchMock.mock.calls[2][0]).toContain('/auth/sessions/s-phone');
+    expect(fetchMock.mock.calls[3][0]).toContain('/auth/sessions/s-phone');
     expect(within(list).getAllByRole('listitem')).toHaveLength(1);
   });
 
@@ -97,6 +100,7 @@ describe('signed-in devices', () => {
     const fetchMock = vi
       .fn()
       .mockResolvedValueOnce(ok(me))
+      .mockResolvedValueOnce(noAccess())
       .mockResolvedValueOnce(ok([session('s-this', CHROME_WINDOWS), session('s-phone', SAFARI_IPHONE)]))
       .mockResolvedValueOnce(noContent());
     vi.stubGlobal('fetch', fetchMock);
