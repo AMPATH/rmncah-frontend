@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import type { FormEvent } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import { Button, DataTableSkeleton, InlineNotification, Modal, TextArea } from '@carbon/react';
@@ -42,17 +42,18 @@ function UserEditPage() {
   const [deleteReason, setDeleteReason] = useState('');
   const [showDeleteError, setShowDeleteError] = useState(false);
 
-  useEffect(() => {
-    if (existing) {
-      setValues({
-        fullName: existing.fullName ?? '',
-        cadre: existing.cadre ?? '',
-        email: existing.email ?? '',
-        role: existing.role,
-        assignedLocations: existing.assignedLocations ?? [],
-      });
-    }
-  }, [existing]);
+  // Fill the form once the user has loaded (and again if they reload).
+  const [filledFrom, setFilledFrom] = useState<typeof existing>(undefined);
+  if (existing && existing !== filledFrom) {
+    setFilledFrom(existing);
+    setValues({
+      fullName: existing.fullName ?? '',
+      cadre: existing.cadre ?? '',
+      email: existing.email ?? '',
+      role: existing.role,
+      assignedLocations: existing.assignedLocations ?? [],
+    });
+  }
 
   const errors = validateUser(values, users, isNew ? null : id);
 
