@@ -4,7 +4,7 @@ import { backendRequest, type AccountStatus } from '../../auth/services/authApi'
 // Every call here needs a System Administrator (platform.* permissions).
 
 export type ModuleCode = 'PLATFORM' | 'MPDSR' | 'EMONC';
-export type OrgLevel = 'COUNTY' | 'SUB_COUNTY' | 'PCN' | 'FACILITY' | 'COMMUNITY';
+export type OrgLevel = 'COUNTY' | 'SUB_COUNTY' | 'FACILITY' | 'COMMUNITY';
 
 export interface BackendUser {
   id: string;
@@ -39,14 +39,12 @@ export interface OrgAssignment {
   level: OrgLevel;
   countyId: string | null;
   subCountyId: string | null;
-  pcnId: string | null;
   facilityId: string | null;
   communityUnitId: string | null;
   startDate: string;
   endDate: string | null;
   county?: Place | null;
   subCounty?: Place | null;
-  pcn?: Place | null;
   facility?: Place | null;
   communityUnit?: Place | null;
 }
@@ -137,7 +135,6 @@ export async function revokeRole(assignmentId: string) {
 const placeField: Record<OrgLevel, keyof OrgAssignment> = {
   COUNTY: 'countyId',
   SUB_COUNTY: 'subCountyId',
-  PCN: 'pcnId',
   FACILITY: 'facilityId',
   COMMUNITY: 'communityUnitId',
 };
