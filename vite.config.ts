@@ -14,6 +14,7 @@ export default defineConfig({
 
   server: {
     proxy: {
+      // MPDSR and other programme data — mpdsrdb.json
       // Sign-in goes to the real backend (NestJS on port 3000, which keeps the /api prefix).
       // It must come before '/api' so it matches first.
       '/api/auth': {
@@ -35,6 +36,11 @@ export default defineConfig({
 
       // EmONC curriculum data — emoncdb.json
       '/emonc-api': {
+        target: 'http://localhost:3001',
+      },
+
+      // Facility Assessment data — site-assessments.json
+      '/assessment-api': {
         target: 'http://localhost:3001',
       },
     },
