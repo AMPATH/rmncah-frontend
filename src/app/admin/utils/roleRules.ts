@@ -1,15 +1,17 @@
 import type { BackendRole, BackendUser, ModuleCode, OrgAssignment, OrgLevel, RoleAssignment } from '../services/platformApi';
 
-// The kind of place each role is assigned to, as in the backend's role seed. Roles not listed
-// here (System Administrator, EmONC Program Lead) cover the whole programme.
+// The kind of place each role is assigned to, as in the backend's role assignment rules.
+// Roles not listed here (System Administrator) cover the whole programme.
 const LEVEL_OF_ROLE: Record<string, OrgLevel> = {
   CHP: 'COMMUNITY',
+  CHA: 'COMMUNITY',
   FACILITY_REPORTER: 'FACILITY',
   FACILITY_CHAIR: 'FACILITY',
   FACILITY_IN_CHARGE: 'FACILITY',
-  PCN_COORDINATOR: 'PCN',
+  PCN_COORDINATOR: 'FACILITY',
   SUBCOUNTY_COORDINATOR: 'SUB_COUNTY',
   COUNTY_SURVEILLANCE_LEAD: 'COUNTY',
+  PROGRAM_LEAD: 'COUNTY',
   COUNTY_MENTOR_RH: 'COUNTY',
   MENTOR: 'FACILITY',
   MENTEE: 'FACILITY',
@@ -22,7 +24,6 @@ export function levelOfRole(roleCode: string): OrgLevel | null {
 export const levelLabels: Record<OrgLevel, string> = {
   COUNTY: 'County',
   SUB_COUNTY: 'Sub-county',
-  PCN: 'PCN',
   FACILITY: 'Facility',
   COMMUNITY: 'Community unit',
 };
@@ -47,7 +48,7 @@ export function fullName(user: Pick<BackendUser, 'firstName' | 'lastName'>) {
 export function placeName(assignment: OrgAssignment | null | undefined): string {
   if (!assignment) return '';
   const place =
-    assignment.communityUnit ?? assignment.facility ?? assignment.pcn ?? assignment.subCounty ?? assignment.county ?? null;
+    assignment.communityUnit ?? assignment.facility ?? assignment.subCounty ?? assignment.county ?? null;
   return place?.name ?? levelLabels[assignment.level];
 }
 
