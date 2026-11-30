@@ -68,7 +68,6 @@ const reporterRole: RoleAssignment = {
     level: 'FACILITY',
     countyId: null,
     subCountyId: null,
-    pcnId: null,
     facilityId: 'f1',
     communityUnitId: null,
     startDate: '2026-11-01',
@@ -207,11 +206,19 @@ describe('user page', () => {
     mocked.assignRole.mockResolvedValue();
     renderAt('/platform/users/u1');
 
-    fireEvent.change(await screen.findByLabelText('Programme'), { target: { value: 'EMONC' } });
-    fireEvent.change(screen.getByLabelText('Role'), { target: { value: 'r-lead' } });
+    fireEvent.change(await screen.findByLabelText('Programme'), { target: { value: 'PLATFORM' } });
+    fireEvent.change(screen.getByLabelText('Role'), { target: { value: 'r-admin' } });
     expect(screen.getByText('This role covers the whole programme.')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Give role' }));
-    await waitFor(() => expect(mocked.assignRole).toHaveBeenCalledWith('u1', 'r-lead', null));
+    await waitFor(() => expect(mocked.assignRole).toHaveBeenCalledWith('u1', 'r-admin', null));
+  });
+
+  it('needs a county before giving Program Lead', async () => {
+    renderAt('/platform/users/u1');
+    fireEvent.change(await screen.findByLabelText('Programme'), { target: { value: 'EMONC' } });
+    fireEvent.change(screen.getByLabelText('Role'), { target: { value: 'r-lead' } });
+    expect(screen.getByText('This role covers one county.')).toBeTruthy();
+    expect((screen.getByRole('button', { name: 'Give role' }) as HTMLButtonElement).disabled).toBe(true);
   });
 
   it('needs a place before giving a facility role', async () => {
@@ -219,6 +226,22 @@ describe('user page', () => {
     fireEvent.change(await screen.findByLabelText('Role'), { target: { value: 'r-rep' } });
     expect(screen.getByText('This role covers one facility.')).toBeTruthy();
     expect((screen.getByRole('button', { name: 'Give role' }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it('says when a sub-county has no facilities yet', async () => {
+    mocked.listCounties.mockResolvedValue([{ id: 'c1', name: 'Uasin Gishu' }]);
+    mocked.listSubCounties.mockResolvedValue([{ id: 's1', name: 'TURBO' }]);
+    mocked.listFacilities.mockResolvedValue([]);
+    renderAt('/platform/users/u1');
+    fireEvent.change(await screen.findByLabelText('Role'), { target: { value: 'r-rep' } });
+
+    fireEvent.click(await screen.findByPlaceholderText('Type or choose a county'));
+    fireEvent.click(await screen.findByText('Uasin Gishu'));
+    fireEvent.click(await screen.findByPlaceholderText('Type or choose a sub-county'));
+    fireEvent.click(await screen.findByText('TURBO'));
+
+    expect(await screen.findByPlaceholderText('No facilities in this sub-county yet')).toBeTruthy();
+    expect(mocked.listFacilities).toHaveBeenCalledWith('s1');
   });
 
   it('does not offer to deactivate your own account', async () => {
