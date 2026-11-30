@@ -1,5 +1,6 @@
 import { getAccessToken } from '../../../app/auth/services/authSession';
 import { endSessionHere, refreshAccessToken } from '../../../app/auth/services/authApi';
+import { serverUnreachable, UNREACHABLE_MESSAGE } from '../../../app/auth/utils/serverReach';
 
 const BASE_URL = import.meta.env.VITE_API_BASE_URL ?? '/api';
 
@@ -46,8 +47,7 @@ async function request<T>(path: string, init: RequestInit = {}, isRetry = false)
   try {
     response = await fetch(`${BASE_URL}${path}`, { ...init, headers });
   } catch {
-    
-    throw new ApiError(0, "Can't reach the server. Check your connection and try again.");
+    throw new ApiError(0, UNREACHABLE_MESSAGE);
   }
 
   // The access token lasts 15 minutes: renew it once and repeat the request.
@@ -58,7 +58,7 @@ async function request<T>(path: string, init: RequestInit = {}, isRetry = false)
       try {
         renewed = await refreshAccessToken();
       } catch {
-        throw new ApiError(0, "Can't reach the server. Check your connection and try again.");
+        throw new ApiError(0, UNREACHABLE_MESSAGE);
       }
     }
     if (renewed) return request<T>(path, init, true);
@@ -69,12 +69,17 @@ async function request<T>(path: string, init: RequestInit = {}, isRetry = false)
   if (!response.ok) {
     let message = `Request failed (${response.status})`;
     let fieldErrors: Record<string, string> = {};
+    let gotJson = false;
     try {
       const body = await response.json();
+      gotJson = true;
       message = body.message ?? message;
       fieldErrors = body.fieldErrors ?? {};
     } catch {
       // No JSON body: keep the default message.
+    }
+    if (serverUnreachable(response.status, gotJson)) {
+      throw new ApiError(0, UNREACHABLE_MESSAGE);
     }
     if (response.status === 403) {
       message = "You don't have permission to do this.";
