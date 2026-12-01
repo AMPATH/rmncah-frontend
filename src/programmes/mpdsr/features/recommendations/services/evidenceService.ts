@@ -1,4 +1,5 @@
 import { apiGet, apiPost } from '../../../api/apiClient';
+import { USES_BACKEND } from '../../../config/dataSource';
 
 export interface EvidenceFile {
   id: string;
@@ -50,5 +51,7 @@ export async function uploadEvidence(code: string, file: File, byUserId: string)
 }
 
 export function getEvidence(code: string): Promise<EvidenceFile[]> {
+  // On the backend evidence comes with the "done" submissions instead.
+  if (USES_BACKEND) return Promise.resolve([]);
   return apiGet<EvidenceFile[]>('/evidence', { code });
 }
