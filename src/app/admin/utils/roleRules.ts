@@ -17,8 +17,12 @@ const LEVEL_OF_ROLE: Record<string, OrgLevel> = {
   MENTEE: 'FACILITY',
 };
 
-export function levelOfRole(roleCode: string): OrgLevel | null {
-  return LEVEL_OF_ROLE[roleCode] ?? null;
+// A role from a backend with editable roles says its own level; built-in roles from an older
+// backend are looked up by code.
+export function levelOfRole(role: string | Pick<BackendRole, 'code' | 'scopeType' | 'organizationLevel'>): OrgLevel | null {
+  if (typeof role === 'string') return LEVEL_OF_ROLE[role] ?? null;
+  if (role.scopeType) return role.scopeType === 'ORGANIZATION' ? (role.organizationLevel ?? null) : null;
+  return LEVEL_OF_ROLE[role.code] ?? null;
 }
 
 export const levelLabels: Record<OrgLevel, string> = {
