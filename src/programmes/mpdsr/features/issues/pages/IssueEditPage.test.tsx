@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 
-vi.mock('../services/issueService', () => ({ getIssues: vi.fn(), getStoredRecommendations: vi.fn() }));
+vi.mock('../services/issueService', () => ({ getIssueByCode: vi.fn(), getStoredRecommendations: vi.fn() }));
 vi.mock('../services/causeService', () => ({ getCausesOfDeath: vi.fn(), causeOptionsFor: () => [] }));
 vi.mock('../services/contributingFactorService', () => ({
   getDelayLevels: vi.fn(),
@@ -50,7 +50,7 @@ const nearMissCase = makeIssue({
 });
 
 function renderEdit(issue: StoredIssue) {
-  vi.mocked(issueService.getIssues).mockResolvedValue([issue]);
+  vi.mocked(issueService.getIssueByCode).mockResolvedValue([issue]);
   const value: CurrentUserValue = {
     currentUser: logger,
     signedInUser: logger,

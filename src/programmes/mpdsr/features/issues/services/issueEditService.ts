@@ -2,6 +2,8 @@ import { apiGet, apiPatch, apiPost } from '../../../api/apiClient';
 import type { NewIssue, StoredIssue, StoredRecommendation } from './issueService';
 import { cancelRecommendation } from '../../recommendations/services/recommendationService';
 import { birthOutcomeLabels, emptyNearMiss, type BirthOutcome, type NearMissInfo } from '../types/nearMiss.types';
+import { USES_BACKEND } from '../../../config/dataSource';
+import { archiveBackendCase, updateBackendCase } from './backendCaseService';
 
 export const editableIssueFields = {
   dateOfBirth: 'Date of birth',
@@ -88,7 +90,9 @@ export async function editIssue(
   reason: string
 ): Promise<StoredIssue> {
   const differences = issueDifferences(issue, changes);
-  const updated = await apiPatch<StoredIssue>(`/issues/${issue.id}`, changes);
+  const updated = USES_BACKEND
+    ? await updateBackendCase(issue, changes)
+    : await apiPatch<StoredIssue>(`/issues/${issue.id}`, changes);
   await recordIssueEvent({ issueCode: issue.code, byUserId, action: 'edited', note: reason, changes: differences });
   return updated;
 }
@@ -99,7 +103,10 @@ export async function cancelIssue(
   reason: string,
   recommendations: StoredRecommendation[]
 ): Promise<StoredIssue> {
-  const updated = await apiPatch<StoredIssue>(`/issues/${issue.id}`, { cancelled: true, cancelReason: reason });
+  // The backend archives the case; the reason is kept in the issue's history.
+  const updated = USES_BACKEND
+    ? await archiveBackendCase(issue)
+    : await apiPatch<StoredIssue>(`/issues/${issue.id}`, { cancelled: true, cancelReason: reason });
   await recordIssueEvent({ issueCode: issue.code, byUserId, action: 'cancelled', note: reason, changes: [] });
 
   const running = recommendations.filter(

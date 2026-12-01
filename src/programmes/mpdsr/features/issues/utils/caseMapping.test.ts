@@ -204,5 +204,23 @@ describe('caseToIssue', () => {
       dateLogged: '2026-11-21',
     });
     expect(caseToIssue({ ...backendCase, status: 'VOIDED' }, lookups).cancelled).toBe(true);
+    expect(caseToIssue(backendCase, lookups).review).toBeUndefined();
+
+    // After the Chair's review: the final cause shows, removed factors drop out, and it counts as reviewed.
+    const reviewed = caseToIssue(
+      {
+        ...backendCase,
+        status: 'REVIEW_COMPLETED',
+        updatedAt: '2026-11-28T10:00:00.000Z',
+        maternalDetails: { ...backendCase.maternalDetails!, finalCauseId: 'c-pph' },
+        contributingFactors: [
+          { contributingFactorId: 'f-staff', reviewStatus: 'REMOVED' },
+          { contributingFactorId: 'f-poverty', reviewStatus: 'CONFIRMED' },
+        ],
+      },
+      lookups,
+    );
+    expect(reviewed.contributingFactors).toEqual(['1st delay: Poverty']);
+    expect(reviewed.review).toMatchObject({ reviewDate: '2026-11-28', finalCause: 'JA43 · Postpartum haemorrhage' });
   });
 });

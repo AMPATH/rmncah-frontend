@@ -30,6 +30,19 @@ export interface AuthUser {
   // The user's roles, from GET /auth/me/access. Left out when the backend doesn't offer that
   // yet; the welcome page then shows every programme.
   roles?: AuthRole[];
+  // The places the user works at, each with the roles held there. Same source as roles.
+  places?: AuthPlace[];
+}
+
+export type PlaceLevel = 'COUNTY' | 'SUB_COUNTY' | 'FACILITY' | 'COMMUNITY';
+
+export interface AuthPlace {
+  // Sent as x-organization-assignment-id so the backend knows where the user is working.
+  organizationAssignmentId: string;
+  level: PlaceLevel;
+  place: { id: string; name: string } | null;
+  roles: AuthRole[];
+  permissions: string[];
 }
 
 export type ProgrammeModule = 'PLATFORM' | 'MPDSR' | 'EMONC';
@@ -131,10 +144,10 @@ export async function login(email: string, password: string): Promise<AuthUser> 
 // What GET /auth/me/access sends: platform roles, and the roles held at each place.
 interface MyAccess {
   platform: { roles: AuthRole[] };
-  places: { roles: AuthRole[] }[];
+  places: AuthPlace[];
 }
 
-export function rolesFrom(access: MyAccess): AuthRole[] {
+export function rolesFrom(access: Pick<MyAccess, 'platform'> & { places: { roles: AuthRole[] }[] }): AuthRole[] {
   const all = [...access.platform.roles, ...access.places.flatMap((place) => place.roles)];
   return all.map(({ code, module }) => ({ code, module }));
 }
@@ -146,7 +159,11 @@ async function withRoles(user: AuthUser): Promise<AuthUser> {
   if (user.mustChangePassword) return user;
   try {
     const access = await callSignedIn<MyAccess>('/auth/me/access');
-    return { ...user, roles: rolesFrom(access) };
+    const places = access.places.map((place) => ({
+      ...place,
+      roles: place.roles.map(({ code, module }) => ({ code, module })),
+    }));
+    return { ...user, roles: rolesFrom(access), places };
   } catch {
     return user;
   }

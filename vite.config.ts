@@ -1,8 +1,15 @@
+/// <reference types="vitest/config" />
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 
 export default defineConfig({
   plugins: [react()],
+
+  test: {
+    // Tests run MPDSR on db.json whatever .env.local says (VITE_MPDSR_SOURCE=backend is for
+    // trying the app against the backend; the backend paths have their own tests).
+    env: { VITE_MPDSR_SOURCE: '' },
+  },
 
   css: {
     preprocessorOptions: {

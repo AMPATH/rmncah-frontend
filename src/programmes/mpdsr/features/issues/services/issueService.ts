@@ -13,6 +13,8 @@ import type {
   Setting,
 } from '../types/issue.types';
 import type { BirthOutcome, NearMissInfo } from '../types/nearMiss.types';
+import { USES_BACKEND } from '../../../config/dataSource';
+import { createBackendCase, getBackendCase, getBackendCases } from './backendCaseService';
 
 export interface NewIssue {
   setting: Setting | '';
@@ -57,7 +59,19 @@ export interface StoredRecommendation extends DraftRecommendation {
 }
 
 export function getIssues(): Promise<StoredIssue[]> {
-  return apiGet<StoredIssue[]>('/issues');
+  return USES_BACKEND ? getBackendCases() : apiGet<StoredIssue[]>('/issues');
+}
+
+// The issue with this code, in full, as a list of one (or none). On the backend the case list
+// leaves out the contributing factors, so the case is read on its own.
+export async function getIssueByCode(code: string): Promise<StoredIssue[]> {
+  const found = (await getIssues()).filter((issue) => issue.code === code);
+  if (!USES_BACKEND || found.length === 0) return found;
+  return [await getBackendCase(found[0].id)];
+}
+
+export function getIssue(id: string): Promise<StoredIssue> {
+  return USES_BACKEND ? getBackendCase(id) : apiGet<StoredIssue>(`/issues/${id}`);
 }
 
 export async function getStoredRecommendations(): Promise<StoredRecommendation[]> {
@@ -70,6 +84,7 @@ export async function createIssueWithRecommendations(
   drafts: DraftRecommendation[],
   today: string
 ): Promise<StoredIssue> {
+  if (USES_BACKEND) return createCaseOnBackend(issue, drafts, today);
   const existing = await getIssues();
   const year = today.slice(0, 4);
   const sequence = String(existing.length + 1).padStart(4, '0');
@@ -98,6 +113,25 @@ export async function createIssueWithRecommendations(
     });
   }
 
+  return savedIssue;
+}
+
+// On the backend the case gets its number there. Recommendations stay on db.json until they
+// move too, linked to the backend case.
+async function createCaseOnBackend(issue: NewIssue, drafts: DraftRecommendation[], today: string): Promise<StoredIssue> {
+  const savedIssue = await createBackendCase(issue);
+  for (const [index, draft] of drafts.entries()) {
+    await apiPost<StoredRecommendation>('/recommendations', {
+      ...draft,
+      code: `${savedIssue.code}-R${index + 1}`,
+      issueId: savedIssue.id,
+      issueCode: savedIssue.code,
+      dueDate: draft.dateOfCompletion,
+      status: 'Pending review',
+      timesRedone: 0,
+      dateLogged: today,
+    });
+  }
   return savedIssue;
 }
 

@@ -7,6 +7,7 @@ export const roleLevels: Record<Role, Level> = {
   CHP: 'community',
   FACILITY_REPORTER: 'facility',
   FACILITY_CHAIR: 'facility',
+  FACILITY_IN_CHARGE: 'facility',
   PCN_COORDINATOR: 'sub-county',
   SUBCOUNTY_COORDINATOR: 'sub-county',
   COUNTY_SURVEILLANCE_LEAD: 'county',

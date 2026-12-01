@@ -3,6 +3,9 @@ import { getToday } from '../../../utils/dates';
 import type { AppNotification } from '../../notifications/types/notification.types';
 import type { DraftRecommendation, User } from '../types/issue.types';
 import type { StoredIssue, StoredRecommendation } from './issueService';
+import { USES_BACKEND } from '../../../config/dataSource';
+import { caseLookups, getBackendCase } from './backendCaseService';
+import { completeBackendReview } from './backendReviewService';
 import { recordIssueEvent } from './issueEditService';
 import type { IssueFieldChange } from './issueEditService';
 import type { IssueReview } from '../utils/caseReview';
@@ -93,15 +96,38 @@ export function reporterSummary(issueCode: string, chairName: string, changes: I
   return `${chairName} reviewed ${issueCode} and changed: ${fields.join(', ')}. Open the issue to see the details.`;
 }
 
+// On the backend the review is saved step by step. The recommendations' other details (gap,
+// classification, level, date, responsible person) stay on db.json until recommendations move.
+async function reviewOnBackend(input: CaseReviewInput): Promise<StoredIssue> {
+  const { issue, review, contributingFactors, existing, edited, added } = input;
+  const kept = edited.map((item) => {
+    const original = existing.find((recommendation) => recommendation.code === item.code);
+    return { gap: item.gap || original?.gap || '', text: item.text };
+  });
+  await completeBackendReview(
+    {
+      caseId: issue.id,
+      issueType: issue.issueType,
+      finalCause: review.finalCause,
+      contributingFactors,
+      recommendations: [...kept, ...added.map((draft) => ({ gap: draft.gap, text: draft.text }))],
+    },
+    await caseLookups(),
+  );
+  return getBackendCase(issue.id);
+}
+
 export async function completeCaseReview(input: CaseReviewInput): Promise<StoredIssue> {
   const { issue, byUserId, review, contributingFactors, existing, edited, added, users } = input;
   const changes = reviewDifferences(input);
 
-  const updated = await apiPatch<StoredIssue>(`/issues/${issue.id}`, {
-    causeOfDeath: review.finalCause,
-    contributingFactors,
-    review: { ...review, completedAt: new Date().toISOString(), completedById: byUserId },
-  });
+  const updated = USES_BACKEND
+    ? await reviewOnBackend(input)
+    : await apiPatch<StoredIssue>(`/issues/${issue.id}`, {
+        causeOfDeath: review.finalCause,
+        contributingFactors,
+        review: { ...review, completedAt: new Date().toISOString(), completedById: byUserId },
+      });
 
   await recordIssueEvent({
     issueCode: issue.code,

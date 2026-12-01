@@ -18,7 +18,7 @@ import BirthOutcomeField from '../components/log-issue/BirthOutcomeField';
 import NearMissFields from '../components/log-issue/NearMissFields';
 import { emptyNearMiss } from '../types/nearMiss.types';
 import { nearMissProblems } from '../utils/nearMiss';
-import { getIssues, getStoredRecommendations } from '../services/issueService';
+import { getIssueByCode, getStoredRecommendations } from '../services/issueService';
 import type { StoredIssue, StoredRecommendation } from '../services/issueService';
 import { editIssue, issueDifferences } from '../services/issueEditService';
 import type { IssueChanges } from '../services/issueEditService';
@@ -49,7 +49,7 @@ function IssueEditPage() {
   const { code = '' } = useParams();
   const navigate = useNavigate();
   const { currentUser, scope } = useCurrentUser();
-  const issuesData = useApiData<StoredIssue[]>(getIssues, []);
+  const issuesData = useApiData<StoredIssue[]>(() => getIssueByCode(code), [], [code]);
   const recommendationsData = useApiData<StoredRecommendation[]>(getStoredRecommendations, []);
   const causesData = useApiData<CauseOfDeath[]>(getCausesOfDeath, []);
   const delayData = useApiData(getDelayLevels, emptyDelayLevels);

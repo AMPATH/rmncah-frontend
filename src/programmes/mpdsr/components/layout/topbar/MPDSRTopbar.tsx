@@ -84,7 +84,7 @@ function HeaderContent({ isSideNavExpanded, onClickSideNavExpand }: HeaderConten
   const isLargeScreen = useMediaQuery(LARGE_SCREEN_QUERY);
   const navigate = useNavigate();
   const location = useLocation();
-  const { currentUser, isActingAs, users, locations, setCurrentUserId } = useCurrentUser();
+  const { currentUser, isActingAs, users, locations, setCurrentUserId, placeChoice } = useCurrentUser();
   const { state: authState, signOut } = useAuth();
   // The name on the account that signed in, from the backend.
   const accountName = authState.status === 'signedIn' ? `${authState.user.firstName} ${authState.user.lastName}` : '';
@@ -119,6 +119,16 @@ function HeaderContent({ isSideNavExpanded, onClickSideNavExpand }: HeaderConten
     setConfirmingLogout(false);
     setCurrentUserId('');
     void signOut('You are signed out.');
+  }
+
+  // On the backend: someone with MPDSR roles at several places picks where they work now.
+  function handleSwitchPlace(id: string) {
+    if (!placeChoice) return;
+    setProfileOpen(false);
+    placeChoice.choose(id);
+    navigate('/mpdsr');
+    const place = placeChoice.places.find((item) => item.organizationAssignmentId === id);
+    if (place) showToast(`Now working at ${place.placeName} as ${roleLabels[place.role]}.`);
   }
 
   function handleSwitchUser(id: string) {
@@ -227,6 +237,26 @@ function HeaderContent({ isSideNavExpanded, onClickSideNavExpand }: HeaderConten
         >
           Signed-in devices
         </Button>
+
+        {placeChoice && placeChoice.places.length > 1 && (
+          <div className="profile-panel__acting-as">
+            <Select
+              id="workingPlace"
+              labelText="Working at"
+              size="sm"
+              value={placeChoice.chosen?.organizationAssignmentId ?? ''}
+              onChange={(event) => handleSwitchPlace(event.target.value)}
+            >
+              {placeChoice.places.map((place) => (
+                <SelectItem
+                  key={place.organizationAssignmentId}
+                  value={place.organizationAssignmentId}
+                  text={`${place.placeName} (${roleLabels[place.role]})`}
+                />
+              ))}
+            </Select>
+          </div>
+        )}
 
         {/* Only in development (npm run dev): try the app as another user. */}
         {CAN_ACT_AS && (
