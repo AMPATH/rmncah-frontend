@@ -3,6 +3,7 @@ import type { StoredIssue, StoredRecommendation } from '../services/issueService
 import { can } from '../../../auth/permissions';
 import { daysBetween } from '../../../utils/dates';
 import { isReviewed } from './caseReview';
+import { USES_BACKEND } from '../../../config/dataSource';
 
 export const LOGGER_EDIT_DAYS = 7;
 
@@ -28,6 +29,13 @@ export function whyIssueBlocked(
 
   if (isReviewed(issue)) {
     return 'The case review is complete, so this record is locked.';
+  }
+
+  // On the backend only the reporter edits, and only until the Chair reviews the case.
+  if (USES_BACKEND) {
+    return user !== null && issue.loggedById === user.id
+      ? ''
+      : 'Only the person who logged it can edit it, until the facility MPDSR chair reviews the case.';
   }
 
   if (isChair) {
