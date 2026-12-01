@@ -12,6 +12,7 @@ import type {
   NearMissDetails,
   PerinatalDetails,
   PregnancyPeriod,
+  BackendCaseStatus,
 } from '../types/backendCase.types';
 
 // Turns an MPDSR issue into a backend case and back, so that moving cases off db.json is
@@ -68,7 +69,7 @@ export function factorLabel(id: string, factors: BackendFactor[]): string | unde
   return factor ? DELAY_PREFIX[factor.delayLevel] + factor.name : undefined;
 }
 
-function causeIdFor(label: string, causes: CauseOfDeath[]) {
+export function causeIdFor(label: string, causes: CauseOfDeath[]) {
   return causes.find((cause) => causeLabel(cause) === label)?.id;
 }
 
@@ -176,6 +177,7 @@ export function issueToCaseRequest(issue: NewIssue, lookups: CaseLookups): CaseM
 }
 
 const lower = (value: string | undefined) => (value ?? '').toLowerCase();
+const REVIEWED: BackendCaseStatus[] = ['REVIEW_COMPLETED', 'RESPONSE_IN_PROGRESS', 'CLOSED'];
 const OUTCOME_OF: Record<PerinatalDetails['birthOutcome'], 'stillbirth' | 'live-birth' | 'unknown'> = {
   STILLBIRTH: 'stillbirth',
   LIVE_BIRTH: 'live-birth',
@@ -186,7 +188,10 @@ const OUTCOME_OF: Record<PerinatalDetails['birthOutcome'], 'stillbirth' | 'live-
 // anything not found is left empty.
 export function caseToIssue(item: CaseResponse, lookups: CaseLookups): StoredIssue {
   const detail = item.maternalDetails ?? item.perinatalDetails ?? null;
-  const cause = lookups.causes.find((entry) => entry.id === detail?.provisionalCauseId);
+  // After the review the final cause replaces the one the reporter gave.
+  const causeId = detail?.finalCauseId ?? detail?.provisionalCauseId;
+  const cause = lookups.causes.find((entry) => entry.id === causeId);
+  const causeText = cause ? causeLabel(cause) : '';
   const placeId = item.facilityId ?? item.communityUnitId;
   const maternal = item.maternalDetails ?? null;
   const gestationDays = item.perinatalDetails?.gestationalAgeDays;
@@ -200,7 +205,7 @@ export function caseToIssue(item: CaseResponse, lookups: CaseLookups): StoredIss
     issueType: ISSUE_TYPE[item.caseType],
     dateOfBirth: item.dateOfBirth,
     gender: item.gender === 'UNKNOWN' ? '' : lower(item.gender),
-    causeOfDeath: cause ? causeLabel(cause) : '',
+    causeOfDeath: causeText,
     periodOfDeath: lower(maternal?.deathPeriod),
     gestationWeeks: gestationWeeks === undefined || gestationWeeks === null ? '' : String(gestationWeeks),
     daysPostpartum: maternal?.daysPostpartum === undefined || maternal.daysPostpartum === null ? '' : String(maternal.daysPostpartum),
@@ -208,12 +213,19 @@ export function caseToIssue(item: CaseResponse, lookups: CaseLookups): StoredIss
     dateOfNotification: item.notificationDate,
     dateOfAudit: '',
     contributingFactors: (item.contributingFactors ?? [])
+      .filter((entry) => entry.reviewStatus !== 'REMOVED')
       .map((entry) => factorLabel(entry.contributingFactorId, lookups.factors))
       .filter((label): label is string => label !== undefined),
     comments: item.comments ?? '',
     loggedById: item.reportedBy,
     dateLogged: item.createdAt.slice(0, 10),
     cancelled: item.status === 'VOIDED' ? true : undefined,
+    ...(REVIEWED.includes(item.status)
+      ? {
+          // The backend's case doesn't say who reviewed it or on which day; its last change is close.
+          review: { reviewDate: item.updatedAt.slice(0, 10), finalCause: causeText, completedAt: item.updatedAt, completedById: '' },
+        }
+      : {}),
     ...(item.perinatalDetails ? { birthOutcome: OUTCOME_OF[item.perinatalDetails.birthOutcome] } : {}),
     ...(item.nearMissDetails
       ? {
