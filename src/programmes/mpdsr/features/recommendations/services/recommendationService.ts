@@ -11,6 +11,14 @@ import { sendDueReminders } from './dueReminders';
 import { isAllowedMove } from '../utils/levels';
 import { isReviewed } from '../../issues/utils/caseReview';
 import type { IssueReview } from '../../issues/utils/caseReview';
+import { USES_BACKEND } from '../../../config/dataSource';
+import {
+  acceptAssignment,
+  declineAssignment,
+  getBackendRecommendationByCode,
+  getBackendRecommendationEvents,
+  moveBackendRecommendation,
+} from './backendRecommendationService';
 
 export type RecommendationEventAction =
   | 'accepted'
@@ -24,7 +32,8 @@ export type RecommendationEventAction =
   | 'auto-escalated'
   | 'edited'
   | 'cancelled'
-  | 'released';
+  | 'released'
+  | 'declined';
 
 export const SYSTEM_USER_ID = 'system';
 
@@ -33,6 +42,8 @@ export interface RecommendationEvent {
   code: string;
   at: string;
   byUserId: string;
+  // On the backend: the person's name, as MPDSR may not know them.
+  byName?: string;
   action: RecommendationEventAction;
   fromStatus: RecommendationStatus;
   toStatus: RecommendationStatus;
@@ -40,12 +51,14 @@ export interface RecommendationEvent {
 }
 
 export async function getRecommendationByCode(code: string): Promise<StoredRecommendation | null> {
+  if (USES_BACKEND) return getBackendRecommendationByCode(code);
   const matches = await apiGet<StoredRecommendation[]>('/recommendations', { code });
   const [checked] = await markOverdue(matches);
   return checked ?? null;
 }
 
 export function getRecommendationEvents(code: string): Promise<RecommendationEvent[]> {
+  if (USES_BACKEND) return getBackendRecommendationEvents(code);
   return apiGet<RecommendationEvent[]>('/recommendationEvents', { code });
 }
 
@@ -91,7 +104,19 @@ async function applyChange(
   return updated;
 }
 
-export function acceptRecommendation(recommendation: StoredRecommendation, byUserId: string) {
+// On the backend: the responsible person turns the assignment down, with a reason. The backend
+// sends it to the coordinator to give to someone else.
+export async function declineRecommendation(recommendation: StoredRecommendation, reason: string): Promise<void> {
+  if (!recommendation.backend?.assignmentId) throw new Error('This recommendation has no assignment.');
+  await declineAssignment(recommendation.backend.assignmentId, reason);
+}
+
+export async function acceptRecommendation(recommendation: StoredRecommendation, byUserId: string) {
+  if (USES_BACKEND) {
+    if (!recommendation.backend?.assignmentId) throw new Error('This recommendation has no assignment.');
+    await acceptAssignment(recommendation.backend.assignmentId);
+    return recommendation;
+  }
   return applyChange(recommendation, { status: 'In progress' }, byUserId, 'accepted', '');
 }
 
@@ -106,6 +131,10 @@ export async function escalateRecommendation(
 ) {
   if (!isAllowedMove(recommendation.level, direction, targetLevel, issueType)) {
     throw new Error(`Cannot ${direction} from ${recommendation.level || 'no level'} to ${targetLevel}`);
+  }
+  if (USES_BACKEND) {
+    await moveBackendRecommendation(recommendation, targetLevel, targetUserId, reason);
+    return recommendation;
   }
   return applyChange(
     recommendation,
@@ -229,6 +258,8 @@ export async function markOverdue(recommendations: StoredRecommendation[]): Prom
 }
 
 export function getAllRecommendationEvents(): Promise<RecommendationEvent[]> {
+  // The backend has no history across recommendations yet.
+  if (USES_BACKEND) return Promise.resolve([]);
   return apiGet<RecommendationEvent[]>('/recommendationEvents');
 }
 
