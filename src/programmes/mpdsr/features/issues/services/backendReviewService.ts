@@ -1,15 +1,15 @@
 import { server } from '../../../api/backendApi';
 import { ApiError } from '../../../api/apiClient';
-import { causeIdFor, factorId } from '../utils/caseMapping';
-import { delayOfGap } from '../utils/delayRecommendations';
+import { causeIdFor, factorId, factorLabel } from '../utils/caseMapping';
+import { delaysWithoutText, textsByLevel } from '../utils/recommendationTexts';
 import type { CaseLookups } from '../utils/caseMapping';
-import type { BackendFactor, ReviewState } from '../types/backendCase.types';
+import type { ReviewState } from '../types/backendCase.types';
 import type { IssueType } from '../types/issue.types';
 
 // The Chair's review on the backend. MPDSR's review page saves everything at once; the backend
-// takes it step by step: start, cause, each contributing factor, each recommendation, each
-// section done, then finalise. This works out the steps from the review as it stands, so a
-// review that stopped half way can be saved again and carries on where it stopped.
+// takes it in steps: start, cause, the contributing factors (all together), each recommendation,
+// then finalise. This works out the steps from the review as it stands, so a review that stopped
+// half way can be saved again and carries on where it stopped.
 
 export interface ReviewChoices {
   caseId: string;
@@ -23,8 +23,6 @@ export interface ReviewChoices {
 }
 
 type Step = { path: string; body: unknown };
-
-const DELAY_LEVEL: Record<string, BackendFactor['delayLevel']> = { '1st': 'FIRST', '2nd': 'SECOND', '3rd': 'THIRD' };
 
 function problem(message: string): ApiError {
   return new ApiError(400, message);
@@ -46,77 +44,57 @@ export function causeSteps(state: ReviewState, choices: ReviewChoices, lookups: 
   const causeId = causeIdFor(choices.finalCause, lookups.causes);
   if (!causeId) throw problem(`The backend doesn't know the cause "${choices.finalCause}".`);
   const detail = state.case.maternalDetails ?? state.case.perinatalDetails;
-  const steps: Step[] = [];
-  if (detail?.finalCauseId !== causeId) steps.push({ path: 'review-cause', body: { causeId } });
-  if (steps.length > 0 || !state.review.causeReviewed) steps.push({ path: 'complete-section', body: { section: 'CAUSE' } });
-  return steps;
+  return detail?.finalCauseId === causeId ? [] : [{ path: 'review-cause', body: { causeId } }];
 }
 
+// The backend takes the whole list of factors the case should have, in one step.
 export function factorSteps(state: ReviewState, choices: ReviewChoices, lookups: CaseLookups): Step[] {
-  const wanted = new Set<string>();
+  const wanted: string[] = [];
   for (const label of choices.contributingFactors) {
     const id = factorId(label, lookups.factors);
     if (!id) throw problem(`The backend doesn't know the contributing factor "${label}".`);
-    wanted.add(id);
+    if (!wanted.includes(id)) wanted.push(id);
   }
-  const steps: Step[] = [];
-  for (const row of state.contributingFactors) {
-    const keep = wanted.has(row.contributingFactorId);
-    if (keep && row.reviewStatus === 'PENDING') {
-      steps.push({ path: 'review-contributing-factor', body: { action: 'CONFIRM', caseContributingFactorId: row.id } });
-    } else if (keep && row.reviewStatus === 'REMOVED') {
-      steps.push({ path: 'review-contributing-factor', body: { action: 'ADD', contributingFactorId: row.contributingFactorId } });
-    } else if (!keep && row.reviewStatus !== 'REMOVED') {
-      steps.push({ path: 'review-contributing-factor', body: { action: 'REMOVE', caseContributingFactorId: row.id } });
-    }
+  if (wanted.length === 0) throw problem('Keep at least one contributing factor.');
+
+  const active = state.contributingFactors.filter((row) => row.isActive);
+  const fromChair = active.filter((row) => row.source === 'CHAIR' && !wanted.includes(row.contributingFactorId));
+  if (fromChair.length > 0) {
+    const names = fromChair.map((row) => factorLabel(row.contributingFactorId, lookups.factors) ?? row.contributingFactorId);
+    throw problem(`A contributing factor added at the review can't be taken off again: ${names.join(', ')}.`);
   }
-  const onCase = new Set(state.contributingFactors.map((row) => row.contributingFactorId));
-  for (const id of wanted) {
-    if (!onCase.has(id)) steps.push({ path: 'review-contributing-factor', body: { action: 'ADD', contributingFactorId: id } });
-  }
-  if (steps.length > 0 || !state.review.contributingFactorsReviewed) {
-    steps.push({ path: 'complete-section', body: { section: 'CONTRIBUTING_FACTORS' } });
-  }
-  return steps;
+  const same = active.length === wanted.length && active.every((row) => wanted.includes(row.contributingFactorId));
+  return same ? [] : [{ path: 'review-contributing-factors', body: { contributingFactorIds: wanted } }];
 }
 
-// Run after the factors are settled: each recommendation hangs on a confirmed factor of its delay.
+// Run after the factors are settled. Every active factor ends with one recommendation in its
+// delay's wording; recommendations on removed factors are taken off, so the review can finish.
 export function recommendationSteps(state: ReviewState, choices: ReviewChoices): Step[] {
-  const steps: Step[] = [];
-  const live = state.recommendations.filter((row) => row.reviewStatus !== 'REMOVED');
-  const handled = new Set<string>();
+  const texts = textsByLevel(choices.recommendations);
+  const factors = state.contributingFactors.filter((row) => row.isActive);
+  const missing = delaysWithoutText(factors.map((row) => row.contributingFactor.delayLevel), texts);
+  if (missing.length > 0) throw problem(`Add a recommendation for the ${missing.join(', ')} delay.`);
 
-  for (const item of choices.recommendations) {
-    const delay = delayOfGap(item.gap);
-    const level = DELAY_LEVEL[delay];
-    const text = item.text.trim();
-    if (!level || !text) continue;
-    const existing = live.find((row) => row.caseContributingFactor.contributingFactor.delayLevel === level && !handled.has(row.id));
-    if (existing) {
-      handled.add(existing.id);
-      const current = existing.approvedRecommendation ?? existing.recommendation;
-      if (current !== text) {
-        steps.push({ path: 'review-recommendation', body: { action: 'EDIT', caseRecommendationId: existing.id, recommendation: text } });
-      } else if (existing.reviewStatus === 'PENDING') {
-        steps.push({ path: 'review-recommendation', body: { action: 'CONFIRM', caseRecommendationId: existing.id } });
-      }
+  const steps: Step[] = [];
+  const live = state.recommendations.filter((row) => row.isActive);
+  for (const row of live) {
+    if (!factors.some((factor) => factor.id === row.caseContributingFactorId)) {
+      steps.push({ path: 'review-recommendation', body: { action: 'REMOVE', caseRecommendationId: row.id } });
+    }
+  }
+  for (const factor of factors) {
+    const text = texts.get(factor.contributingFactor.delayLevel) ?? '';
+    const [first, ...extra] = live.filter((row) => row.caseContributingFactorId === factor.id);
+    if (!first) {
+      steps.push({ path: 'review-recommendation', body: { action: 'ADD', caseContributingFactorId: factor.id, recommendation: text } });
       continue;
     }
-    const factor = state.contributingFactors.find(
-      (row) => row.reviewStatus === 'CONFIRMED' && row.contributingFactor.delayLevel === level,
-    );
-    if (!factor) throw problem(`The ${delay} delay recommendation needs a ${delay} delay contributing factor.`);
-    steps.push({ path: 'review-recommendation', body: { action: 'ADD', caseContributingFactorId: factor.id, recommendation: text } });
-  }
-
-  // Anything else still waiting is confirmed as it is, so the section can be completed.
-  for (const row of live) {
-    if (!handled.has(row.id) && row.reviewStatus === 'PENDING') {
-      steps.push({ path: 'review-recommendation', body: { action: 'CONFIRM', caseRecommendationId: row.id } });
+    if (first.recommendation !== text) {
+      steps.push({ path: 'review-recommendation', body: { action: 'EDIT', caseRecommendationId: first.id, recommendation: text } });
     }
-  }
-  if (steps.length > 0 || !state.review.recommendationsReviewed) {
-    steps.push({ path: 'complete-section', body: { section: 'RECOMMENDATIONS' } });
+    for (const row of extra) {
+      steps.push({ path: 'review-recommendation', body: { action: 'REMOVE', caseRecommendationId: row.id } });
+    }
   }
   return steps;
 }
