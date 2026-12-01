@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, render, screen } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 
 vi.mock('../admin/services/platformApi', () => ({ canManageUsers: vi.fn() }));
@@ -35,7 +35,11 @@ function renderWelcome(roles: AuthRole[], admin: boolean) {
     endSession: () => {},
     retry: () => {},
   };
-  const router = createMemoryRouter([{ path: '/', element: <ProgrammeSelectPage /> }]);
+  const router = createMemoryRouter([
+    { path: '/', element: <ProgrammeSelectPage /> },
+    { path: '/mpdsr', element: <p>MPDSR overview</p> },
+    { path: '/platform/users', element: <p>Users list</p> },
+  ]);
   render(
     <AuthContext.Provider value={value}>
       <RouterProvider router={router} />
@@ -61,18 +65,32 @@ describe('welcome page', () => {
     expect(screen.queryByRole('button', { name: 'Manage users' })).toBeNull();
   });
 
-  it('numbers the cards in the order shown', async () => {
-    renderWelcome([{ code: 'SYSTEM_ADMIN', module: 'PLATFORM' }], true);
-    await screen.findByText('Platform administration');
-    expect(headings()).toEqual(['Manage users']);
-    expect(screen.getByText('01')).toBeTruthy();
-    expect(screen.queryByText('No programmes yet')).toBeNull();
+  it('numbers the cards in the order shown and shows no Manage users card to others', async () => {
+    renderWelcome(
+      [
+        { code: 'FACILITY_REPORTER', module: 'MPDSR' },
+        { code: 'MENTOR', module: 'EMONC' },
+      ],
+      false,
+    );
+    await screen.findByText('Emergency Obstetric and Newborn Care');
+    expect(headings()).toEqual(['MPDSR', 'EmONC']);
+    expect(screen.getByText('02')).toBeTruthy();
+    expect(screen.queryByText('Manage users')).toBeNull();
   });
 
-  it('shows no Manage users card to anyone else', async () => {
+  it('takes someone with only MPDSR straight to MPDSR', async () => {
     renderWelcome([{ code: 'FACILITY_REPORTER', module: 'MPDSR' }], false);
-    await waitFor(() => expect(canManageUsers).toHaveBeenCalled());
-    expect(headings()).toEqual(['MPDSR']);
-    expect(screen.queryByText('Manage users')).toBeNull();
+    expect(await screen.findByText('MPDSR overview')).toBeTruthy();
+  });
+
+  it('takes an administrator with no programme straight to Manage users', async () => {
+    renderWelcome([{ code: 'SYSTEM_ADMIN', module: 'PLATFORM' }], true);
+    expect(await screen.findByText('Users list')).toBeTruthy();
+  });
+
+  it('stays on the welcome page for someone with no programmes', async () => {
+    renderWelcome([], false);
+    expect(await screen.findByText('No programmes yet')).toBeTruthy();
   });
 });
