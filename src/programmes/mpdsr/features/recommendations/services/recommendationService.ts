@@ -1,5 +1,5 @@
 import { apiGet, apiPatch, apiPost } from '../../../api/apiClient';
-import type { StoredIssue, StoredRecommendation } from '../../issues/services/issueService';
+import { getIssue, type StoredRecommendation } from '../../issues/services/issueService';
 import type { DraftRecommendation, Level, RecommendationStatus, User } from '../../issues/types/issue.types';
 import type { AppNotification, NotificationCategory } from '../../notifications/types/notification.types';
 import { addDays, getToday } from '../../../utils/dates';
@@ -284,7 +284,7 @@ function waitingSince(recommendation: StoredRecommendation, events: Recommendati
 async function pcnCoordinatorFor(recommendation: StoredRecommendation): Promise<User | undefined> {
   const [users, issue, locations] = await Promise.all([
     apiGet<User[]>('/users'),
-    apiGet<StoredIssue>(`/issues/${recommendation.issueId}`),
+    getIssue(recommendation.issueId),
     apiGet<Location[]>('/locations'),
   ]);
   return users.find(
