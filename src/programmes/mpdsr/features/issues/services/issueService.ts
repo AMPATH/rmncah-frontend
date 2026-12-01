@@ -15,6 +15,7 @@ import type {
 import type { BirthOutcome, NearMissInfo } from '../types/nearMiss.types';
 import { USES_BACKEND } from '../../../config/dataSource';
 import { createBackendCase, getBackendCase, getBackendCases } from './backendCaseService';
+import { getBackendRecommendations, type BackendLink } from '../../recommendations/services/backendRecommendationService';
 
 export interface NewIssue {
   setting: Setting | '';
@@ -45,6 +46,8 @@ export interface StoredIssue extends NewIssue {
   cancelled?: boolean;
   cancelReason?: string;
   review?: IssueReview;
+  // On the backend: the recommendation wording saved on the case, by delay ("1st" to its text).
+  recommendationTexts?: Record<string, string>;
 }
 
 export interface StoredRecommendation extends DraftRecommendation {
@@ -56,6 +59,8 @@ export interface StoredRecommendation extends DraftRecommendation {
   status: RecommendationStatus;
   timesRedone: number;
   dateLogged: string;
+  // On the backend: the IDs MPDSR needs to act on it.
+  backend?: BackendLink;
 }
 
 export function getIssues(): Promise<StoredIssue[]> {
@@ -75,6 +80,7 @@ export function getIssue(id: string): Promise<StoredIssue> {
 }
 
 export async function getStoredRecommendations(): Promise<StoredRecommendation[]> {
+  if (USES_BACKEND) return getBackendRecommendations();
   const recommendations = await apiGet<StoredRecommendation[]>('/recommendations');
   return markOverdue(recommendations);
 }
@@ -116,10 +122,13 @@ export async function createIssueWithRecommendations(
   return savedIssue;
 }
 
-// On the backend the case gets its number there. Recommendations stay on db.json until they
-// move too, linked to the backend case.
+// On the backend the case gets its number there, and each factor's recommendation wording is
+// saved with it. The rest of each recommendation (person, level, dates) stays on db.json for now.
 async function createCaseOnBackend(issue: NewIssue, drafts: DraftRecommendation[], today: string): Promise<StoredIssue> {
-  const savedIssue = await createBackendCase(issue);
+  const savedIssue = await createBackendCase(
+    issue,
+    drafts.map((draft) => ({ gap: draft.gap, text: draft.text })),
+  );
   for (const [index, draft] of drafts.entries()) {
     await apiPost<StoredRecommendation>('/recommendations', {
       ...draft,
