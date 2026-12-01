@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router';
+import { Link, useLocation } from 'react-router';
 import { Button, InlineLoading, InlineNotification, Tag } from '@carbon/react';
 import { AuthError, getSessions, logoutAll, revokeSession, type AuthSession } from '../services/authApi';
 import { useAuth } from '../hooks/useAuth';
 import { deviceName } from '../utils/deviceName';
 import AuthLayout from '../components/AuthLayout';
+import { backPath } from '../utils/backPath';
 
 function when(iso: string | null) {
   if (!iso) return 'Not yet';
@@ -19,6 +20,7 @@ function messageOf(error: unknown) {
 function SessionsPage() {
   const { state, endSession } = useAuth();
   const thisSession = state.status === 'signedIn' ? state.user.sessionId : undefined;
+  const back = backPath(useLocation().state);
 
   const [sessions, setSessions] = useState<AuthSession[] | null>(null);
   const [error, setError] = useState('');
@@ -126,7 +128,7 @@ function SessionsPage() {
           </Button>
         )}
 
-        <Link to="/" className="login__link">
+        <Link to={back} className="login__link">
           Back
         </Link>
       </div>

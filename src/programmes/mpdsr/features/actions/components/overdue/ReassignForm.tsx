@@ -46,7 +46,7 @@ function ReassignForm({
         onChange={(event) => onPersonChange(event.target.value)}
         invalid={showErrors && newResponsiblePersonId === ''}
         invalidText="Choose the new responsible person"
-        helperText={users.length === 0 ? 'No users in your places' : undefined}
+        helperText={users.length === 0 ? 'No one else works in this county' : 'People in the county where the issue was logged'}
       >
         <SelectItem value="" text="Select person" />
         {users.map((user) => (

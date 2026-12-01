@@ -32,6 +32,7 @@ import type { StoredIssue, StoredRecommendation } from '../services/issueService
 import { filterIssues, noIssueFilters, reviewState } from '../utils/issueFilters';
 import type { IssueFilterValues } from '../utils/issueFilters';
 import './IssuesPage.scss';
+import { placeTypeOrder } from '../../admin/utils/roleRules';
 
 const issueTypeLabels: Record<string, string> = {
   perinatal: 'Perinatal',
@@ -45,7 +46,6 @@ const reviewLabels: Record<string, string> = {
   cancelled: 'Cancelled',
 };
 
-const placeTypeOrder = ['county', 'sub-county', 'facility', 'community-unit'];
 
 const headers = [
   { key: 'code', header: 'Issue' },

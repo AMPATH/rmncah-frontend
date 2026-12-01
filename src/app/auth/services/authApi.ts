@@ -1,6 +1,12 @@
 import { clearTokens, getAccessToken, getRefreshToken, saveTokens } from './authSession';
+import { serverUnreachable, UNREACHABLE_MESSAGE } from '../utils/serverReach';
 
 const BASE_URL = import.meta.env.VITE_API_BASE_URL ?? '/api';
+
+// The rest of the real backend (users, roles, places). While MPDSR still reads its own /api/users
+// and other lists from db.json, these go through their own prefix; the dev server sends /backend
+// to the backend's /api.
+const BACKEND_URL = import.meta.env.VITE_BACKEND_URL ?? '/backend';
 
 // Fired when the session can no longer be renewed, so the app sends the user to sign in.
 export const SESSION_ENDED_EVENT = 'rmncah:session-ended';
@@ -21,9 +27,22 @@ export interface AuthUser {
   mustChangePassword: boolean;
   // Sent by /auth/me (not by login): which session this browser is using.
   sessionId?: string;
-  // The user's roles. The backend does not send these yet (gap 3 in the backend review);
-  // until it does, the welcome page shows every programme.
+  // The user's roles, from GET /auth/me/access. Left out when the backend doesn't offer that
+  // yet; the welcome page then shows every programme.
   roles?: AuthRole[];
+  // The places the user works at, each with the roles held there. Same source as roles.
+  places?: AuthPlace[];
+}
+
+export type PlaceLevel = 'COUNTY' | 'SUB_COUNTY' | 'FACILITY' | 'COMMUNITY';
+
+export interface AuthPlace {
+  // Sent as x-organization-assignment-id so the backend knows where the user is working.
+  organizationAssignmentId: string;
+  level: PlaceLevel;
+  place: { id: string; name: string } | null;
+  roles: AuthRole[];
+  permissions: string[];
 }
 
 export type ProgrammeModule = 'PLATFORM' | 'MPDSR' | 'EMONC';
@@ -64,8 +83,14 @@ export class AuthError extends Error {
   }
 }
 
-// Calls the backend and returns the "data" part of its { success, data } reply.
-async function call<T>(path: string, init: RequestInit = {}, token?: string | null): Promise<T> {
+// The backend wraps every reply as { success, data, meta? }; meta is on paged lists.
+export interface Envelope<T> {
+  data: T;
+  meta?: { total: number; page: number; limit: number; totalPages: number };
+}
+
+// Calls the backend and returns its whole { success, data, meta } reply.
+async function callFull<T>(path: string, init: RequestInit = {}, token?: string | null, base = BASE_URL): Promise<Envelope<T>> {
   const headers = new Headers(init.headers);
   headers.set('Accept', 'application/json');
   if (init.body) headers.set('Content-Type', 'application/json');
@@ -73,19 +98,24 @@ async function call<T>(path: string, init: RequestInit = {}, token?: string | nu
 
   let response: Response;
   try {
-    response = await fetch(`${BASE_URL}${path}`, { ...init, headers });
+    response = await fetch(`${base}${path}`, { ...init, headers });
   } catch {
-    throw new AuthError(0, "Can't reach the server. Check your connection and try again.");
+    throw new AuthError(0, UNREACHABLE_MESSAGE);
   }
 
-  if (response.status === 204) return undefined as T;
+  if (response.status === 204) return { data: undefined as T };
 
-  let body: { data?: T; message?: string; details?: string[] } = {};
+  let body: { data?: T; meta?: Envelope<T>['meta']; message?: string; details?: string[] } = {};
+  let gotJson = false;
   try {
     body = await response.json();
+    gotJson = true;
   } catch {
     // No JSON body.
   }
+
+  // Status 0, like a failed fetch, so callers keep the session and offer to try again.
+  if (serverUnreachable(response.status, gotJson)) throw new AuthError(0, UNREACHABLE_MESSAGE);
 
   if (!response.ok) {
     const message =
@@ -94,7 +124,12 @@ async function call<T>(path: string, init: RequestInit = {}, token?: string | nu
         : body.details?.[0] ?? body.message ?? `Request failed (${response.status})`;
     throw new AuthError(response.status, message);
   }
-  return body.data as T;
+  return { data: body.data as T, meta: body.meta };
+}
+
+// Calls the backend and returns the "data" part of its reply.
+async function call<T>(path: string, init: RequestInit = {}, token?: string | null): Promise<T> {
+  return (await callFull<T>(path, init, token)).data;
 }
 
 export async function login(email: string, password: string): Promise<AuthUser> {
@@ -103,7 +138,35 @@ export async function login(email: string, password: string): Promise<AuthUser> 
     body: JSON.stringify({ email, password }),
   });
   saveTokens(result.accessToken, result.refreshToken);
-  return result.user;
+  return withRoles(result.user);
+}
+
+// What GET /auth/me/access sends: platform roles, and the roles held at each place.
+interface MyAccess {
+  platform: { roles: AuthRole[] };
+  places: AuthPlace[];
+}
+
+export function rolesFrom(access: Pick<MyAccess, 'platform'> & { places: { roles: AuthRole[] }[] }): AuthRole[] {
+  const all = [...access.platform.roles, ...access.places.flatMap((place) => place.roles)];
+  return all.map(({ code, module }) => ({ code, module }));
+}
+
+// Adds the user's roles. If the backend can't say (an older backend without /auth/me/access),
+// the roles stay unknown and every programme is offered; the backend still checks each request.
+async function withRoles(user: AuthUser): Promise<AuthUser> {
+  // A new account must choose its own password and sign in again before it goes anywhere.
+  if (user.mustChangePassword) return user;
+  try {
+    const access = await callSignedIn<MyAccess>('/auth/me/access');
+    const places = access.places.map((place) => ({
+      ...place,
+      roles: place.roles.map(({ code, module }) => ({ code, module })),
+    }));
+    return { ...user, roles: rolesFrom(access), places };
+  } catch {
+    return user;
+  }
 }
 
 let refreshing: Promise<boolean> | null = null;
@@ -148,11 +211,27 @@ async function callSignedIn<T>(path: string, init: RequestInit = {}): Promise<T>
   }
 }
 
+// For other parts of the app (such as platform administration) that call the backend as the
+// signed-in user. Renews the token once on a 401; if it can't, the session ends and the app
+// sends the user to sign in.
+export async function backendRequest<T>(path: string, init: RequestInit = {}): Promise<Envelope<T>> {
+  try {
+    return await callFull<T>(path, init, getAccessToken(), BACKEND_URL);
+  } catch (error) {
+    if (!(error instanceof AuthError) || error.status !== 401) throw error;
+    if (!(await refreshAccessToken())) {
+      endSessionHere();
+      throw error;
+    }
+    return callFull<T>(path, init, getAccessToken(), BACKEND_URL);
+  }
+}
+
 // Returns the signed-in user, or null when there is no session.
 export async function loadCurrentUser(): Promise<AuthUser | null> {
   if (!getRefreshToken()) return null;
   try {
-    return await callSignedIn<AuthUser>('/auth/me');
+    return await withRoles(await callSignedIn<AuthUser>('/auth/me'));
   } catch (error) {
     if (error instanceof AuthError && error.status === 401) {
       clearTokens();

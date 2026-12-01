@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import type { FormEvent } from 'react';
 import { Button, DataTableSkeleton, NumberInput } from '@carbon/react';
 import { useApiData } from '../../../hooks/useApiData';
+import ApiErrorNotice from '../../../components/shared/ApiErrorNotice';
 import { showToast } from '../../../components/shared/toast/toast';
 import type { Level } from '../../issues/types/issue.types';
 import {
@@ -23,13 +24,16 @@ const MIN_DAYS = 1;
 const MAX_DAYS = 30;
 
 function EscalationMatrixPage() {
-  const { data: saved, loading, reload } = useApiData<EscalationMatrix>(getEscalationMatrix, defaultEscalationMatrix);
+  const { data: saved, loading, failed, reload } = useApiData<EscalationMatrix>(getEscalationMatrix, defaultEscalationMatrix);
   const [matrix, setMatrix] = useState<EscalationMatrix>(defaultEscalationMatrix);
   const [busy, setBusy] = useState(false);
 
-  useEffect(() => {
+  // Start from the saved settings each time they load.
+  const [filledFrom, setFilledFrom] = useState<EscalationMatrix | null>(null);
+  if (saved !== filledFrom) {
+    setFilledFrom(saved);
     setMatrix(saved);
-  }, [saved]);
+  }
 
   const invalid = levels.some(({ level }) => {
     const days = matrix[level];
@@ -67,6 +71,9 @@ function EscalationMatrixPage() {
 
       {loading ? (
         <DataTableSkeleton columnCount={2} rowCount={4} showHeader={false} showToolbar={false} />
+      ) : failed ? (
+        // Without the saved settings, the defaults would look saved and could overwrite them.
+        <ApiErrorNotice onRetry={reload} />
       ) : (
         <form className="form-card form-stack admin-form" onSubmit={handleSave} noValidate>
           {levels.map(({ level, label }) => (

@@ -1,5 +1,7 @@
 import { getAccessToken } from '../../../app/auth/services/authSession';
 import { endSessionHere, refreshAccessToken } from '../../../app/auth/services/authApi';
+import { serverUnreachable, UNREACHABLE_MESSAGE } from '../../../app/auth/utils/serverReach';
+import { getWorkingPlaceId } from './workingPlace';
 
 const BASE_URL = import.meta.env.VITE_API_BASE_URL ?? '/api';
 
@@ -29,7 +31,7 @@ function toQueryString(params?: Record<string, QueryValue>): string {
   return text ? `?${text}` : '';
 }
 
-async function request<T>(path: string, init: RequestInit = {}, isRetry = false): Promise<T> {
+async function request<T>(path: string, init: RequestInit = {}, isRetry = false, base = BASE_URL): Promise<T> {
   const headers = new Headers(init.headers);
   if (!(init.body instanceof FormData)) {
     headers.set('Content-Type', 'application/json');
@@ -41,13 +43,17 @@ async function request<T>(path: string, init: RequestInit = {}, isRetry = false)
   if (token) {
     headers.set('Authorization', `Bearer ${token}`);
   }
+  // Tells the backend which place the person is working at.
+  const workingPlaceId = getWorkingPlaceId();
+  if (workingPlaceId) {
+    headers.set('x-organization-assignment-id', workingPlaceId);
+  }
 
   let response: Response;
   try {
-    response = await fetch(`${BASE_URL}${path}`, { ...init, headers });
+    response = await fetch(`${base}${path}`, { ...init, headers });
   } catch {
-    
-    throw new ApiError(0, "Can't reach the server. Check your connection and try again.");
+    throw new ApiError(0, UNREACHABLE_MESSAGE);
   }
 
   // The access token lasts 15 minutes: renew it once and repeat the request.
@@ -58,10 +64,10 @@ async function request<T>(path: string, init: RequestInit = {}, isRetry = false)
       try {
         renewed = await refreshAccessToken();
       } catch {
-        throw new ApiError(0, "Can't reach the server. Check your connection and try again.");
+        throw new ApiError(0, UNREACHABLE_MESSAGE);
       }
     }
-    if (renewed) return request<T>(path, init, true);
+    if (renewed) return request<T>(path, init, true, base);
     endSessionHere();
     throw new ApiError(401, 'Your session has ended. Sign in again to continue.');
   }
@@ -69,12 +75,17 @@ async function request<T>(path: string, init: RequestInit = {}, isRetry = false)
   if (!response.ok) {
     let message = `Request failed (${response.status})`;
     let fieldErrors: Record<string, string> = {};
+    let gotJson = false;
     try {
       const body = await response.json();
+      gotJson = true;
       message = body.message ?? message;
       fieldErrors = body.fieldErrors ?? {};
     } catch {
       // No JSON body: keep the default message.
+    }
+    if (serverUnreachable(response.status, gotJson)) {
+      throw new ApiError(0, UNREACHABLE_MESSAGE);
     }
     if (response.status === 403) {
       message = "You don't have permission to do this.";
@@ -87,6 +98,14 @@ async function request<T>(path: string, init: RequestInit = {}, isRetry = false)
     return undefined as T;
   }
   return (await response.json()) as T;
+}
+
+// The real backend, under its own prefix: MPDSR's /api still goes to json-server for the parts
+// that have not moved (the Vite proxy sends /backend to the NestJS backend).
+const BACKEND_URL = import.meta.env.VITE_BACKEND_URL ?? '/backend';
+
+export function requestBackend<T>(path: string, init: RequestInit = {}, params?: Record<string, QueryValue>): Promise<T> {
+  return request<T>(`${path}${toQueryString(params)}`, init, false, BACKEND_URL);
 }
 
 export function apiGet<T>(path: string, params?: Record<string, QueryValue>): Promise<T> {

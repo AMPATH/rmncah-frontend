@@ -1,5 +1,5 @@
 import './IssueDetailPage.scss';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import type { FormEvent } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import { Button, DataTableSkeleton, InlineNotification, TextArea } from '@carbon/react';
@@ -14,7 +14,11 @@ import ContributingFactors from '../components/log-issue/ContributingFactors';
 import DateFields from '../components/log-issue/DateFields';
 import PeriodDetailFields from '../components/log-issue/PeriodDetailFields';
 import PersonFields from '../components/log-issue/PersonFields';
-import { getIssues, getStoredRecommendations } from '../services/issueService';
+import BirthOutcomeField from '../components/log-issue/BirthOutcomeField';
+import NearMissFields from '../components/log-issue/NearMissFields';
+import { emptyNearMiss } from '../types/nearMiss.types';
+import { nearMissProblems } from '../utils/nearMiss';
+import { getIssueByCode, getStoredRecommendations } from '../services/issueService';
 import type { StoredIssue, StoredRecommendation } from '../services/issueService';
 import { editIssue, issueDifferences } from '../services/issueEditService';
 import type { IssueChanges } from '../services/issueEditService';
@@ -45,7 +49,7 @@ function IssueEditPage() {
   const { code = '' } = useParams();
   const navigate = useNavigate();
   const { currentUser, scope } = useCurrentUser();
-  const issuesData = useApiData<StoredIssue[]>(getIssues, []);
+  const issuesData = useApiData<StoredIssue[]>(() => getIssueByCode(code), [], [code]);
   const recommendationsData = useApiData<StoredRecommendation[]>(getStoredRecommendations, []);
   const causesData = useApiData<CauseOfDeath[]>(getCausesOfDeath, []);
   const delayData = useApiData(getDelayLevels, emptyDelayLevels);
@@ -59,23 +63,26 @@ function IssueEditPage() {
   const [showErrors, setShowErrors] = useState(false);
   const [busy, setBusy] = useState(false);
 
-  useEffect(() => {
-    if (issue) {
-      setValues({
-        dateOfBirth: issue.dateOfBirth ?? '',
-        gender: issue.gender ?? '',
-        causeOfDeath: issue.causeOfDeath ?? '',
-        periodOfDeath: issue.periodOfDeath ?? '',
-        gestationWeeks: issue.gestationWeeks ?? '',
-        daysPostpartum: issue.daysPostpartum ?? '',
-        dateOfDeath: issue.dateOfDeath ?? '',
-        dateOfNotification: issue.dateOfNotification ?? '',
-        dateOfAudit: issue.dateOfAudit ?? '',
-        contributingFactors: issue.contributingFactors ?? [],
-        comments: issue.comments ?? '',
-      });
-    }
-  }, [issue]);
+  // Fill the form once the issue has loaded (and again if it reloads).
+  const [filledFrom, setFilledFrom] = useState<typeof issue>(undefined);
+  if (issue && issue !== filledFrom) {
+    setFilledFrom(issue);
+    setValues({
+      dateOfBirth: issue.dateOfBirth ?? '',
+      gender: issue.gender ?? '',
+      causeOfDeath: issue.causeOfDeath ?? '',
+      periodOfDeath: issue.periodOfDeath ?? '',
+      gestationWeeks: issue.gestationWeeks ?? '',
+      daysPostpartum: issue.daysPostpartum ?? '',
+      dateOfDeath: issue.dateOfDeath ?? '',
+      dateOfNotification: issue.dateOfNotification ?? '',
+      dateOfAudit: issue.dateOfAudit ?? '',
+      contributingFactors: issue.contributingFactors ?? [],
+      comments: issue.comments ?? '',
+      ...(issue.issueType === 'perinatal' ? { birthOutcome: issue.birthOutcome ?? '' } : {}),
+      ...(issue.issueType === 'near-miss' ? { nearMiss: { ...emptyNearMiss, ...issue.nearMiss } } : {}),
+    });
+  }
 
   if (issuesData.loading || recommendationsData.loading) {
     return <DataTableSkeleton columnCount={2} rowCount={8} showHeader={false} showToolbar={false} />;
@@ -101,6 +108,9 @@ function IssueEditPage() {
   const isDeath = issue.issueType !== 'near-miss';
   const isPerinatal = issue.issueType === 'perinatal';
   const differences = issueDifferences(issue, values);
+  // Older cases may not have these yet; they are needed before the case can go to the backend.
+  const birthOutcomeMissing = isPerinatal && !values.birthOutcome;
+  const nearMissInvalid = values.nearMiss !== undefined && Object.keys(nearMissProblems(values.nearMiss, today)).length > 0;
 
   const dateProblem =
     values.dateOfDeath !== '' && values.dateOfBirth !== '' && values.dateOfDeath < values.dateOfBirth
@@ -150,11 +160,14 @@ function IssueEditPage() {
 
   function handleSave(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (reason.trim() === '' || dateProblem !== '') {
+    if (reason.trim() === '' || dateProblem !== '' || birthOutcomeMissing || nearMissInvalid) {
       setShowErrors(true);
       return;
     }
-    run(() => editIssue(issue!, currentUser!.id, values, reason.trim()), 'Issue updated');
+    const changes = values.nearMiss
+      ? { ...values, nearMiss: { ...values.nearMiss, clinicalSummary: values.nearMiss.clinicalSummary.trim() } }
+      : values;
+    run(() => editIssue(issue!, currentUser!.id, changes, reason.trim()), 'Issue updated');
   }
 
   return (
@@ -187,6 +200,28 @@ function IssueEditPage() {
             onGenderChange={(value) => set('gender', value)}
           />
 
+          {isPerinatal && (
+            <BirthOutcomeField
+              birthOutcome={values.birthOutcome ?? ''}
+              showErrors={showErrors}
+              onChange={(value) => set('birthOutcome', value)}
+            />
+          )}
+
+          {values.nearMiss && (
+            <>
+              <h2 className="form-section-title">Near miss</h2>
+              <NearMissFields
+                info={values.nearMiss}
+                today={today}
+                showErrors={showErrors}
+                onChange={(changes) =>
+                  setValues((current) => ({ ...current, nearMiss: { ...(current.nearMiss ?? emptyNearMiss), ...changes } }))
+                }
+              />
+            </>
+          )}
+
           {isDeath && (
             <>
               <CauseFields
@@ -194,6 +229,8 @@ function IssueEditPage() {
                 causeOfDeath={values.causeOfDeath}
                 causeOptions={causeOptionsFor(causesData.data, issue.issueType)}
                 onCauseOfDeathChange={(value) => set('causeOfDeath', value)}
+                loading={causesData.loading}
+                loadFailed={causesData.failed}
               />
               <PeriodDetailFields
                 periodOfDeath={values.periodOfDeath}

@@ -1,4 +1,5 @@
 import type { IssueType, Setting } from '../types/issue.types';
+import type { BirthOutcome, NearMissInfo } from '../types/nearMiss.types';
 
 export interface LogIssueDraft {
   savedAt: string;
@@ -17,6 +18,9 @@ export interface LogIssueDraft {
   dateOfNotification: string;
   selectedFactors: string[];
   comments: string;
+  // Added later: drafts saved before have neither.
+  birthOutcome?: BirthOutcome | '';
+  nearMiss?: NearMissInfo;
   // One recommendation for each level of delay, keyed by delay (1st, 2nd, 3rd).
   recommendationTexts?: Record<string, string>;
 }
@@ -38,6 +42,7 @@ export function saveDraft(key: string, draft: LogIssueDraft) {
   try {
     localStorage.setItem(key, JSON.stringify(draft));
   } catch {
+    // Storage full or blocked: the draft just isn't kept.
   }
 }
 
@@ -45,5 +50,6 @@ export function clearDraft(key: string) {
   try {
     localStorage.removeItem(key);
   } catch {
+    // Storage blocked: nothing to clear.
   }
 }

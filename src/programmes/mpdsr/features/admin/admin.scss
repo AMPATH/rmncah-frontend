@@ -53,11 +53,33 @@
   }
 }
 
-.mpdsr-app .users-page__deleted {
-  display: flex;
-  align-items: center;
-  padding: 0 16px;
-  white-space: nowrap;
+.mpdsr-app .user-filters {
+  display: grid;
+  grid-template-columns: 2fr repeat(3, minmax(10rem, 1fr)) auto;
+  align-items: end;
+  gap: 16px;
+  padding: 16px 20px;
+  margin-bottom: 8px;
+  background: var(--cds-layer, #ffffff);
+  border: 1px solid var(--cds-border-subtle, #e0e0e0);
+}
+
+@media (max-width: 66rem) {
+  .mpdsr-app .user-filters {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (max-width: 42rem) {
+  .mpdsr-app .user-filters {
+    grid-template-columns: 1fr;
+  }
+}
+
+.mpdsr-app .user-filters__count {
+  margin: 0 0 8px;
+  color: var(--cds-text-secondary, #525252);
+  font-size: 0.875rem;
 }
 
 .mpdsr-app .admin-account__warning {

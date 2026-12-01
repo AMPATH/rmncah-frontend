@@ -1,8 +1,9 @@
 import { InlineNotification } from '@carbon/react';
+import { USES_BACKEND } from '../../config/dataSource';
 
 interface NoAccessProps {
   deactivated?: boolean;
-  // Signed in, but no MPDSR user has this account's email.
+  // Signed in, but with no MPDSR role (on db.json: no MPDSR user has this account's email).
   noRole?: boolean;
 }
 
@@ -30,7 +31,7 @@ function NoAccess({ deactivated = false, noRole = false }: NoAccessProps) {
           hideCloseButton
           title="Your account has no MPDSR role yet"
           subtitle={
-            import.meta.env.DEV
+            import.meta.env.DEV && !USES_BACKEND
               ? 'Add a user with your sign-in email to mpdsrdb.json, or pick one under "Acting as" (profile icon, top right).'
               : 'Ask the system administrator to give you an MPDSR role.'
           }

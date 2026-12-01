@@ -1,6 +1,7 @@
 import { apiGet } from '../api/apiClient';
 
-export type LocationType = 'county' | 'sub-county' | 'facility' | 'community-unit';
+// A PCN (primary care network) sits between a sub-county and its facilities.
+export type LocationType = 'county' | 'sub-county' | 'pcn' | 'facility' | 'community-unit';
 
 export interface Location {
   id: string;

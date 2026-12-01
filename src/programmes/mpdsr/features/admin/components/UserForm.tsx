@@ -3,7 +3,7 @@ import type { FormEvent } from 'react';
 import type { Role } from '../../../auth/permissions';
 import { roleDescriptions, roleLabels } from '../../../auth/permissions';
 import type { Location } from '../../../auth/locations';
-import { placeTypeForLevel, placeTypeLabels, roleLevels, roleNeedsPlaces } from '../utils/roleRules';
+import { placeTypeForRole, placeTypeLabels, roleNeedsPlaces } from '../utils/roleRules';
 
 export interface UserFormValues {
   fullName: string;
@@ -27,7 +27,7 @@ interface UserFormProps {
 const roles = Object.keys(roleLabels) as Role[];
 
 function UserForm({ values, locations, errors, busy, submitLabel, onChange, onSubmit, onCancel }: UserFormProps) {
-  const placeType = values.role === '' ? null : placeTypeForLevel[roleLevels[values.role]];
+  const placeType = values.role === '' ? null : placeTypeForRole(values.role);
   const placeChoices = locations.filter((location) => location.type === placeType);
   const selectedPlaces = placeChoices.filter((location) => values.assignedLocations.includes(location.name));
 

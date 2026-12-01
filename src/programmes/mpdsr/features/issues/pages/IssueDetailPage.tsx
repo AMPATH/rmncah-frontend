@@ -8,7 +8,7 @@ import { useApiData } from '../../../hooks/useApiData';
 import ApiErrorNotice from '../../../components/shared/ApiErrorNotice';
 import InfoList from '../../../components/shared/InfoList';
 import RecommendationsTable from '../../overview/components/RecommendationsTable';
-import { getIssues, getStoredRecommendations, toTableRow } from '../services/issueService';
+import { getIssueByCode, getStoredRecommendations, toTableRow } from '../services/issueService';
 import { getIssueEvents } from '../services/issueEditService';
 import type { IssueEvent } from '../services/issueEditService';
 import { formatDateTime, getToday } from '../../../utils/dates';
@@ -17,6 +17,7 @@ import { isReviewed } from '../utils/caseReview';
 import type { StoredIssue, StoredRecommendation } from '../services/issueService';
 import './IssueDetailPage.scss';
 import '../../recommendations/recommendations.scss';
+import { birthOutcomeLabels } from '../types/nearMiss.types';
 
 const issueTypeLabels: Record<string, string> = {
   perinatal: 'Perinatal',
@@ -32,7 +33,7 @@ function IssueDetailPage() {
   const { code = '' } = useParams();
   const navigate = useNavigate();
   const { currentUser, users, scope } = useCurrentUser();
-  const issuesData = useApiData<StoredIssue[]>(getIssues, []);
+  const issuesData = useApiData<StoredIssue[]>(() => getIssueByCode(code), [], [code]);
   const recommendationsData = useApiData<StoredRecommendation[]>(getStoredRecommendations, []);
 
   const issue = issuesInScope(issuesData.data, scope).find((item) => item.code === code);
@@ -140,6 +141,9 @@ function IssueDetailPage() {
               { label: 'Period of death', value: orDash(issue.periodOfDeath) },
               { label: 'Gestation (weeks)', value: orDash(issue.gestationWeeks) },
               { label: 'Days postpartum', value: orDash(issue.daysPostpartum) },
+              ...(issue.issueType === 'perinatal'
+                ? [{ label: 'Birth outcome', value: issue.birthOutcome ? birthOutcomeLabels[issue.birthOutcome] : '—' }]
+                : []),
             ]}
           />
         </section>
@@ -154,6 +158,23 @@ function IssueDetailPage() {
               { label: 'Date logged', value: issue.dateLogged },
             ]}
           />
+
+          {issue.nearMiss && (
+            <>
+              <h2 className="form-section-title issue-detail__subtitle">Near miss</h2>
+              <InfoList
+                items={[
+                  { label: 'Date of complication', value: orDash(issue.nearMiss.dateOfComplication) },
+                  { label: 'Period of complication', value: orDash(issue.nearMiss.periodOfComplication) },
+                  { label: 'Date of admission', value: orDash(issue.nearMiss.dateOfAdmission) },
+                  { label: 'Date of discharge', value: issue.nearMiss.dateOfDischarge || 'Not yet' },
+                  { label: 'Parity', value: orDash(issue.nearMiss.parity) },
+                  { label: 'Gestation (weeks)', value: orDash(issue.nearMiss.gestationWeeks) },
+                  { label: 'Clinical summary', value: orDash(issue.nearMiss.clinicalSummary) },
+                ]}
+              />
+            </>
+          )}
 
           <h2 className="form-section-title issue-detail__subtitle">Contributing factors</h2>
           {issue.contributingFactors.length === 0 ? (

@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiGet } from './apiClient';
 import { SESSION_ENDED_EVENT } from '../../../app/auth/services/authApi';
+import { setWorkingPlaceId } from './workingPlace';
 
 const ok = (body: unknown) => new Response(JSON.stringify(body), { status: 200 });
 const unauthorized = () => new Response('{}', { status: 401 });
@@ -19,6 +20,26 @@ describe('apiClient sign-in handling', () => {
     vi.stubGlobal('fetch', fetchMock);
     await apiGet('/issues');
     expect((fetchMock.mock.calls[0][1] as { headers: Headers }).headers.get('Authorization')).toBe('Bearer a1');
+  });
+
+  it('sends the place the person is working at, when there is one', async () => {
+    const fetchMock = vi.fn().mockResolvedValueOnce(ok([])).mockResolvedValueOnce(ok([]));
+    vi.stubGlobal('fetch', fetchMock);
+    const placeHeader = (call: number) =>
+      (fetchMock.mock.calls[call][1] as { headers: Headers }).headers.get('x-organization-assignment-id');
+
+    await apiGet('/issues');
+    expect(placeHeader(0)).toBeNull();
+
+    setWorkingPlaceId('oa-1');
+    await apiGet('/cases');
+    expect(placeHeader(1)).toBe('oa-1');
+    setWorkingPlaceId('');
+  });
+
+  it('says the server cannot be reached on a gateway error', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(new Response('Bad gateway', { status: 502 })));
+    await expect(apiGet('/issues')).rejects.toMatchObject({ status: 0, message: expect.stringContaining("Can't reach the server") });
   });
 
   it('renews the token on a 401 and repeats the request', async () => {

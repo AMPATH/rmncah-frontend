@@ -11,6 +11,10 @@ import DateFields from '../components/log-issue/DateFields';
 import LocationFields from '../components/log-issue/LocationFields';
 import PeriodDetailFields from '../components/log-issue/PeriodDetailFields';
 import PersonFields from '../components/log-issue/PersonFields';
+import BirthOutcomeField from '../components/log-issue/BirthOutcomeField';
+import NearMissFields from '../components/log-issue/NearMissFields';
+import { birthOutcomeLabels, emptyNearMiss, type BirthOutcome, type NearMissInfo } from '../types/nearMiss.types';
+import { nearMissProblems } from '../utils/nearMiss';
 import RecommendationsStep from '../components/log-issue/RecommendationsStep';
 import ReviewStep from '../components/log-issue/ReviewStep';
 import { delayLevels } from '../constants/delayFactors';
@@ -79,6 +83,8 @@ function LogIssuePage() {
   const [dateOfNotification, setDateOfNotification] = useState('');
   const [selectedFactors, setSelectedFactors] = useState<string[]>([]);
   const [comments, setComments] = useState('');
+  const [birthOutcome, setBirthOutcome] = useState<BirthOutcome | ''>('');
+  const [nearMiss, setNearMiss] = useState<NearMissInfo>(emptyNearMiss);
   const [recommendationTexts, setRecommendationTexts] = useState<Record<string, string>>({});
   const [showErrors, setShowErrors] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -103,17 +109,14 @@ function LogIssuePage() {
     currentUser?.role === 'CHP' ? 'community' : currentUser?.role === 'FACILITY_REPORTER' ? 'facility' : '';
   const onlyPlace = loggedAtOptions.length === 1 ? loggedAtOptions[0] : '';
 
-  useEffect(() => {
-    if (roleSetting !== '' && setting === '') {
-      setSetting(roleSetting);
-    }
-  }, [roleSetting, setting]);
-
-  useEffect(() => {
-    if (setting !== '' && loggedAt === '' && onlyPlace !== '') {
-      setLoggedAt(onlyPlace);
-    }
-  }, [setting, loggedAt, onlyPlace]);
+  // A CHP always reports from the community and a facility reporter from a facility,
+  // and when there is only one place to choose it is chosen for them.
+  if (roleSetting !== '' && setting === '') {
+    setSetting(roleSetting);
+  }
+  if (setting !== '' && loggedAt === '' && onlyPlace !== '') {
+    setLoggedAt(onlyPlace);
+  }
 
   const above = placesAbove(loggedAt, locations);
   const subCounty = above.find((location) => location.type === 'sub-county')?.name ?? '';
@@ -122,11 +125,10 @@ function LogIssuePage() {
   const draftKey = draftKeyFor(currentUser?.id ?? 'anonymous');
   const [offeredDraft, setOfferedDraft] = useState<LogIssueDraft | null | undefined>(undefined);
 
-  useEffect(() => {
-    if (currentUser && offeredDraft === undefined) {
-      setOfferedDraft(loadDraft(draftKey));
-    }
-  }, [currentUser, offeredDraft, draftKey]);
+  // Look for a saved draft once, when the user is known.
+  if (currentUser && offeredDraft === undefined) {
+    setOfferedDraft(loadDraft(draftKey));
+  }
 
   useEffect(() => {
     if (offeredDraft !== null || setting === '' || (step === 0 && issueType === '')) {
@@ -149,6 +151,8 @@ function LogIssuePage() {
       dateOfNotification,
       selectedFactors,
       comments,
+      birthOutcome,
+      nearMiss,
       recommendationTexts,
     });
   });
@@ -167,6 +171,8 @@ function LogIssuePage() {
     setDateOfNotification(draft.dateOfNotification);
     setSelectedFactors(draft.selectedFactors);
     setComments(draft.comments);
+    setBirthOutcome(draft.birthOutcome ?? '');
+    setNearMiss({ ...emptyNearMiss, ...draft.nearMiss });
     setRecommendationTexts(draft.recommendationTexts ?? {});
     setFurthestStep(draft.furthestStep);
     setStep(draft.step);
@@ -202,6 +208,8 @@ function LogIssuePage() {
   function handleIssueTypeChange(newIssueType: IssueType | '') {
     setIssueType(newIssueType);
     setGender('');
+    setBirthOutcome('');
+    setNearMiss(emptyNearMiss);
     if (
       newIssueType === 'perinatal' &&
       dateOfBirth !== '' &&
@@ -247,13 +255,16 @@ function LogIssuePage() {
 
   function isStepComplete(index: number) {
     if (index === 1) {
-      return dateOfBirth !== '';
+      return dateOfBirth !== '' && (!isPerinatal || birthOutcome !== '');
     }
     if (index === 2) {
       return delaysMissing(selectedFactors).length === 0;
     }
     if (index === 3) {
-      return dateOfNotification !== '' && (!isDeath || dateOfDeath !== '');
+      return (
+        dateOfNotification !== '' &&
+        (isDeath ? dateOfDeath !== '' : Object.keys(nearMissProblems(nearMiss, today)).length === 0)
+      );
     }
     if (index === 4) {
       return delayGaps(selectedFactors).every((item) => (recommendationTexts[item.delay] ?? '').trim() !== '');
@@ -283,6 +294,8 @@ function LogIssuePage() {
     setDateOfNotification('');
     setSelectedFactors([]);
     setComments('');
+    setBirthOutcome('');
+    setNearMiss(emptyNearMiss);
     setRecommendationTexts({});
     setShowErrors(false);
   }
@@ -318,6 +331,8 @@ function LogIssuePage() {
       dateOfAudit: isDeath ? today : '',
       contributingFactors: selectedFactors,
       comments,
+      ...(isPerinatal ? { birthOutcome } : {}),
+      ...(issueType === 'near-miss' ? { nearMiss: { ...nearMiss, clinicalSummary: nearMiss.clinicalSummary.trim() } } : {}),
     };
     // One recommendation for each level of delay. The chair fills in the rest at the review.
     const recommendations: DraftRecommendation[] = delayGaps(selectedFactors).map((item) => ({
@@ -349,6 +364,18 @@ function LogIssuePage() {
     { label: 'Date of birth', value: dateOfBirth || '—' },
     { label: 'Age', value: age || '—' },
     { label: 'Gender', value: isPerinatal ? labels[gender] ?? '—' : 'Female' },
+    ...(isPerinatal ? [{ label: 'Birth outcome', value: birthOutcome ? birthOutcomeLabels[birthOutcome] : '—' }] : []),
+    ...(issueType === 'near-miss'
+      ? [
+          { label: 'Date of complication', value: nearMiss.dateOfComplication || '—' },
+          { label: 'Period of complication', value: labels[nearMiss.periodOfComplication] ?? '—' },
+          { label: 'Date of admission', value: nearMiss.dateOfAdmission || '—' },
+          { label: 'Date of discharge', value: nearMiss.dateOfDischarge || 'Not yet' },
+          { label: 'Parity', value: nearMiss.parity || '—' },
+          { label: 'Gestation at complication', value: nearMiss.gestationWeeks ? `${nearMiss.gestationWeeks} weeks` : '—' },
+          { label: 'Clinical summary', value: nearMiss.clinicalSummary.trim() || '—' },
+        ]
+      : []),
     { label: 'Cause of death', value: isDeath ? causeOfDeath || '—' : 'n/a' },
     { label: 'Contributing factors', value: selectedFactors.join('; ') || '—' },
     { label: 'Period of death', value: isDeath ? labels[periodOfDeath] ?? '—' : 'n/a' },
@@ -446,6 +473,9 @@ function LogIssuePage() {
                 onDateOfBirthChange={handleDateOfBirthChange}
                 onGenderChange={setGender}
               />
+              {isPerinatal && (
+                <BirthOutcomeField birthOutcome={birthOutcome} showErrors={showErrors} onChange={setBirthOutcome} />
+              )}
             </>
           )}
 
@@ -456,6 +486,8 @@ function LogIssuePage() {
                 causeOfDeath={causeOfDeath}
                 causeOptions={causeOptions}
                 onCauseOfDeathChange={setCauseOfDeath}
+                loading={causesData.loading}
+                loadFailed={causesData.failed}
               />
               <ContributingFactors
                 delayLevels={delayData.data}
@@ -481,15 +513,12 @@ function LogIssuePage() {
                   onDaysPostpartumChange={setDaysPostpartum}
                 />
               ) : (
-                <div className="form-block">
-                  <InlineNotification
-                    kind="info"
-                    lowContrast
-                    hideCloseButton
-                    title="Near miss"
-                    subtitle="Period of death and date of death are skipped."
-                  />
-                </div>
+                <NearMissFields
+                  info={nearMiss}
+                  today={today}
+                  showErrors={showErrors}
+                  onChange={(changes) => setNearMiss((current) => ({ ...current, ...changes }))}
+                />
               )}
               <DateFields
                 isDeath={isDeath}

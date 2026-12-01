@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { makeUser } from '../../../test/fixtures';
-import { countyOfPlace, responsiblePeople } from './responsiblePeople';
+import { countyOfPlace, peopleInIssueCounty, responsiblePeople } from './responsiblePeople';
 import type { Location } from '../../../auth/locations';
 
 const locations: Location[] = [
@@ -32,5 +32,15 @@ describe('responsiblePeople', () => {
 
   it('lists only the county people of the issue county', () => {
     expect(ids(responsiblePeople(users, locations, 'Turbo Health Centre', 'county'))).toEqual(['d']);
+  });
+
+  it('lists everyone in the issue county at any level for a reassign, leaving out other counties and admins', () => {
+    const withAdmin = [...users, makeUser({ id: 'f', fullName: 'Admin', role: 'SYSTEM_ADMIN', level: 'county', assignedLocations: [] })];
+    expect(ids(peopleInIssueCounty(withAdmin, locations, 'Turbo Health Centre'))).toEqual(['b', 'a', 'd']);
+  });
+
+  it('leaves out people who are deactivated', () => {
+    const withInactive = users.map((user) => (user.id === 'b' ? { ...user, active: false } : user));
+    expect(ids(responsiblePeople(withInactive, locations, 'Turbo Health Centre', 'sub-county'))).toEqual(['a']);
   });
 });
