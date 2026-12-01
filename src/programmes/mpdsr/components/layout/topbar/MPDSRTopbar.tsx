@@ -21,6 +21,7 @@ import {
 } from '@carbon/react';
 import type { CarbonIconType } from '@carbon/icons-react';
 import {
+  ArrowLeft,
   Devices,
   DocumentAdd,
   Edit,
@@ -38,6 +39,7 @@ import {
 } from '@carbon/icons-react';
 import { CAN_ACT_AS, useCurrentUser } from '../../../context/currentUserContext';
 import { useAuth } from '../../../../../app/auth/hooks/useAuth';
+import { useCanSwitchProgramme } from '../../../../../app/programme-selection/useDestinations';
 import { canAny, roleLabels } from '../../../auth/permissions';
 import { permissionsForPath } from '../../../auth/pageAccess';
 import { useApiData } from '../../../hooks/useApiData';
@@ -86,6 +88,7 @@ function HeaderContent({ isSideNavExpanded, onClickSideNavExpand }: HeaderConten
   const location = useLocation();
   const { currentUser, isActingAs, users, locations, setCurrentUserId, placeChoice } = useCurrentUser();
   const { state: authState, signOut } = useAuth();
+  const canSwitchProgramme = useCanSwitchProgramme();
   // The name on the account that signed in, from the backend.
   const accountName = authState.status === 'signedIn' ? `${authState.user.firstName} ${authState.user.lastName}` : '';
   const accountEmail = authState.status === 'signedIn' ? authState.user.email : '';
@@ -279,6 +282,21 @@ function HeaderContent({ isSideNavExpanded, onClickSideNavExpand }: HeaderConten
             ))}
           </Select>
         </div>
+        )}
+
+        {/* Someone with another programme goes back to the welcome page to switch. */}
+        {canSwitchProgramme && (
+          <Button
+            className="profile-panel__button"
+            kind="ghost"
+            renderIcon={ArrowLeft}
+            onClick={() => {
+              setProfileOpen(false);
+              navigate('/');
+            }}
+          >
+            Back to programmes
+          </Button>
         )}
 
         <Button
