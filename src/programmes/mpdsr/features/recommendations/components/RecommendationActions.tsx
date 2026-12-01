@@ -22,7 +22,9 @@ function waitingOn(recommendation: StoredRecommendation, holder: string) {
     case 'In progress':
       return `Waiting for ${holder} to do the work and mark it done.`;
     case 'Overdue':
-      return 'Past its due date. Waiting for the PCN coordinator to reassign it.';
+      return recommendation.backend?.escalated
+        ? 'Auto-escalated to the PCN coordinator to reassign or action.'
+        : 'Past its due date. Waiting for the PCN coordinator to reassign it.';
     case 'Pending approval':
       return 'Marked done. Waiting for the facility MPDSR chair to approve or reject it.';
     case 'Closed':
@@ -41,12 +43,17 @@ function RecommendationActions({ recommendation, user, holderName }: Recommendat
 
   const actions: { label: string; to: string; rule: RecommendationAction }[] = [
     { label: 'Accept or escalate', to: `/actions/${code}/respond`, rule: 'accept' },
+    { label: 'Escalate or de-escalate', to: `/actions/${code}/respond`, rule: 'move' },
     { label: 'Mark as done', to: `/actions/${code}/close`, rule: 'markDone' },
     { label: 'Approve or reject', to: `/actions/${code}/close`, rule: 'approve' },
     { label: 'Reassign', to: `/actions/${code}/reassign`, rule: 'reassign' },
     { label: 'Edit', to: `/actions/${code}/edit`, rule: 'edit' },
   ];
-  const available = actions.filter((action) => whyBlocked(action.rule, recommendation, user) === '');
+  const allowed = actions.filter((action) => whyBlocked(action.rule, recommendation, user) === '');
+  // "Accept or escalate" already covers moving it.
+  const available = allowed.some((action) => action.rule === 'accept')
+    ? allowed.filter((action) => action.rule !== 'move')
+    : allowed;
 
   if (available.length === 0) {
     return <p className="recommendation-actions__waiting">{waitingOn(recommendation, holder)}</p>;
