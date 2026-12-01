@@ -4,7 +4,8 @@ import { getBackendPlaceTree } from '../../../auth/backendLocations';
 import { getCausesOfDeath } from './causeService';
 import { getBackendFactors } from './contributingFactorService';
 import { caseToIssue, issueToCaseRequest, type CaseLookups } from '../utils/caseMapping';
-import type { CaseResponse } from '../types/backendCase.types';
+import { DELAY_OF_LEVEL, delaysWithoutText, textsByLevel } from '../utils/recommendationTexts';
+import type { BackendFactor, CaseFactor, CaseResponse, CaseRecommendation } from '../types/backendCase.types';
 import type { NewIssue, StoredIssue } from './issueService';
 import type { IssueChanges } from './issueEditService';
 
@@ -36,22 +37,72 @@ function cannotSend(missing: string[]): ApiError {
   return new ApiError(400, `This case can't be sent yet. Missing: ${missing.join(', ')}.`);
 }
 
-// Every case the backend shows for the place the person is working at.
+// Every case the backend shows for the place the person is working at. Drafts are left out:
+// they are not sent yet, so nobody can review them.
 export async function getBackendCases(): Promise<StoredIssue[]> {
   const [cases, found] = await Promise.all([server.getAll<CaseResponse>('/cases'), caseLookups()]);
-  return cases.map((item) => caseToIssue(item, found));
+  return cases.filter((item) => item.status !== 'DRAFT').map((item) => caseToIssue(item, found));
+}
+
+// A single case leaves out its contributing factors; they come with its recommendations.
+// Every active factor has at least one recommendation once the case is sent.
+export function factorsFromRecommendations(recommendations: CaseRecommendation[]): CaseFactor[] {
+  const factors = new Map<string, CaseFactor>();
+  for (const row of recommendations) {
+    const factor = row.caseContributingFactor;
+    if (!row.isActive || !factor || factor.isActive === false || factors.has(factor.id)) continue;
+    factors.set(factor.id, { id: factor.id, contributingFactorId: factor.contributingFactorId, isActive: true, source: factor.source });
+  }
+  return [...factors.values()];
+}
+
+// The wording of the case's live recommendations, by delay ("1st" to its text).
+export function textsByDelay(recommendations: CaseRecommendation[], factors: BackendFactor[]): Record<string, string> {
+  const texts: Record<string, string> = {};
+  for (const row of recommendations) {
+    const factor = row.caseContributingFactor;
+    if (!row.isActive || !factor || factor.isActive === false) continue;
+    const level = factor.contributingFactor?.delayLevel ?? factors.find((item) => item.id === factor.contributingFactorId)?.delayLevel;
+    const delay = level ? DELAY_OF_LEVEL[level] : undefined;
+    if (delay && !texts[delay]) texts[delay] = row.recommendation;
+  }
+  return texts;
 }
 
 export async function getBackendCase(id: string): Promise<StoredIssue> {
-  const [item, found] = await Promise.all([server.get<CaseResponse>(`/cases/${id}`), caseLookups()]);
-  return caseToIssue(item, found);
+  const [item, recommendations, found] = await Promise.all([
+    server.get<CaseResponse>(`/cases/${id}`),
+    server.get<CaseRecommendation[]>(`/recommendations/cases/${id}`),
+    caseLookups(),
+  ]);
+  const full = item.contributingFactors ? item : { ...item, contributingFactors: factorsFromRecommendations(recommendations) };
+  return { ...caseToIssue(full, found), recommendationTexts: textsByDelay(recommendations, found.factors) };
 }
 
-export async function createBackendCase(issue: NewIssue): Promise<StoredIssue> {
+// A new case: saved on the backend as a draft, given its recommendation on each contributing
+// factor, then sent to the Chair. Everything is checked first, so a case is only started when
+// it can be sent.
+export async function createBackendCase(issue: NewIssue, recommendations: { gap: string; text: string }[]): Promise<StoredIssue> {
   const found = await caseLookups();
   const mapping = issueToCaseRequest(issue, found);
   if (!mapping.ok) throw cannotSend(mapping.missing);
-  return caseToIssue(await server.post<CaseResponse>('/cases', mapping.request), found);
+  const levelOf = (id: string) => found.factors.find((factor) => factor.id === id)?.delayLevel;
+  const levels = (mapping.request.contributingFactorIds ?? []).map(levelOf).filter((level) => level !== undefined);
+  if (levels.length === 0) throw cannotSend(['a contributing factor']);
+  const texts = textsByLevel(recommendations);
+  const missing = delaysWithoutText(levels, texts);
+  if (missing.length > 0) throw cannotSend(missing.map((delay) => `a recommendation for the ${delay} delay`));
+
+  // The new draft comes back with its factors and their IDs on the case.
+  const draft = await server.post<CaseResponse>('/cases', mapping.request);
+  for (const factor of (draft.contributingFactors ?? []).filter((item) => item.isActive !== false)) {
+    const level = levelOf(factor.contributingFactorId);
+    const text = level ? texts.get(level) : undefined;
+    if (!text) continue;
+    await server.post(`/recommendations/cases/${draft.id}`, { caseContributingFactorId: factor.id, recommendation: text });
+  }
+  await server.post(`/cases/${draft.id}/submit`, {});
+  return getBackendCase(draft.id);
 }
 
 // The backend lets the reporter change the dates, comments, contributing factors and
@@ -71,8 +122,8 @@ export function caseUpdateBody(issue: StoredIssue, changes: IssueChanges, found:
 
 export async function updateBackendCase(issue: StoredIssue, changes: IssueChanges): Promise<StoredIssue> {
   const found = await caseLookups();
-  const item = await server.patch<CaseResponse>(`/cases/${issue.id}`, caseUpdateBody(issue, changes, found));
-  return caseToIssue(item, found);
+  await server.patch<CaseResponse>(`/cases/${issue.id}`, caseUpdateBody(issue, changes, found));
+  return getBackendCase(issue.id);
 }
 
 export async function archiveBackendCase(issue: StoredIssue): Promise<StoredIssue> {
