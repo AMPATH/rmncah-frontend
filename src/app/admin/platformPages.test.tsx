@@ -84,10 +84,10 @@ const auth: AuthContextValue = {
   retry: vi.fn(),
 };
 
-function renderAt(path: string) {
+function renderAt(path: string, value: AuthContextValue = auth) {
   const router = createMemoryRouter(platformRoutes, { initialEntries: [path] });
   render(
-    <AuthContext.Provider value={auth}>
+    <AuthContext.Provider value={value}>
       <RouterProvider router={router} />
     </AuthContext.Provider>,
   );
@@ -250,5 +250,38 @@ describe('user page', () => {
     renderAt('/platform/users/me');
     expect(await screen.findByText("This is your own account, so you can't deactivate it here.")).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Deactivate account' })).toBeNull();
+  });
+});
+
+describe('platform header', () => {
+  it('offers only Sign out to an administrator with no programme', async () => {
+    mocked.listUsers.mockResolvedValue([admin]);
+    mocked.listRoleAssignments.mockResolvedValue([]);
+    const adminOnly: AuthContextValue = {
+      ...auth,
+      state: { status: 'signedIn', user: { ...admin, sessionId: 's1', roles: [{ code: 'SYSTEM_ADMIN', module: 'PLATFORM' }] } },
+    };
+    renderAt('/platform/users', adminOnly);
+
+    expect(await screen.findByText('Test Admin')).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'Programmes' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Sign out' }));
+    expect(auth.signOut).toHaveBeenCalledWith('You are signed out.');
+  });
+
+  it('offers a way back to an administrator who also has a programme', async () => {
+    mocked.listUsers.mockResolvedValue([admin]);
+    mocked.listRoleAssignments.mockResolvedValue([]);
+    const withProgramme: AuthContextValue = {
+      ...auth,
+      state: {
+        status: 'signedIn',
+        user: { ...admin, sessionId: 's1', roles: [{ code: 'FACILITY_REPORTER', module: 'MPDSR' }] },
+      },
+    };
+    renderAt('/platform/users', withProgramme);
+
+    expect(await screen.findByRole('link', { name: 'Programmes' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Sign out' })).toBeTruthy();
   });
 });
