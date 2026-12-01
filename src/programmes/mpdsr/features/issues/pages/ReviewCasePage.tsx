@@ -29,7 +29,7 @@ import { formatDateTime, getToday, toIsoDate } from '../../../utils/dates';
 import CauseFields from '../components/log-issue/CauseFields';
 import ContributingFactors from '../components/log-issue/ContributingFactors';
 import { delayLevels } from '../constants/delayFactors';
-import { getIssues, getStoredRecommendations } from '../services/issueService';
+import { getIssueByCode, getStoredRecommendations } from '../services/issueService';
 import type { StoredIssue, StoredRecommendation } from '../services/issueService';
 import { causeOptionsFor, getCausesOfDeath } from '../services/causeService';
 import { emptyDelayLevels, getDelayLevels } from '../services/contributingFactorService';
@@ -44,6 +44,7 @@ import type { Classification, DraftRecommendation, Level } from '../types/issue.
 import './LogIssuePage.scss';
 import './ReviewCasePage.scss';
 import { levelLabels, levelsFor } from '../../recommendations/utils/levels';
+import { ApiError } from '../../../api/apiClient';
 
 const steps = ['Case summary', 'Final cause', 'Contributing factors', 'Recommendations', 'Check and complete'];
 const lastStep = steps.length - 1;
@@ -68,7 +69,7 @@ function orDash(value: string | undefined) {
 function ReviewCasePage() {
   const { code = '' } = useParams();
   const { currentUser, users, locations, scope } = useCurrentUser();
-  const issuesData = useApiData<StoredIssue[]>(getIssues, []);
+  const issuesData = useApiData<StoredIssue[]>(() => getIssueByCode(code), [], [code]);
   const recommendationsData = useApiData<StoredRecommendation[]>(getStoredRecommendations, []);
   const causesData = useApiData<CauseOfDeath[]>(getCausesOfDeath, []);
 
@@ -376,8 +377,10 @@ function ReviewForm({ issue, recommendations, causeOptions, causesLoading, cause
       });
       showToast(`Review of ${issue.code} completed`);
       navigate(`/issues/${issue.code}`);
-    } catch {
-      showToast("Couldn't save. Is the server running?", 'error');
+    } catch (error) {
+      // The backend explains what it refused (for example a factor it doesn't know).
+      const refused = error instanceof ApiError && error.status >= 400 && error.status < 500;
+      showToast(refused ? error.message : "Couldn't save. Is the server running?", 'error');
       setSaving(false);
     }
   }
