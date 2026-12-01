@@ -1,8 +1,7 @@
 import type { AuthUser, ProgrammeModule } from '../services/authApi';
 
-// Which programmes to offer on the welcome page.
-// When the backend sends no roles, every programme is shown and each programme checks access itself.
+// A programme is available only when the backend confirms a role in that programme.
 export function canOpenProgramme(user: AuthUser | null, module: ProgrammeModule): boolean {
-  if (!user || user.roles === undefined) return true;
+  if (!user || !user.roles) return false;
   return user.roles.some((role) => role.module === module);
 }
