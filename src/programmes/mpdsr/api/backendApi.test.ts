@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getCausesOfDeath } from '../features/issues/services/causeService';
 import { getDelayLevels } from '../features/issues/services/contributingFactorService';
-import { backendGetAll } from './backendApi';
+import { backendGetAll, server } from './backendApi';
 
 const page = (data: unknown[], pageNo: number, totalPages: number) =>
   new Response(
@@ -17,6 +17,13 @@ describe('lists from the backend', () => {
     localStorage.setItem('rmncah.accessToken', 'a1');
   });
   afterEach(() => vi.unstubAllGlobals());
+
+  it('sends moved parts to the real backend and reads every page', async () => {
+    const fetchMock = vi.fn().mockResolvedValueOnce(page(['a'], 1, 2)).mockResolvedValueOnce(page(['b'], 2, 2));
+    vi.stubGlobal('fetch', fetchMock);
+    expect(await server.getAll<string>('/cases')).toEqual(['a', 'b']);
+    expect(urlOf(fetchMock.mock.calls[0])).toBe('/backend/cases?page=1&limit=100');
+  });
 
   it('reads every page of a paged list', async () => {
     const fetchMock = vi
