@@ -44,11 +44,18 @@ function lastSignIn(iso: string | null) {
   return iso ? new Date(iso).toLocaleDateString('en-GB', { dateStyle: 'medium' }) : 'Never';
 }
 
-// Every account on the platform, with its roles in MPDSR and EmONC.
-function PlatformUsersPage() {
+const titles: Record<ModuleCode, { title: string; hint: string }> = {
+  MPDSR: { title: 'MPDSR users', hint: 'People who hold a role in MPDSR. Each person holds one MPDSR role.' },
+  EMONC: { title: 'EmONC users', hint: 'People who hold a role in EmONC. Each person holds one EmONC role.' },
+  PLATFORM: { title: 'Administrators', hint: 'People who manage the platform.' },
+};
+
+// Every account on the platform with its roles; with a programme, only the people who hold a role in it.
+function PlatformUsersPage({ module }: { module?: ModuleCode }) {
   const navigate = useNavigate();
   const { data: rows, loading, error, reload } = useAsync(loadRows, []);
-  const [filters, setFilters] = useState<PlatformUserFilters>(noFilters);
+  const startFilters: PlatformUserFilters = { ...noFilters, module: module ?? '' };
+  const [filters, setFilters] = useState<PlatformUserFilters>(startFilters);
   const shown = useMemo(() => filterRows(rows, filters), [rows, filters]);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(PAGE_SIZES[1]);
@@ -65,8 +72,10 @@ function PlatformUsersPage() {
     <section className="platform-users">
       <div className="platform__title-row">
         <div>
-          <h2>Users</h2>
-          <p className="platform__hint">Adding a user emails them an invitation to set their password.</p>
+          <h2>{module ? titles[module].title : 'All users'}</h2>
+          <p className="platform__hint">
+            {module ? titles[module].hint : 'Everyone with an account.'} Adding a user emails them an invitation to set their password.
+          </p>
         </div>
         <Button renderIcon={Add} onClick={() => navigate('/platform/users/new')}>
           Add user
@@ -90,12 +99,14 @@ function PlatformUsersPage() {
           value={filters.search}
           onChange={(event) => set({ search: event.target.value })}
         />
-        <Select id="filter-module" labelText="Programme" value={filters.module} onChange={(event) => set({ module: event.target.value as ModuleCode | '' })}>
-          <SelectItem value="" text="All programmes" />
-          {(Object.keys(moduleLabels) as ModuleCode[]).map((code) => (
-            <SelectItem key={code} value={code} text={moduleLabels[code]} />
-          ))}
-        </Select>
+        {!module && (
+          <Select id="filter-module" labelText="Programme" value={filters.module} onChange={(event) => set({ module: event.target.value as ModuleCode | '' })}>
+            <SelectItem value="" text="All programmes" />
+            {(Object.keys(moduleLabels) as ModuleCode[]).map((code) => (
+              <SelectItem key={code} value={code} text={moduleLabels[code]} />
+            ))}
+          </Select>
+        )}
         <Select
           id="filter-status"
           labelText="Status"
@@ -110,7 +121,7 @@ function PlatformUsersPage() {
         <Button
           kind="ghost"
           onClick={() => {
-            setFilters(noFilters);
+            setFilters(startFilters);
             setPage(1);
           }}
         >
@@ -142,7 +153,10 @@ function PlatformUsersPage() {
                     <TableCell colSpan={5}>No users match these filters.</TableCell>
                   </TableRow>
                 )}
-                {pageRows.map(({ user, roles }) => (
+                {pageRows.map(({ user, roles: all }) => {
+                  // On a programme's page, only that programme's roles.
+                  const roles = module ? all.filter((held) => held.role.module === module) : all;
+                  return (
                   <TableRow key={user.id}>
                     <TableCell>
                       <Link to={`/platform/users/${user.id}`}>{fullName(user)}</Link>
@@ -154,7 +168,7 @@ function PlatformUsersPage() {
                       ) : (
                         roles.map((held) => (
                           <Tag key={held.assignmentId} size="sm" type="cool-gray" title={describeHeld(held)}>
-                            {moduleLabels[held.role.module]}: {held.role.name}
+                            {module ? describeHeld(held) : `${moduleLabels[held.role.module]}: ${held.role.name}`}
                           </Tag>
                         ))
                       )}
@@ -164,7 +178,8 @@ function PlatformUsersPage() {
                     </TableCell>
                     <TableCell>{lastSignIn(user.lastLoginAt)}</TableCell>
                   </TableRow>
-                ))}
+                  );
+                })}
               </TableBody>
             </Table>
           </TableContainer>
