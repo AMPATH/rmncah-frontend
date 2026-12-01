@@ -80,7 +80,8 @@ export interface CaseResponse {
   maternalDetails?: (MaternalDetails & DetailResponse) | null;
   perinatalDetails?: (PerinatalDetails & DetailResponse) | null;
   nearMissDetails?: NearMissDetails | null;
-  contributingFactors?: { contributingFactorId: string }[];
+  // A single case lists them; the case list leaves them out. Removed ones stay, marked REMOVED.
+  contributingFactors?: { contributingFactorId: string; reviewStatus?: FactorReviewStatus }[];
   createdAt: string;
   updatedAt: string;
 }
@@ -97,4 +98,27 @@ export interface BackendPlace {
   id: string;
   name: string;
   kind: 'facility' | 'community-unit';
+}
+
+export type FactorReviewStatus = 'PENDING' | 'CONFIRMED' | 'REMOVED';
+export type RecommendationReviewStatus = 'PENDING' | 'CONFIRMED' | 'EDITED' | 'REMOVED';
+
+// GET /reviews/cases/:caseId: the review so far, with every factor and recommendation on the case.
+export interface ReviewState {
+  review: { id: string; causeReviewed: boolean; contributingFactorsReviewed: boolean; recommendationsReviewed: boolean };
+  case: CaseResponse;
+  contributingFactors: {
+    id: string;
+    contributingFactorId: string;
+    reviewStatus: FactorReviewStatus;
+    contributingFactor: { delayLevel: BackendFactor['delayLevel'] };
+  }[];
+  recommendations: {
+    id: string;
+    caseContributingFactorId: string;
+    recommendation: string;
+    approvedRecommendation: string | null;
+    reviewStatus: RecommendationReviewStatus;
+    caseContributingFactor: { contributingFactor: { delayLevel: BackendFactor['delayLevel'] } };
+  }[];
 }
