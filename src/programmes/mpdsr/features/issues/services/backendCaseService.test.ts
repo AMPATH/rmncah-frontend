@@ -24,7 +24,7 @@ vi.mock('../../../auth/backendLocations', () => ({
 }));
 
 import { server } from '../../../api/backendApi';
-import { archiveBackendCase, caseLookups, caseUpdateBody, createBackendCase, getBackendCases } from './backendCaseService';
+import { archiveBackendCase, caseLookups, caseUpdateBody, createBackendCase, getBackendCase, getBackendCases } from './backendCaseService';
 import type { NewIssue, StoredIssue } from './issueService';
 import type { CaseResponse } from '../types/backendCase.types';
 
@@ -67,7 +67,7 @@ const reply: CaseResponse = {
     provisionalCauseId: 'c-pph',
     finalCauseId: null,
   },
-  contributingFactors: [{ contributingFactorId: 'f-poverty' }],
+  contributingFactors: [{ id: 'cf-1', contributingFactorId: 'f-poverty', isActive: true }],
   createdAt: '2026-11-21T08:00:00.000Z',
   updatedAt: '2026-11-21T08:00:00.000Z',
 };
@@ -78,8 +78,10 @@ beforeEach(() => vi.clearAllMocks());
 
 describe('cases on the backend', () => {
   it('reads cases as issues, with the place and factors by name', async () => {
-    vi.mocked(server.getAll).mockResolvedValue([reply]);
-    const [found] = await getBackendCases();
+    vi.mocked(server.getAll).mockResolvedValue([reply, { ...reply, id: 'case-2', status: 'DRAFT' }]);
+    const all = await getBackendCases();
+    expect(all).toHaveLength(1);
+    const [found] = all;
     expect(server.getAll).toHaveBeenCalledWith('/cases');
     expect(found).toMatchObject({
       id: 'case-1',
@@ -91,18 +93,49 @@ describe('cases on the backend', () => {
     });
   });
 
-  it('logs a case with backend IDs', async () => {
-    vi.mocked(server.post).mockResolvedValue(reply);
-    const saved = await createBackendCase(issue);
-    expect(server.post).toHaveBeenCalledWith(
-      '/cases',
-      expect.objectContaining({ facilityId: 'fac-1', contributingFactorIds: ['f-poverty'], caseType: 'MATERNAL' }),
+  const wording = [{ gap: '1st delay: Poverty', text: 'Community savings for transport' }];
+
+  it('saves the case as a draft, adds each factor its recommendation, then sends it', async () => {
+    vi.mocked(server.post).mockResolvedValue({ ...reply, status: 'DRAFT' });
+    vi.mocked(server.get).mockImplementation(async (path: string) =>
+      (path.startsWith('/recommendations') ? [] : reply) as never,
     );
+    const saved = await createBackendCase(issue, wording);
+    expect(vi.mocked(server.post).mock.calls).toEqual([
+      ['/cases', expect.objectContaining({ facilityId: 'fac-1', contributingFactorIds: ['f-poverty'], caseType: 'MATERNAL' })],
+      ['/recommendations/cases/case-1', { caseContributingFactorId: 'cf-1', recommendation: 'Community savings for transport' }],
+      ['/cases/case-1/submit', {}],
+    ]);
     expect(saved.code).toBe('MPDSR-2026-0001');
   });
 
+  it('reads a single case with its factors from its recommendations', async () => {
+    const { contributingFactors: _left, ...withoutFactors } = reply;
+    void _left;
+    vi.mocked(server.get).mockImplementation(async (path: string) =>
+      (path === '/recommendations/cases/case-1'
+        ? [
+            { id: 'rec-1', caseContributingFactorId: 'cf-1', recommendation: 'Savings', isActive: true, caseContributingFactor: { id: 'cf-1', contributingFactorId: 'f-poverty', isActive: true } },
+            { id: 'rec-2', caseContributingFactorId: 'cf-9', recommendation: 'Old', isActive: false, caseContributingFactor: { id: 'cf-9', contributingFactorId: 'f-poverty', isActive: false } },
+          ]
+        : withoutFactors) as never,
+    );
+    const found = await getBackendCase('case-1');
+    expect(found.contributingFactors).toEqual(['1st delay: Poverty']);
+    // The reporter's wording comes with it, by delay, for the Chair's review.
+    expect(found.recommendationTexts).toEqual({ '1st': 'Savings' });
+  });
+
+  it("doesn't start a case when a delay has no recommendation", async () => {
+    await expect(createBackendCase(issue, [])).rejects.toMatchObject({
+      status: 400,
+      message: expect.stringContaining('a recommendation for the 1st delay'),
+    });
+    expect(server.post).not.toHaveBeenCalled();
+  });
+
   it('says what is missing instead of sending an incomplete case', async () => {
-    await expect(createBackendCase({ ...issue, loggedAt: 'Somewhere unknown' })).rejects.toMatchObject({
+    await expect(createBackendCase({ ...issue, loggedAt: 'Somewhere unknown' }, wording)).rejects.toMatchObject({
       status: 400,
       message: expect.stringContaining('Backend ID for "Somewhere unknown"'),
     });
