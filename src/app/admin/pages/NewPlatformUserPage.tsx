@@ -1,9 +1,10 @@
 import { useState, type FormEvent } from 'react';
-import { Link, useNavigate } from 'react-router';
+import { useNavigate } from 'react-router';
 import { Button, Form, InlineNotification, Stack, TextInput } from '@carbon/react';
 import { createUser, type NewUser } from '../services/platformApi';
 import { EMAIL_PATTERN } from '../../auth/utils/passwordRules';
 import { messageOf } from '../hooks/useAsync';
+import AdminBackButton from '../components/AdminBackButton';
 
 const empty: NewUser = { firstName: '', lastName: '', email: '', phoneNumber: '' };
 
@@ -30,7 +31,11 @@ function NewPlatformUserPage() {
     setError('');
     try {
       const created = await createUser(user);
-      navigate(`/platform/users/${created.id}`, { state: { notice: `Invitation sent to ${created.email}. Now give them a role.` } });
+      // Replace the form, so Back from the new user's page skips it.
+      navigate(`/platform/users/${created.id}`, {
+        replace: true,
+        state: { notice: `Invitation sent to ${created.email}. Now give them a role.` },
+      });
     } catch (err) {
       setError(messageOf(err));
       setSaving(false);
@@ -39,7 +44,7 @@ function NewPlatformUserPage() {
 
   return (
     <section className="platform-form">
-      <Link to="/platform/users">Back to users</Link>
+      <AdminBackButton fallback="/platform/users" />
       <h2>Add user</h2>
       <p className="platform__hint">They get an email with a link to set their password. The link works for 24 hours.</p>
       {error && <InlineNotification kind="error" lowContrast hideCloseButton title="Couldn't add the user" subtitle={error} />}

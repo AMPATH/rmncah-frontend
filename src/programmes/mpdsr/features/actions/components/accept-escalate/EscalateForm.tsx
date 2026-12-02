@@ -1,6 +1,6 @@
 import { Button, Select, SelectItem, TextArea } from '@carbon/react';
 import type { FormEvent } from 'react';
-import type { Level, User } from '../../../issues/types/issue.types';
+import type { Level } from '../../../issues/types/issue.types';
 import type { EscalationAction } from '../../types/action.types';
 import { levelLabels, moveTargets } from '../../../recommendations/utils/levels';
 
@@ -11,7 +11,9 @@ interface EscalateFormProps {
   targetLevel: Level | '';
   targetPersonId: string;
   reason: string;
-  users: User[];
+  people: { id: string; label: string }[];
+  // Shown while the people at the chosen level load.
+  loadingPeople?: boolean;
   blockedBecause: string;
   busy: boolean;
   onActionChange: (value: EscalationAction | '') => void;
@@ -28,7 +30,8 @@ function EscalateForm({
   targetLevel,
   targetPersonId,
   reason,
-  users,
+  people,
+  loadingPeople = false,
   blockedBecause,
   busy,
   onActionChange,
@@ -85,13 +88,19 @@ function EscalateForm({
         disabled={disabled || targetLevel === ''}
         onChange={(event) => onTargetPersonChange(event.target.value)}
         helperText={
-          targetLevel === '' ? 'Choose a level first' : users.length === 0 ? 'No users at this level' : undefined
+          targetLevel === ''
+            ? 'Choose a level first'
+            : loadingPeople
+              ? 'Loading people…'
+              : people.length === 0
+                ? 'No users at this level'
+                : undefined
         }
         required
       >
         <SelectItem value="" text="Select person" />
-        {users.map((user) => (
-          <SelectItem key={user.id} value={user.id} text={`${user.fullName} (${user.cadre})`} />
+        {people.map((person) => (
+          <SelectItem key={person.id} value={person.id} text={person.label} />
         ))}
       </Select>
 

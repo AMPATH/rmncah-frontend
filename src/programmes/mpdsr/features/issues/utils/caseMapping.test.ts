@@ -185,7 +185,7 @@ describe('caseToIssue', () => {
         finalCauseId: null,
         daysPostpartum: 3,
       },
-      contributingFactors: [{ contributingFactorId: 'f-staff' }],
+      contributingFactors: [{ id: 'cf-1', contributingFactorId: 'f-staff' }],
       createdAt: '2026-11-21T08:00:00.000Z',
       updatedAt: '2026-11-21T08:00:00.000Z',
     };
@@ -214,8 +214,8 @@ describe('caseToIssue', () => {
         updatedAt: '2026-11-28T10:00:00.000Z',
         maternalDetails: { ...backendCase.maternalDetails!, finalCauseId: 'c-pph' },
         contributingFactors: [
-          { contributingFactorId: 'f-staff', reviewStatus: 'REMOVED' },
-          { contributingFactorId: 'f-poverty', reviewStatus: 'CONFIRMED' },
+          { id: 'cf-1', contributingFactorId: 'f-staff', isActive: false },
+          { id: 'cf-2', contributingFactorId: 'f-poverty', isActive: true },
         ],
       },
       lookups,

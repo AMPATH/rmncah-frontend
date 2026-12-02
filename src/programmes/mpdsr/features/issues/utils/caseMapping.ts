@@ -213,7 +213,7 @@ export function caseToIssue(item: CaseResponse, lookups: CaseLookups): StoredIss
     dateOfNotification: item.notificationDate,
     dateOfAudit: '',
     contributingFactors: (item.contributingFactors ?? [])
-      .filter((entry) => entry.reviewStatus !== 'REMOVED')
+      .filter((entry) => entry.isActive !== false)
       .map((entry) => factorLabel(entry.contributingFactorId, lookups.factors))
       .filter((label): label is string => label !== undefined),
     comments: item.comments ?? '',

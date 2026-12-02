@@ -20,12 +20,41 @@ export interface BackendUser {
   updatedAt: string;
 }
 
+// PLATFORM: system administration. ORGANIZATION: given at a place of organizationLevel.
+// ROLE_ONLY: held without a place (such as the PCN Coordinator).
+export type RoleScope = 'PLATFORM' | 'ORGANIZATION' | 'ROLE_ONLY';
+
+export interface BackendPermission {
+  id: string;
+  code: string;
+  name: string;
+  description: string | null;
+  module: ModuleCode;
+}
+
 export interface BackendRole {
   id: string;
   code: string;
   name: string;
   description: string | null;
   module: ModuleCode;
+  // Sent by backends with editable roles; older ones leave these out.
+  scopeType?: RoleScope;
+  organizationLevel?: OrgLevel | null;
+  isActive?: boolean;
+  isSystem?: boolean;
+  activeUserCount?: number;
+  permissions?: { permission?: BackendPermission | null }[];
+}
+
+// What an administrator fills in for a new role, or changes on an existing one.
+export interface RoleDraft {
+  name: string;
+  description: string;
+  module: ModuleCode;
+  scopeType: RoleScope;
+  organizationLevel: OrgLevel | null;
+  permissionIds: string[];
 }
 
 export interface Place {
@@ -100,6 +129,60 @@ export async function listRoles(): Promise<BackendRole[]> {
   const lists = await Promise.all(modules.map((module) => get<BackendRole[]>(`/roles?module=${module}`)));
   return lists.flat();
 }
+
+// Every role in every programme, active or not, with its permissions and how many people hold it.
+export const listAllRoles = () => get<BackendRole[]>('/roles?includeInactive=true');
+export const listPermissions = (module: ModuleCode) => get<BackendPermission[]>(`/permissions?module=${module}`);
+
+const roleBody = (draft: RoleDraft) => ({
+  name: draft.name.trim(),
+  description: draft.description.trim() || null,
+  scopeType: draft.scopeType,
+  organizationLevel: draft.scopeType === 'ORGANIZATION' ? draft.organizationLevel : null,
+});
+
+// Creates the role with its permissions in one step. The backend makes the code from the name.
+export async function createRole(draft: RoleDraft) {
+  const { description, organizationLevel, ...rest } = roleBody(draft);
+  const body = {
+    ...rest,
+    module: draft.module,
+    permissionIds: draft.permissionIds,
+    ...(description ? { description } : {}),
+    ...(organizationLevel ? { organizationLevel } : {}),
+  };
+  return (await backendRequest<BackendRole>('/roles', { method: 'POST', ...json(body) })).data;
+}
+
+// Saves the details, then replaces the permission set. The scope is only sent when it changed,
+// since the backend refuses scope changes for built-in roles and roles someone holds.
+export async function updateRole(role: BackendRole, draft: RoleDraft) {
+  const { scopeType, organizationLevel, ...details } = roleBody(draft);
+  const scopeChanged = scopeType !== role.scopeType || (organizationLevel ?? null) !== (role.organizationLevel ?? null);
+  await backendRequest<BackendRole>(`/roles/${role.id}`, {
+    method: 'PATCH',
+    ...json(scopeChanged ? { ...details, scopeType, organizationLevel } : details),
+  });
+  await backendRequest<unknown>(`/roles/${role.id}/permissions`, { method: 'PUT', ...json({ permissionIds: draft.permissionIds }) });
+}
+
+export async function setRoleActive(roleId: string, isActive: boolean) {
+  await backendRequest<BackendRole>(`/roles/${roleId}`, { method: 'PATCH', ...json({ isActive }) });
+}
+
+// One change to roles, permissions or who holds a role, newest first.
+export interface AuditLog {
+  id: string;
+  action: string;
+  entityType: 'ROLE' | 'USER_ROLE_ASSIGNMENT';
+  entityId: string;
+  details: Record<string, unknown> | null;
+  createdAt: string;
+  actor: { id: string; firstName: string; lastName: string } | null;
+}
+
+export const listAuditLogs = (limit = 50) => get<AuditLog[]>(`/rbac-audit-logs?limit=${limit}`);
+
 export const listRoleAssignments = () => get<RoleAssignment[]>('/user-role-assignments');
 export const listOrgAssignments = () => get<OrgAssignment[]>('/user-organization-assignments');
 export const roleAssignmentsOf = (userId: string) => get<RoleAssignment[]>(`/user-role-assignments/user/${userId}`);

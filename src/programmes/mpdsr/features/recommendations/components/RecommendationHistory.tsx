@@ -18,6 +18,7 @@ const actionLabels: Record<RecommendationEventAction, string> = {
   edited: 'Edited',
   cancelled: 'Cancelled',
   released: 'Sent out after the case review',
+  declined: 'Declined',
 };
 
 interface RecommendationHistoryProps {
@@ -47,7 +48,7 @@ function RecommendationHistory({ recommendation, events, showLogged = true, empt
       {events.map((event) => (
         <li key={event.id}>
           <span className="recommendation-history__date">
-            {formatDateTime(event.at)} · {nameOf(event.byUserId)}
+            {formatDateTime(event.at)} · {event.byName || nameOf(event.byUserId)}
           </span>
           {actionLabels[event.action]} ({event.fromStatus} → {event.toStatus})
           {event.note && <span className="recommendation-history__note">{event.note}</span>}

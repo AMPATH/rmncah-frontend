@@ -6,6 +6,8 @@ import type { StoredIssue, StoredRecommendation } from './issueService';
 import { USES_BACKEND } from '../../../config/dataSource';
 import { caseLookups, getBackendCase } from './backendCaseService';
 import { completeBackendReview } from './backendReviewService';
+import { assignRecommendations } from './backendAssignmentService';
+import { delayOfGap } from '../utils/delayRecommendations';
 import { recordIssueEvent } from './issueEditService';
 import type { IssueFieldChange } from './issueEditService';
 import type { IssueReview } from '../utils/caseReview';
@@ -96,34 +98,46 @@ export function reporterSummary(issueCode: string, chairName: string, changes: I
   return `${chairName} reviewed ${issueCode} and changed: ${fields.join(', ')}. Open the issue to see the details.`;
 }
 
-// On the backend the review is saved step by step. The recommendations' other details (gap,
-// classification, level, date, responsible person) stay on db.json until recommendations move.
+// On the backend the review is saved step by step, then each recommendation is given to the
+// person the Chair chose for its delay. Nothing is kept on db.json.
 async function reviewOnBackend(input: CaseReviewInput): Promise<StoredIssue> {
   const { issue, review, contributingFactors, existing, edited, added } = input;
   const kept = edited.map((item) => {
     const original = existing.find((recommendation) => recommendation.code === item.code);
-    return { gap: item.gap || original?.gap || '', text: item.text };
+    return { ...item, gap: item.gap || original?.gap || '' };
   });
+  const chosen = [...kept, ...added.map((draft) => ({ ...draft, dueDate: draft.dateOfCompletion }))];
+  const lookups = await caseLookups();
   await completeBackendReview(
     {
       caseId: issue.id,
       issueType: issue.issueType,
       finalCause: review.finalCause,
       contributingFactors,
-      recommendations: [...kept, ...added.map((draft) => ({ gap: draft.gap, text: draft.text }))],
+      recommendations: chosen.map((item) => ({ gap: item.gap, text: item.text })),
     },
-    await caseLookups(),
+    lookups,
+  );
+  await assignRecommendations(
+    issue.id,
+    chosen.map((item) => ({
+      delay: delayOfGap(item.gap),
+      classification: item.classification,
+      level: item.level,
+      responsiblePersonId: item.responsiblePersonId,
+      dueDate: item.dueDate,
+    })),
+    lookups.factors,
   );
   return getBackendCase(issue.id);
 }
 
 export async function completeCaseReview(input: CaseReviewInput): Promise<StoredIssue> {
   const { issue, byUserId, review, contributingFactors, existing, edited, added, users } = input;
+  if (USES_BACKEND) return reviewOnBackend(input);
   const changes = reviewDifferences(input);
 
-  const updated = USES_BACKEND
-    ? await reviewOnBackend(input)
-    : await apiPatch<StoredIssue>(`/issues/${issue.id}`, {
+  const updated = await apiPatch<StoredIssue>(`/issues/${issue.id}`, {
         causeOfDeath: review.finalCause,
         contributingFactors,
         review: { ...review, completedAt: new Date().toISOString(), completedById: byUserId },

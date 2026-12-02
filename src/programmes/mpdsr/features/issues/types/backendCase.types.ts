@@ -7,6 +7,8 @@ export type BackendGender = 'MALE' | 'FEMALE' | 'UNKNOWN';
 export type PregnancyPeriod = 'ANTENATAL' | 'INTRAPARTUM' | 'POSTPARTUM';
 export type BirthOutcome = 'STILLBIRTH' | 'LIVE_BIRTH' | 'UNKNOWN';
 export type BackendCaseStatus =
+  // Saved but not yet sent to the Chair.
+  | 'DRAFT'
   | 'NOTIFIED'
   | 'UNDER_REVIEW'
   | 'REVIEW_COMPLETED'
@@ -72,6 +74,8 @@ export interface CaseResponse {
   reportingSetting: BackendSetting;
   facilityId: string | null;
   communityUnitId: string | null;
+  // Community cases: the facility responsible for the community unit when the case was logged.
+  responsibleFacilityId?: string | null;
   reportedBy: string;
   dateOfBirth: string;
   gender: BackendGender;
@@ -80,8 +84,8 @@ export interface CaseResponse {
   maternalDetails?: (MaternalDetails & DetailResponse) | null;
   perinatalDetails?: (PerinatalDetails & DetailResponse) | null;
   nearMissDetails?: NearMissDetails | null;
-  // A single case lists them; the case list leaves them out. Removed ones stay, marked REMOVED.
-  contributingFactors?: { contributingFactorId: string; reviewStatus?: FactorReviewStatus }[];
+  // A single case lists them; the case list leaves them out. Removed ones stay, with isActive false.
+  contributingFactors?: CaseFactor[];
   createdAt: string;
   updatedAt: string;
 }
@@ -100,25 +104,39 @@ export interface BackendPlace {
   kind: 'facility' | 'community-unit';
 }
 
-export type FactorReviewStatus = 'PENDING' | 'CONFIRMED' | 'REMOVED';
-export type RecommendationReviewStatus = 'PENDING' | 'CONFIRMED' | 'EDITED' | 'REMOVED';
+// Who put a factor or recommendation on the case: the reporter, or the Chair at the review.
+export type ItemSource = 'REPORTER' | 'CHAIR';
+
+// A contributing factor on a case. Removed ones stay, with isActive false.
+export interface CaseFactor {
+  id: string;
+  contributingFactorId: string;
+  isActive?: boolean;
+  source?: ItemSource;
+  contributingFactor?: { delayLevel: BackendFactor['delayLevel'] };
+}
+
+// GET /recommendations/cases/:caseId: every recommendation on the case, with its factor.
+export interface CaseRecommendation {
+  id: string;
+  caseContributingFactorId: string;
+  recommendation: string;
+  source?: ItemSource;
+  isActive: boolean;
+  createdAt?: string;
+  caseContributingFactor?: CaseFactor;
+}
 
 // GET /reviews/cases/:caseId: the review so far, with every factor and recommendation on the case.
 export interface ReviewState {
-  review: { id: string; causeReviewed: boolean; contributingFactorsReviewed: boolean; recommendationsReviewed: boolean };
+  review: { id: string };
   case: CaseResponse;
-  contributingFactors: {
-    id: string;
-    contributingFactorId: string;
-    reviewStatus: FactorReviewStatus;
-    contributingFactor: { delayLevel: BackendFactor['delayLevel'] };
-  }[];
+  contributingFactors: (CaseFactor & { isActive: boolean; source: ItemSource; contributingFactor: { delayLevel: BackendFactor['delayLevel'] } })[];
   recommendations: {
     id: string;
     caseContributingFactorId: string;
     recommendation: string;
-    approvedRecommendation: string | null;
-    reviewStatus: RecommendationReviewStatus;
-    caseContributingFactor: { contributingFactor: { delayLevel: BackendFactor['delayLevel'] } };
+    source: ItemSource;
+    isActive: boolean;
   }[];
 }

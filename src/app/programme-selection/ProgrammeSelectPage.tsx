@@ -1,69 +1,20 @@
-import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router';
-import { Button, ClickableTile, InlineNotification, Theme } from '@carbon/react';
+import { Navigate, useNavigate } from 'react-router';
+import { Button, ClickableTile, InlineLoading, InlineNotification, Theme } from '@carbon/react';
 import { ArrowRight } from '@carbon/icons-react';
 import { useAuth } from '../auth/hooks/useAuth';
-import { canOpenProgramme } from '../auth/utils/programmeAccess';
-import type { ProgrammeModule } from '../auth/services/authApi';
-import { canManageUsers } from '../admin/services/platformApi';
+import { useDestinations } from './useDestinations';
 import './ProgrammeSelectPage.scss';
-
-interface Tile {
-  path: string;
-  name: string;
-  fullName: string;
-  description: string;
-}
-
-const programmes: (Tile & { module: ProgrammeModule })[] = [
-  {
-    path: '/mpdsr',
-    name: 'MPDSR',
-    fullName: 'Maternal and Perinatal Death Surveillance and Response',
-    description:
-      'Coordinate maternal and perinatal death reviews, track recommendations, and monitor responses.',
-    module: 'MPDSR',
-  },
-  {
-    path: '/emonc/',
-    name: 'EmONC',
-    fullName: 'Emergency Obstetric and Newborn Care',
-    description:
-      'Access mentorship, training modules, learning resources, and facility-based support.',
-    module: 'EMONC',
-  },
-];
-
-// Shown to System Administrators only.
-const manageUsers: Tile = {
-  path: '/platform/users',
-  name: 'Manage users',
-  fullName: 'Platform administration',
-  description: 'Add and invite users, give them roles at a place, and deactivate or restore accounts.',
-};
 
 function ProgrammeSelectPage() {
   const navigate = useNavigate();
   const { state, signOut } = useAuth();
   const user = state.status === 'signedIn' ? state.user : null;
   const firstName = user?.firstName ?? '';
-  const available = programmes.filter((programme) => canOpenProgramme(user, programme.module));
-  const [isAdmin, setIsAdmin] = useState(false);
-  const [adminChecked, setAdminChecked] = useState(false);
   // Numbered in the order shown: 01, 02, 03.
-  const tiles = isAdmin ? [...available, manageUsers] : available;
+  const { destinations: tiles, checked: adminChecked } = useDestinations();
 
-  useEffect(() => {
-    let cancelled = false;
-    void canManageUsers().then((result) => {
-      if (cancelled) return;
-      setIsAdmin(result);
-      setAdminChecked(true);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+  // Someone who can go to only one place skips this page and goes straight there.
+  if (adminChecked && tiles.length === 1) return <Navigate to={tiles[0].path} replace />;
 
   return (
     <Theme theme="g10" className="programme-select">
@@ -82,6 +33,7 @@ function ProgrammeSelectPage() {
           className="programme-select__options"
           aria-label="Available programmes"
         >
+          {!adminChecked && <InlineLoading description="Loading your programmes…" />}
           {tiles.length === 0 && adminChecked && (
             <InlineNotification
               kind="info"
@@ -91,7 +43,7 @@ function ProgrammeSelectPage() {
               subtitle="Your account has no programme roles. Ask your system administrator for access."
             />
           )}
-          {tiles.map((programme, index) => (
+          {adminChecked && tiles.map((programme, index) => (
             <ClickableTile
               key={programme.path}
               className="programme-select__tile"

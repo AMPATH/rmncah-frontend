@@ -81,7 +81,7 @@ function NotificationsTable({ notifications, onOpen }: NotificationsTableProps) 
                                 to={
                                   notification.category === 'review-needed'
                                     ? `/issues/${cell.value}/review`
-                                    : notification.category === 'reviewed'
+                                    : notification.category === 'reviewed' || !/-R\d+$/.test(String(cell.value))
                                       ? `/issues/${cell.value}`
                                       : `/recommendations/${cell.value}`
                                 }

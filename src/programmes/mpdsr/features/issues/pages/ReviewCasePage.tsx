@@ -40,6 +40,8 @@ import { isReviewed } from '../utils/caseReview';
 import { latestCompletionDate } from '../utils/classification';
 import { delayGaps, delayOfGap, delaysMissing } from '../utils/delayRecommendations';
 import { countyOfPlace, responsiblePeople } from '../utils/responsiblePeople';
+import { USES_BACKEND } from '../../../config/dataSource';
+import { eligiblePeople, type PersonOption } from '../services/backendAssignmentService';
 import type { Classification, DraftRecommendation, Level } from '../types/issue.types';
 import './LogIssuePage.scss';
 import './ReviewCasePage.scss';
@@ -199,7 +201,20 @@ function ReviewForm({ issue, recommendations, causeOptions, causesLoading, cause
   const isDeath = issue.issueType !== 'near-miss';
   // Responsible people come from the same county as the place where the issue was logged.
   const issueCounty = countyOfPlace(issue.loggedAt, locations);
-  const nameOf = (id: string) => users.find((user) => user.id === id)?.fullName ?? '—';
+  // On the backend the people to choose from come from the backend, by level.
+  const eligible = useApiData(() => (USES_BACKEND ? eligiblePeople(issue.id) : Promise.resolve(null)), null, [issue.id]);
+  const peopleFor = (level: Level | ''): PersonOption[] => {
+    if (level === '') return [];
+    if (eligible.data) return eligible.data[level];
+    return responsiblePeople(users, locations, issue.loggedAt, level).map((user) => ({
+      id: user.id,
+      fullName: user.fullName,
+      label: `${user.fullName} · ${user.cadre} · ${user.assignedLocations.join(', ')}`,
+    }));
+  };
+  const everyone = eligible.data ? Object.values(eligible.data).flat() : [];
+  const nameOf = (id: string) =>
+    users.find((user) => user.id === id)?.fullName ?? everyone.find((person) => person.id === id)?.fullName ?? '—';
 
   const [step, setStep] = useState(0);
   const [furthestStep, setFurthestStep] = useState(0);
@@ -243,8 +258,9 @@ function ReviewForm({ issue, recommendations, causeOptions, causesLoading, cause
         code: '',
         delay: gap.delay,
         startGap: gap.gap,
-        startText: '',
-        text: '',
+        // On the backend the reporter's wording is saved with the case.
+        startText: issue.recommendationTexts?.[gap.delay] ?? '',
+        text: issue.recommendationTexts?.[gap.delay] ?? '',
         gap: gap.gap,
         classification: '',
         dueDate: '',
@@ -549,7 +565,13 @@ function ReviewForm({ issue, recommendations, causeOptions, causesLoading, cause
                   <div key={item.key} className="review-rec">
                     <div className="review-rec__head">
                       <strong>{titleOf(item.delay)}</strong>
-                      {original ? <StatusTag status={original.status} /> : <Tag type="purple">New</Tag>}
+                      {original ? (
+                        <StatusTag status={original.status} />
+                      ) : issue.recommendationTexts?.[item.delay] ? (
+                        <Tag type="blue">From the reporter</Tag>
+                      ) : (
+                        <Tag type="purple">New</Tag>
+                      )}
                       {item.code && <span className="form-note">{item.code}</span>}
                     </div>
 
@@ -633,19 +655,21 @@ function ReviewForm({ issue, recommendations, causeOptions, causesLoading, cause
                         value={item.responsiblePersonId}
                         onChange={(event) => updateItem(item.key, { responsiblePersonId: event.target.value })}
                         helperText={
-                          item.level ? `Only ${item.level} level staff in ${issueCounty || 'this county'}` : 'Choose the level first'
+                          item.level === ''
+                            ? 'Choose the level first'
+                            : USES_BACKEND && eligible.loading
+                              ? 'Loading the people at this level…'
+                              : USES_BACKEND && peopleFor(item.level).length === 0
+                                ? `Nobody is set up at ${item.level} level for this case yet`
+                                : `Only ${item.level} level staff in ${issueCounty || 'this county'}`
                         }
                         disabled={item.level === ''}
                         invalid={showErrors && item.level !== '' && item.responsiblePersonId === ''}
                         invalidText="Choose the responsible person"
                       >
                         <SelectItem value="" text="Choose a person" />
-                        {responsiblePeople(users, locations, issue.loggedAt, item.level).map((user) => (
-                          <SelectItem
-                            key={user.id}
-                            value={user.id}
-                            text={`${user.fullName} · ${user.cadre} · ${user.assignedLocations.join(', ')}`}
-                          />
+                        {peopleFor(item.level).map((person) => (
+                          <SelectItem key={person.id} value={person.id} text={person.label} />
                         ))}
                       </Select>
                     </div>

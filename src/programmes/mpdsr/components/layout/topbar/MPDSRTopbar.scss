@@ -11,28 +11,68 @@
     }
   }
 
-  .side-nav {
-    border-inline-end: 1px solid $border;
+  // Same blue sidebar as EmONC and platform administration.
+  .side-nav,
+  .side-nav.cds--side-nav__navigation {
+    background-color: $primary;
+    border-inline-end: 1px solid rgba(255, 255, 255, 0.16);
 
-    .cds--side-nav__item .cds--side-nav__link {
-      margin: 2px 8px;
-      border-radius: 6px;
-      inline-size: auto;
+    .cds--side-nav__items {
+      padding-block-start: 12px;
     }
 
-    .cds--side-nav__link--current,
-    a.cds--side-nav__link[aria-current='page'] {
-      background-color: #e9effd;
+    .cds--side-nav__item .cds--side-nav__link {
+      min-block-size: 44px;
+      margin: 2px 12px;
+      border-radius: 6px;
+      inline-size: auto;
+      background-color: transparent;
+      transition: background-color 0.2s ease;
 
-      .cds--side-nav__link-text,
+      .cds--side-nav__link-text {
+        color: #ffffff;
+        font-size: 13px;
+      }
+
       .cds--side-nav__icon svg {
-        color: $primary;
-        fill: $primary;
+        fill: #ffffff;
+      }
+
+      &:hover {
+        background-color: rgba(255, 255, 255, 0.1);
+      }
+
+      &:focus {
+        outline: 2px solid #ffffff;
+        outline-offset: -2px;
+      }
+    }
+
+    .cds--side-nav__item .cds--side-nav__link.cds--side-nav__link--current,
+    .cds--side-nav__item a.cds--side-nav__link[aria-current='page'] {
+      background-color: rgba(255, 255, 255, 0.18);
+
+      .cds--side-nav__link-text {
+        color: #ffffff;
+        font-weight: 600;
+      }
+
+      .cds--side-nav__icon svg {
+        fill: #ffffff;
       }
     }
 
     .cds--side-nav__link--current::before {
       display: none;
+    }
+
+    .cds--side-nav__divider {
+      margin: 8px 24px;
+
+      hr {
+        border-color: rgba(255, 255, 255, 0.16);
+        background-color: rgba(255, 255, 255, 0.16);
+      }
     }
   }
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { causeSteps, factorSteps, recommendationSteps, type ReviewChoices } from './backendReviewService';
 import type { CaseLookups } from '../utils/caseMapping';
-import type { CaseResponse, ReviewState } from '../types/backendCase.types';
+import type { CaseResponse, ItemSource, ReviewState } from '../types/backendCase.types';
 
 const lookups: CaseLookups = {
   causes: [
@@ -21,19 +21,28 @@ const caseRecord = {
   maternalDetails: { provisionalCauseId: 'c-pph', finalCauseId: null },
 } as unknown as CaseResponse;
 
-const factor = (id: string, factorId: string, level: 'FIRST' | 'SECOND' | 'THIRD', status: 'PENDING' | 'CONFIRMED' | 'REMOVED') => ({
+type Level = 'FIRST' | 'SECOND' | 'THIRD';
+const factor = (id: string, factorId: string, level: Level, isActive = true, source: ItemSource = 'REPORTER') => ({
   id,
   contributingFactorId: factorId,
-  reviewStatus: status,
+  isActive,
+  source,
   contributingFactor: { delayLevel: level },
+});
+const recommendation = (id: string, caseFactorId: string, text: string, isActive = true) => ({
+  id,
+  caseContributingFactorId: caseFactorId,
+  recommendation: text,
+  source: 'REPORTER' as const,
+  isActive,
 });
 
 function state(overrides: Partial<ReviewState> = {}): ReviewState {
   return {
-    review: { id: 'r1', causeReviewed: false, contributingFactorsReviewed: false, recommendationsReviewed: false },
+    review: { id: 'r1' },
     case: caseRecord,
-    contributingFactors: [factor('cf-1', 'f-poverty', 'FIRST', 'PENDING'), factor('cf-2', 'f-roads', 'SECOND', 'PENDING')],
-    recommendations: [],
+    contributingFactors: [factor('cf-1', 'f-poverty', 'FIRST'), factor('cf-2', 'f-roads', 'SECOND')],
+    recommendations: [recommendation('rec-1', 'cf-1', 'Savings groups'), recommendation('rec-2', 'cf-2', 'Fix the road')],
     ...overrides,
   };
 }
@@ -50,73 +59,63 @@ const choices: ReviewChoices = {
 };
 
 describe('backend review steps', () => {
-  it('records a changed cause, then completes the section', () => {
-    expect(causeSteps(state(), choices, lookups)).toEqual([
-      { path: 'review-cause', body: { causeId: 'c-sep' } },
-      { path: 'complete-section', body: { section: 'CAUSE' } },
-    ]);
-  });
-
-  it('skips the cause for a near miss, and when it is already done', () => {
-    expect(causeSteps(state(), { ...choices, issueType: 'near-miss' }, lookups)).toEqual([]);
+  it('records a changed cause, and skips it when it is already recorded', () => {
+    expect(causeSteps(state(), choices, lookups)).toEqual([{ path: 'review-cause', body: { causeId: 'c-sep' } }]);
     const done = state({
-      review: { id: 'r1', causeReviewed: true, contributingFactorsReviewed: false, recommendationsReviewed: false },
       case: { ...caseRecord, maternalDetails: { provisionalCauseId: 'c-pph', finalCauseId: 'c-sep' } } as unknown as CaseResponse,
     });
     expect(causeSteps(done, choices, lookups)).toEqual([]);
   });
 
-  it('confirms kept factors, removes dropped ones and adds new ones', () => {
+  it('skips the cause for a near miss', () => {
+    expect(causeSteps(state(), { ...choices, issueType: 'near-miss' }, lookups)).toEqual([]);
+  });
+
+  it('sends the whole list of factors in one step, only when it changed', () => {
     expect(factorSteps(state(), choices, lookups)).toEqual([
-      { path: 'review-contributing-factor', body: { action: 'CONFIRM', caseContributingFactorId: 'cf-1' } },
-      { path: 'review-contributing-factor', body: { action: 'REMOVE', caseContributingFactorId: 'cf-2' } },
-      { path: 'review-contributing-factor', body: { action: 'ADD', contributingFactorId: 'f-staff' } },
-      { path: 'complete-section', body: { section: 'CONTRIBUTING_FACTORS' } },
+      { path: 'review-contributing-factors', body: { contributingFactorIds: ['f-poverty', 'f-staff'] } },
     ]);
+    const same = { ...choices, contributingFactors: ['2nd delay: Poor roads', '1st delay: Poverty'] };
+    expect(factorSteps(state(), same, lookups)).toEqual([]);
   });
 
-  it('adds each recommendation to a confirmed factor of its delay', () => {
-    const settled = state({
-      contributingFactors: [factor('cf-1', 'f-poverty', 'FIRST', 'CONFIRMED'), factor('cf-3', 'f-staff', 'THIRD', 'CONFIRMED')],
+  it("won't take off a factor the Chair added", () => {
+    const withChairs = state({
+      contributingFactors: [factor('cf-1', 'f-poverty', 'FIRST'), factor('cf-3', 'f-staff', 'THIRD', true, 'CHAIR')],
     });
-    expect(recommendationSteps(settled, choices)).toEqual([
-      { path: 'review-recommendation', body: { action: 'ADD', caseContributingFactorId: 'cf-1', recommendation: 'Community savings for transport' } },
-      { path: 'review-recommendation', body: { action: 'ADD', caseContributingFactorId: 'cf-3', recommendation: 'Hire two midwives' } },
-      { path: 'complete-section', body: { section: 'RECOMMENDATIONS' } },
-    ]);
+    expect(() => factorSteps(withChairs, { ...choices, contributingFactors: ['1st delay: Poverty'] }, lookups)).toThrow(
+      "can't be taken off again: 3rd delay: Staff shortage",
+    );
   });
 
-  it('carries on after a stop: confirms or edits what is there instead of adding again', () => {
-    const halfway = state({
-      contributingFactors: [factor('cf-1', 'f-poverty', 'FIRST', 'CONFIRMED'), factor('cf-3', 'f-staff', 'THIRD', 'CONFIRMED')],
-      recommendations: [
-        {
-          id: 'rec-1',
-          caseContributingFactorId: 'cf-1',
-          recommendation: 'Community savings for transport',
-          approvedRecommendation: null,
-          reviewStatus: 'PENDING',
-          caseContributingFactor: { contributingFactor: { delayLevel: 'FIRST' } },
-        },
-        {
-          id: 'rec-3',
-          caseContributingFactorId: 'cf-3',
-          recommendation: 'Hire a midwife',
-          approvedRecommendation: null,
-          reviewStatus: 'PENDING',
-          caseContributingFactor: { contributingFactor: { delayLevel: 'THIRD' } },
-        },
+  it('gives every active factor its delay wording: edits, adds, and takes off the rest', () => {
+    const settled = state({
+      contributingFactors: [
+        factor('cf-1', 'f-poverty', 'FIRST'),
+        factor('cf-2', 'f-roads', 'SECOND', false),
+        factor('cf-3', 'f-staff', 'THIRD', true, 'CHAIR'),
       ],
     });
-    expect(recommendationSteps(halfway, choices)).toEqual([
-      { path: 'review-recommendation', body: { action: 'CONFIRM', caseRecommendationId: 'rec-1' } },
-      { path: 'review-recommendation', body: { action: 'EDIT', caseRecommendationId: 'rec-3', recommendation: 'Hire two midwives' } },
-      { path: 'complete-section', body: { section: 'RECOMMENDATIONS' } },
+    expect(recommendationSteps(settled, choices)).toEqual([
+      { path: 'review-recommendation', body: { action: 'REMOVE', caseRecommendationId: 'rec-2' } },
+      { path: 'review-recommendation', body: { action: 'EDIT', caseRecommendationId: 'rec-1', recommendation: 'Community savings for transport' } },
+      { path: 'review-recommendation', body: { action: 'ADD', caseContributingFactorId: 'cf-3', recommendation: 'Hire two midwives' } },
     ]);
   });
 
-  it('says which delay is missing a factor', () => {
-    const noThird = state({ contributingFactors: [factor('cf-1', 'f-poverty', 'FIRST', 'CONFIRMED')] });
-    expect(() => recommendationSteps(noThird, choices)).toThrow('The 3rd delay recommendation needs a 3rd delay contributing factor.');
+  it('carries on after a stop: nothing to do when it is already saved', () => {
+    const saved = state({
+      contributingFactors: [factor('cf-1', 'f-poverty', 'FIRST'), factor('cf-3', 'f-staff', 'THIRD', true, 'CHAIR')],
+      recommendations: [
+        recommendation('rec-1', 'cf-1', 'Community savings for transport'),
+        recommendation('rec-3', 'cf-3', 'Hire two midwives'),
+      ],
+    });
+    expect(recommendationSteps(saved, choices)).toEqual([]);
+  });
+
+  it('says which delay is missing a recommendation', () => {
+    const settled = state({ contributingFactors: [factor('cf-1', 'f-poverty', 'FIRST'), factor('cf-2', 'f-roads', 'SECOND')] });
+    expect(() => recommendationSteps(settled, choices)).toThrow('Add a recommendation for the 2nd delay.');
   });
 });

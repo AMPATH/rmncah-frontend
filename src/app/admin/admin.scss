@@ -22,11 +22,17 @@
     }
   }
 
+  &__nav {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 16px;
+  }
+
   &__back {
     display: inline-flex;
     align-items: center;
     gap: 4px;
-    margin-bottom: 16px;
   }
 
   &__eyebrow {
@@ -46,6 +52,11 @@
     h2 {
       margin: 0;
     }
+  }
+
+  &__code {
+    margin: 2px 0 0;
+    font-size: 0.75rem;
   }
 
   &__hint,
@@ -135,4 +146,442 @@
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
   gap: 16px;
+}
+
+.platform-form__actions--split {
+  justify-content: space-between;
+  margin-top: 16px;
+}
+
+.permission-checklist {
+  &__group {
+    margin: 0 0 16px;
+    padding: 12px 16px;
+    border: 1px solid $border;
+
+    legend {
+      padding: 0 4px;
+      font-weight: 600;
+    }
+  }
+
+  &__items {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 8px 24px;
+    padding-top: 8px;
+  }
+}
+
+// Sidebar layout: the menu on the left, the page beside it; the menu stacks on top on a phone.
+.platform--sidebar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  padding: 0;
+
+  .platform__content {
+    flex: 999 1 560px;
+    min-width: 0;
+    max-width: 1200px;
+    margin: 0;
+    padding: 28px 32px 64px;
+    box-sizing: border-box;
+  }
+}
+
+.platform__nowrap {
+  white-space: nowrap;
+}
+
+.admin-sidebar {
+  // Same blue sidebar as EmONC and MPDSR.
+  display: flex;
+  flex: 1 1 240px;
+  flex-direction: column;
+  gap: 20px;
+  max-width: 100%;
+  padding: 0 12px 16px;
+  box-sizing: border-box;
+  background: $primary;
+  border-right: 1px solid rgba(255, 255, 255, 0.16);
+  color: #ffffff;
+
+  @media (min-width: 840px) {
+    max-width: 260px;
+  }
+
+  &__brand {
+    min-height: 82px;
+    margin: 0 -12px;
+    padding: 18px 24px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    box-sizing: border-box;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.16);
+  }
+
+  &__title {
+    margin: 0;
+    color: #ffffff;
+    font-size: 20px;
+    font-weight: 700;
+    letter-spacing: 0.3px;
+  }
+
+  &__tagline {
+    display: block;
+    margin-top: 3px;
+    color: #dbeafe;
+    font-size: 9px;
+    font-weight: 600;
+    letter-spacing: 1.2px;
+  }
+
+  &__menu {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  &__section {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  // No outline on a mouse click; the keyboard still gets one (focus-visible below).
+  &__link,
+  &__toggle {
+    &:focus {
+      outline: none;
+    }
+  }
+
+  // A programme's name: opens and closes its pages.
+  &__toggle {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    min-height: 44px;
+    padding: 0 12px;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: #ffffff;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    text-align: left;
+    cursor: pointer;
+    transition: background 0.2s ease;
+
+    span {
+      flex: 1;
+    }
+
+    &:hover {
+      background: rgba(255, 255, 255, 0.1);
+    }
+
+    &:focus-visible {
+      outline: 2px solid #ffffff;
+      outline-offset: -2px;
+    }
+
+    svg {
+      flex-shrink: 0;
+      fill: #ffffff;
+    }
+
+    &--current {
+      background: rgba(255, 255, 255, 0.08);
+    }
+  }
+
+  &__chevron {
+    transition: transform 0.2s ease;
+  }
+
+  &__toggle[aria-expanded='true'] &__chevron {
+    transform: rotate(180deg);
+  }
+
+  &__sublinks {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    margin: 2px 0 6px 28px;
+  }
+
+  &__link {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 40px;
+    padding: 0 12px;
+    border-radius: 6px;
+    color: #ffffff;
+    font-size: 13px;
+    text-decoration: none;
+    transition: background 0.2s ease;
+
+    svg {
+      flex-shrink: 0;
+      fill: #ffffff;
+    }
+
+    &--top {
+      min-height: 44px;
+      font-weight: 600;
+    }
+
+    &--sub {
+      color: #dbeafe;
+    }
+
+    &:hover {
+      background: rgba(255, 255, 255, 0.1);
+      color: #ffffff;
+      text-decoration: none;
+    }
+
+    &:focus-visible {
+      outline: 2px solid #ffffff;
+      outline-offset: -2px;
+    }
+
+    &.active {
+      background: rgba(255, 255, 255, 0.18);
+      color: #ffffff;
+      font-weight: 600;
+    }
+  }
+
+  &__foot {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+    margin: auto -12px 0;
+    padding: 14px 24px 0;
+    border-top: 1px solid rgba(255, 255, 255, 0.16);
+
+    .platform__back {
+      color: #ffffff;
+
+      &:hover {
+        color: #dbeafe;
+      }
+    }
+
+    .admin-sidebar__me {
+      margin: 0;
+      color: #dbeafe;
+      font-size: 12px;
+    }
+
+    .cds--btn--ghost {
+      padding-inline: 0;
+      color: #ffffff;
+
+      svg {
+        fill: #ffffff;
+      }
+
+      &:hover {
+        background: rgba(255, 255, 255, 0.1);
+      }
+    }
+  }
+}
+
+.admin-figures {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.admin-figure {
+  @include box;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 16px;
+
+  &__label,
+  &__note {
+    color: $muted;
+    font-size: 0.8125rem;
+  }
+
+  &__value {
+    font-size: 1.875rem;
+    font-weight: 600;
+    color: $text;
+  }
+}
+
+.admin-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.admin-card {
+  @include box;
+  padding: 18px;
+
+  h3 {
+    margin: 0 0 12px;
+    font-size: 1.125rem;
+  }
+
+  &__head h3 {
+    margin: 0;
+  }
+
+  &__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+
+  &__link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 36px;
+  }
+
+  &__stats {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+
+    div {
+      display: flex;
+      flex-direction: column;
+      padding: 10px;
+      border-radius: 6px;
+      background: $background;
+    }
+
+    strong {
+      font-size: 1.25rem;
+    }
+
+    span {
+      color: $muted;
+      font-size: 0.75rem;
+    }
+  }
+}
+
+.admin-bars {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: grid;
+    grid-template-columns: minmax(0, 11rem) 1fr 2rem;
+    gap: 10px;
+    align-items: center;
+    padding: 4px 0;
+    font-size: 0.875rem;
+  }
+
+  &__track {
+    height: 8px;
+    border-radius: 4px;
+    background: $background;
+    overflow: hidden;
+  }
+
+  &__fill {
+    display: block;
+    height: 100%;
+    background: $primary;
+  }
+
+  &__count {
+    text-align: right;
+  }
+}
+
+.admin-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: flex;
+    gap: 10px;
+    padding: 10px 0;
+    border-top: 1px solid $border;
+  }
+
+  &__detail {
+    display: block;
+    margin-top: 2px;
+    color: $muted;
+    font-size: 0.8125rem;
+  }
+}
+
+.admin-dot {
+  flex: 0 0 8px;
+  height: 8px;
+  margin-top: 7px;
+  border-radius: 4px;
+
+  &--high {
+    background: #da1e28;
+  }
+
+  &--medium {
+    background: #f1c21b;
+  }
+
+  &--low {
+    background: #8d8d8d;
+  }
+}
+
+// Links read as names, never underlined: pointing darkens them, the keyboard shows an outline.
+.platform--sidebar a,
+.platform--sidebar a:hover,
+.platform--sidebar a:focus,
+.platform--sidebar a:active,
+.platform--sidebar a:visited {
+  text-decoration: none;
+}
+
+.platform--sidebar .platform__content a {
+  color: $primary;
+
+  &:hover {
+    color: #1e40af;
+  }
+
+  &:focus {
+    outline: none;
+  }
+
+  &:focus-visible {
+    outline: 2px solid $primary;
+    outline-offset: 2px;
+  }
+}
+
+// The Back button at the top of a detail page.
+.platform--sidebar .admin-back {
+  gap: 8px;
+  margin: 0 0 8px -16px;
 }

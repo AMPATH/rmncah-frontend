@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useLocation, useParams } from 'react-router';
+import { useLocation, useParams } from 'react-router';
 import {
   Button,
   InlineLoading,
@@ -32,6 +32,7 @@ import { messageOf, useAsync } from '../hooks/useAsync';
 import { useAuth } from '../../auth/hooks/useAuth';
 import PlacePicker from '../components/PlacePicker';
 import StatusTag from '../components/StatusTag';
+import AdminBackButton from '../components/AdminBackButton';
 
 interface Loaded {
   user: BackendUser | null;
@@ -71,7 +72,7 @@ function PlatformUserPage() {
 
   const user = data.user;
   const role = data.roles.find((item) => item.id === roleId);
-  const roleLevel = role ? levelOfRole(role.code) : null;
+  const roleLevel = role ? levelOfRole(role) : null;
   const canGive = Boolean(role) && (roleLevel === null || place !== null);
 
   async function act(name: string, run: () => Promise<void>, done: string) {
@@ -106,7 +107,7 @@ function PlatformUserPage() {
 
   return (
     <section className="platform-user">
-      <Link to="/platform/users">Back to users</Link>
+      <AdminBackButton fallback="/platform/users" />
       <div className="platform__title-row">
         <h2>{fullName(user)}</h2>
         <StatusTag status={user.status} />
@@ -273,7 +274,11 @@ function PlatformUserPage() {
               <PlacePicker key={role.id} level={roleLevel} onChange={setPlace} />
             </>
           )}
-          {role && !roleLevel && <p className="platform__hint">This role covers the whole programme.</p>}
+          {role && !roleLevel && (
+            <p className="platform__hint">
+              {role.scopeType === 'ROLE_ONLY' ? "This role isn't given at a place." : 'This role covers the whole programme.'}
+            </p>
+          )}
           <div>
             <Button
               size="md"
