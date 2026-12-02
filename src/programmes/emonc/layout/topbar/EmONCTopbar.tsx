@@ -1,4 +1,3 @@
-
 import {
   Search,
   Notification,
@@ -6,23 +5,18 @@ import {
   Close,
 } from '@carbon/icons-react'
 
-import { type UserRole } from '../../config/roles'
 import ProfileMenu from './profile/ProfileMenu'
 
 import './EmONCTopbar.scss'
 
 interface EmONCTopbarProps {
   pageTitle: string
-  activeRole: UserRole
-  onRoleChange: (role: UserRole) => void
   onMenuClick: () => void
   mobileMenuOpen: boolean
 }
 
 export default function EmONCTopbar({
   pageTitle,
-  activeRole,
-  onRoleChange,
   onMenuClick,
   mobileMenuOpen,
 }: EmONCTopbarProps) {
@@ -74,10 +68,7 @@ export default function EmONCTopbar({
           <Notification size={20} />
         </button>
 
-        <ProfileMenu
-          activeRole={activeRole}
-          onRoleChange={onRoleChange}
-        />
+        <ProfileMenu />
       </div>
     </header>
   )

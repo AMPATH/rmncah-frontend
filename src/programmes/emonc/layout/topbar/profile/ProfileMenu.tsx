@@ -6,34 +6,24 @@ import {
   Settings,
   Logout,
   Close,
-  Checkmark,
 } from '@carbon/icons-react'
 
-import { useNavigate } from 'react-router'
-
-import { roles, type UserRole } from '../../../config/roles'
+import { useAuth } from '../../../../../app/auth/hooks/useAuth'
 
 import './ProfileMenu.scss'
 
-interface ProfileMenuProps {
-  activeRole: UserRole
-  onRoleChange: (role: UserRole) => void
-}
-
-function ProfileMenu({
-  activeRole,
-  onRoleChange,
-}: ProfileMenuProps) {
+function ProfileMenu() {
   const [isOpen, setIsOpen] = useState(false)
   const [isSignOutDialogOpen, setIsSignOutDialogOpen] =
     useState(false)
 
   const menuRef = useRef<HTMLDivElement>(null)
-  const navigate = useNavigate()
+  const { state, signOut } = useAuth()
 
-  const selectedRole = roles.find(
-    (role) => role.id === activeRole,
-  )
+  const user = state.status === 'signedIn' ? state.user : null
+  const accountName = user
+    ? `${user.firstName} ${user.lastName}`.trim()
+    : 'Account'
 
   useEffect(() => {
     function handleOutsideClick(event: MouseEvent) {
@@ -56,18 +46,10 @@ function ProfileMenu({
     document.addEventListener('keydown', handleEscape)
 
     return () => {
-      document.removeEventListener(
-        'mousedown',
-        handleOutsideClick,
-      )
+      document.removeEventListener('mousedown', handleOutsideClick)
       document.removeEventListener('keydown', handleEscape)
     }
   }, [])
-
-  function handleRoleSelection(role: UserRole) {
-    onRoleChange(role)
-    setIsOpen(false)
-  }
 
   function handleSignOutClick() {
     setIsOpen(false)
@@ -78,11 +60,11 @@ function ProfileMenu({
     setIsSignOutDialogOpen(false)
   }
 
-  function handleConfirmSignOut() {
+  async function handleConfirmSignOut() {
     setIsOpen(false)
     setIsSignOutDialogOpen(false)
 
-    navigate('/', { replace: true })
+    await signOut('You are signed out.')
   }
 
   return (
@@ -107,60 +89,19 @@ function ProfileMenu({
             role="menu"
             aria-label="Account options"
           >
-            {/* Account information */}
             <div className="emonc-profile-menu__account">
               <User size={24} />
 
               <div>
-                <strong>Demo account</strong>
-                <span>
-                  {selectedRole?.label ?? 'Demo workspace'}
-                </span>
+                <strong>{accountName}</strong>
+                <span>{user?.email ?? ''}</span>
               </div>
             </div>
 
             <div className="emonc-profile-menu__divider" />
 
-            {/* Role switching */}
-            <div className="emonc-profile-menu__role-section">
-              <div className="emonc-profile-menu__role-heading">
-                SWITCH ROLE
-              </div>
-
-              {roles.map((role) => {
-                const isActive = activeRole === role.id
-
-                return (
-                  <button
-                    type="button"
-                    key={role.id}
-                    role="menuitemradio"
-                    aria-checked={isActive}
-                    className={`emonc-profile-menu__role-option ${
-                      isActive
-                        ? 'emonc-profile-menu__role-option--active'
-                        : ''
-                    }`}
-                    onClick={() =>
-                      handleRoleSelection(role.id)
-                    }
-                  >
-                    <span>{role.label}</span>
-
-                    {isActive && (
-                      <Checkmark
-                        size={16}
-                        className="emonc-profile-menu__role-check"
-                      />
-                    )}
-                  </button>
-                )
-              })}
-            </div>
-
             <div className="emonc-profile-menu__divider" />
 
-            {/* Profile */}
             <button
               type="button"
               className="emonc-profile-menu__item"
@@ -173,7 +114,6 @@ function ProfileMenu({
               <small>Coming soon</small>
             </button>
 
-            {/* Settings */}
             <button
               type="button"
               className="emonc-profile-menu__item"
@@ -188,7 +128,6 @@ function ProfileMenu({
 
             <div className="emonc-profile-menu__divider" />
 
-            {/* Sign out */}
             <button
               type="button"
               className="emonc-profile-menu__item emonc-profile-menu__item--signout"
@@ -200,13 +139,12 @@ function ProfileMenu({
             </button>
 
             <div className="emonc-profile-menu__footer">
-              DEMO ENVIRONMENT
+              EMONC WORKSPACE
             </div>
           </div>
         )}
       </div>
 
-      {/* Sign-out confirmation */}
       {isSignOutDialogOpen && (
         <div
           className="emonc-profile-dialog-backdrop"
@@ -241,8 +179,8 @@ function ProfileMenu({
             </h2>
 
             <p id="emonc-signout-description">
-              You will be returned to the programme selection page.
-              No authentication session will be terminated in demo mode.
+              You will be signed out of your EmONC account and
+              returned to the sign-in page.
             </p>
 
             <div className="emonc-profile-dialog__actions">
