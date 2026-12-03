@@ -3,10 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 
-vi.mock('../admin/services/platformApi', () => ({ canManageUsers: vi.fn() }));
-
 import ProgrammeSelectPage from './ProgrammeSelectPage';
-import { canManageUsers } from '../admin/services/platformApi';
 import { AuthContext, type AuthContextValue } from '../auth/context/AuthContext';
 import type { AuthRole } from '../auth/services/authApi';
 
@@ -16,7 +13,6 @@ afterEach(() => {
 });
 
 function renderWelcome(roles: AuthRole[], admin: boolean) {
-  vi.mocked(canManageUsers).mockResolvedValue(admin);
   const value: AuthContextValue = {
     state: {
       status: 'signedIn',
@@ -28,6 +24,7 @@ function renderWelcome(roles: AuthRole[], admin: boolean) {
         status: 'ACTIVE',
         mustChangePassword: false,
         roles,
+        platformPermissions: admin ? ['platform.users.read'] : [],
       },
     },
     signIn: async () => {},
