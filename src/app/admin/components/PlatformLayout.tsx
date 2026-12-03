@@ -1,10 +1,10 @@
-import { useEffect, useState, type ComponentType } from 'react';
+import { useState, type ComponentType } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router';
-import { Button, InlineLoading, InlineNotification, Theme } from '@carbon/react';
+import { Button, InlineNotification, Theme } from '@carbon/react';
 import { ArrowLeft, ChevronDown, Dashboard, Education, Hospital, Logout, Settings } from '@carbon/icons-react';
-import { canManageUsers } from '../services/platformApi';
 import { rolesPath, usersPath } from '../utils/adminPaths';
 import { useAuth } from '../../auth/hooks/useAuth';
+import { isSystemAdmin } from '../../auth/utils/programmeAccess';
 import { useCanSwitchProgramme } from '../../programme-selection/useDestinations';
 import '../admin.scss';
 
@@ -24,6 +24,7 @@ const sections: Section[] = [
     links: [
       { to: usersPath('MPDSR'), label: 'Users' },
       { to: rolesPath('MPDSR'), label: 'Roles' },
+      { to: '/platform/mpdsr/escalation', label: 'Escalation matrix' },
     ],
   },
   {
@@ -93,20 +94,10 @@ function SidebarMenu() {
 
 // Frame for platform administration. Only a System Administrator gets past it.
 function PlatformLayout() {
-  const [allowed, setAllowed] = useState<boolean | null>(null);
   const { state, signOut } = useAuth();
+  const allowed = isSystemAdmin(state.status === 'signedIn' ? state.user : null);
   const canSwitchProgramme = useCanSwitchProgramme();
   const me = state.status === 'signedIn' ? `${state.user.firstName} ${state.user.lastName}`.trim() : '';
-
-  useEffect(() => {
-    let cancelled = false;
-    void canManageUsers().then((result) => {
-      if (!cancelled) setAllowed(result);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
 
   return (
     <Theme theme="g10" className="platform platform--sidebar">
@@ -130,8 +121,7 @@ function PlatformLayout() {
         </div>
       </nav>
       <main className="platform__content">
-        {allowed === null && <InlineLoading description="Checking your access..." />}
-        {allowed === false && (
+        {!allowed && (
           <InlineNotification
             kind="warning"
             lowContrast
