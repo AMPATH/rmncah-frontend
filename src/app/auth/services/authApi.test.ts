@@ -80,7 +80,7 @@ describe('authApi', () => {
   it('adds the roles the backend says the user holds', async () => {
     const access = {
       modules: ['MPDSR'],
-      platform: { roles: [], permissions: [] },
+      platform: { roles: [], permissions: ['platform.users.read'] },
       places: [
         {
           roles: [
@@ -99,9 +99,9 @@ describe('authApi', () => {
       ok(access),
     );
 
-    expect((await login(user.email, 'password1')).roles).toEqual([
-      { code: 'FACILITY_REPORTER', module: 'MPDSR' },
-    ]);
+    const signedIn = await login(user.email, 'password1');
+    expect(signedIn.roles).toEqual([{ code: 'FACILITY_REPORTER', module: 'MPDSR' }]);
+    expect(signedIn.platformPermissions).toEqual(['platform.users.read']);
 
     expect(fetchMock.mock.calls[1][0]).toContain('/auth/me/access');
   });
@@ -148,6 +148,16 @@ describe('authApi', () => {
       'MENTOR',
       'CHA',
     ]);
+  });
+
+  it('also collects programme roles that are not tied to a place', () => {
+    const roles = rolesFrom({
+      platform: { roles: [], permissions: [] },
+      places: [{ roles: [{ code: 'CHA', module: 'MPDSR' }] }],
+      withoutPlace: { roles: [{ code: 'PCN_COORDINATOR', module: 'MPDSR' }] },
+    });
+
+    expect(roles.map((role) => role.code)).toEqual(['CHA', 'PCN_COORDINATOR']);
   });
 
   it('shows the first validation detail from the backend', async () => {
