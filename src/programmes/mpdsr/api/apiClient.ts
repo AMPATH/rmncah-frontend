@@ -3,7 +3,8 @@ import { endSessionHere, refreshAccessToken } from '../../../app/auth/services/a
 import { serverUnreachable, UNREACHABLE_MESSAGE } from '../../../app/auth/utils/serverReach';
 import { getWorkingPlaceId } from './workingPlace';
 
-const BASE_URL = import.meta.env.VITE_API_BASE_URL ?? '/api';
+// The backend, under its own prefix (the dev server sends /backend to it as /api).
+const BACKEND_URL = import.meta.env.VITE_BACKEND_URL ?? '/backend';
 
 export class ApiError extends Error {
   status: number;
@@ -31,7 +32,7 @@ function toQueryString(params?: Record<string, QueryValue>): string {
   return text ? `?${text}` : '';
 }
 
-async function request<T>(path: string, init: RequestInit = {}, isRetry = false, base = BASE_URL): Promise<T> {
+async function request<T>(path: string, init: RequestInit = {}, isRetry = false, base = BACKEND_URL): Promise<T> {
   const headers = new Headers(init.headers);
   if (!(init.body instanceof FormData)) {
     headers.set('Content-Type', 'application/json');
@@ -100,34 +101,6 @@ async function request<T>(path: string, init: RequestInit = {}, isRetry = false,
   return (await response.json()) as T;
 }
 
-// The real backend, under its own prefix: MPDSR's /api still goes to json-server for the parts
-// that have not moved (the Vite proxy sends /backend to the NestJS backend).
-const BACKEND_URL = import.meta.env.VITE_BACKEND_URL ?? '/backend';
-
 export function requestBackend<T>(path: string, init: RequestInit = {}, params?: Record<string, QueryValue>): Promise<T> {
-  return request<T>(`${path}${toQueryString(params)}`, init, false, BACKEND_URL);
-}
-
-export function apiGet<T>(path: string, params?: Record<string, QueryValue>): Promise<T> {
-  return request<T>(`${path}${toQueryString(params)}`);
-}
-
-export function apiPost<T>(path: string, body?: unknown): Promise<T> {
-  return request<T>(path, { method: 'POST', body: body === undefined ? undefined : JSON.stringify(body) });
-}
-
-export function apiPatch<T>(path: string, body: unknown): Promise<T> {
-  return request<T>(path, { method: 'PATCH', body: JSON.stringify(body) });
-}
-
-export function apiPut<T>(path: string, body: unknown): Promise<T> {
-  return request<T>(path, { method: 'PUT', body: JSON.stringify(body) });
-}
-
-export function apiDelete<T = void>(path: string): Promise<T> {
-  return request<T>(path, { method: 'DELETE' });
-}
-
-export function apiUpload<T>(path: string, formData: FormData): Promise<T> {
-  return request<T>(path, { method: 'POST', body: formData });
+  return request<T>(`${path}${toQueryString(params)}`, init);
 }
