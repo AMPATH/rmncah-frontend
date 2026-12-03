@@ -345,7 +345,7 @@ function LogIssuePage() {
     }));
     setSaving(true);
     try {
-      await createIssueWithRecommendations({ ...issue, loggedById: currentUser?.id }, recommendations, today);
+      await createIssueWithRecommendations({ ...issue, loggedById: currentUser?.id }, recommendations);
       showToast(`Issue logged. It goes to the facility MPDSR chair for review before the recommendations are sent out.`);
       resetForm();
       navigate('/mpdsr');
