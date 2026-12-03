@@ -46,8 +46,22 @@ describe('backend identity', () => {
 
   it('lists only the places with an MPDSR role', () => {
     expect(mpdsrPlaces(person)).toEqual([
-      { organizationAssignmentId: 'oa-facility', placeName: 'TEST Uasin Gishu Facility 01', level: 'facility', role: 'FACILITY_REPORTER' },
-      { organizationAssignmentId: 'oa-unit', placeName: 'TEST Community Unit 01', level: 'community', role: 'CHP' },
+      {
+        organizationAssignmentId: 'oa-facility',
+        placeName: 'TEST Uasin Gishu Facility 01',
+        level: 'facility',
+        role: 'FACILITY_REPORTER',
+        roleName: 'FACILITY_REPORTER',
+        permissions: [],
+      },
+      {
+        organizationAssignmentId: 'oa-unit',
+        placeName: 'TEST Community Unit 01',
+        level: 'community',
+        role: 'CHP',
+        roleName: 'CHA',
+        permissions: [],
+      },
     ]);
   });
 
@@ -67,5 +81,30 @@ describe('backend identity', () => {
     expect(chosenPlace(places, 'oa-unit')?.role).toBe('CHP');
     expect(chosenPlace(places, 'gone')?.organizationAssignmentId).toBe('oa-facility');
     expect(chosenPlace([], '')).toBeNull();
+  });
+});
+
+describe('roles an administrator created', () => {
+  const nurse: AuthUser = {
+    ...person,
+    places: [
+      {
+        organizationAssignmentId: 'oa-nurse',
+        level: 'FACILITY',
+        place: { id: 'f2', name: 'TEST Facility 02' },
+        roles: [{ code: 'FACILITY_HEAD_NURSE', module: 'MPDSR', name: 'Facility Head Nurse' }],
+        permissions: ['mpdsr.cases.create', 'mpdsr.cases.read'],
+      },
+    ],
+  };
+
+  it('lists the place, named after the role, with its permissions', () => {
+    const [place] = mpdsrPlaces(nurse);
+    expect(place).toMatchObject({ organizationAssignmentId: 'oa-nurse', level: 'facility', roleName: 'Facility Head Nurse' });
+    expect(userAt(nurse, place)).toMatchObject({ roleName: 'Facility Head Nurse', permissions: ['mpdsr.cases.create', 'mpdsr.cases.read'] });
+  });
+
+  it('gives built-in roles their permissions the same way', () => {
+    expect(userAt(person, mpdsrPlaces(person)[0]).permissions).toEqual([]);
   });
 });
