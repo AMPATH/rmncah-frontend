@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const backendRequest = vi.fn();
 vi.mock('../auth/services/authApi', () => ({ backendRequest: (path: string, init?: RequestInit) => backendRequest(path, init) }));
 
-import { assignRole, listRoles, type BackendRole, type OrgAssignment, type RoleAssignment } from './services/platformApi';
+import { assignRole, currentEntry, listRoles, saveEscalation, setRoleActive, updateRole, type BackendRole, type EscalationEntry, type OrgAssignment, type RoleAssignment } from './services/platformApi';
 import { describeHeld, heldRoles, levelOfRole } from './utils/roleRules';
 import { filterRows, noFilters, type UserRow } from './utils/userFilters';
 
@@ -120,5 +120,64 @@ describe('assignRole', () => {
     await assignRole('u1', 'r2', null);
     expect(backendRequest).toHaveBeenCalledTimes(1);
     expect(JSON.parse(backendRequest.mock.calls[0][1].body)).toEqual({ userId: 'u1', roleId: 'r2' });
+  });
+});
+
+describe('saving roles', () => {
+  const nurse: BackendRole = { ...reporter, id: 'r9', code: 'NURSE', name: 'Nurse', scopeType: 'ORGANIZATION', organizationLevel: 'FACILITY' };
+
+  it('saves details and permissions in one call, found by code', async () => {
+    backendRequest.mockResolvedValue({ data: nurse });
+    await updateRole(nurse, {
+      name: 'Nurse ',
+      description: '',
+      module: 'MPDSR',
+      scopeType: 'ORGANIZATION',
+      organizationLevel: 'FACILITY',
+      permissionIds: ['p1'],
+    });
+    expect(backendRequest).toHaveBeenCalledTimes(1);
+    const [path, init] = backendRequest.mock.calls[0];
+    expect(path).toBe('/roles/NURSE');
+    expect(init.method).toBe('PATCH');
+    expect(JSON.parse(init.body)).toEqual({ name: 'Nurse', description: null, permissionIds: ['p1'] });
+  });
+
+  it('turns a role off and on with its own routes', async () => {
+    backendRequest.mockResolvedValue({ data: nurse });
+    await setRoleActive(nurse, false);
+    await setRoleActive(nurse, true);
+    expect(backendRequest.mock.calls.map(([path, init]) => `${init.method} ${path}`)).toEqual([
+      'PATCH /roles/NURSE/deactivate',
+      'PATCH /roles/NURSE/activate',
+    ]);
+  });
+});
+
+describe('escalation matrix', () => {
+  const entry = (id: string, facilityId: string, activeTo: string | null): EscalationEntry => ({
+    id,
+    facilityId,
+    escalateToUserId: 'pcn1',
+    acceptanceDays: 3,
+    activeFrom: '2026-12-01',
+    activeTo,
+  });
+
+  it('finds the entry in force for a facility, not an ended one', () => {
+    const entries = [entry('old', 'f1', '2026-11-30'), entry('now', 'f1', null), entry('other', 'f2', null)];
+    expect(currentEntry(entries, 'f1')?.id).toBe('now');
+    expect(currentEntry(entries, 'f3')).toBeUndefined();
+  });
+
+  it('adds a facility that has no entry, and changes one that has', async () => {
+    backendRequest.mockResolvedValue({ data: {} });
+    await saveEscalation(undefined, { facilityId: 'f1', escalateToUserId: 'pcn1', acceptanceDays: 5 });
+    await saveEscalation(entry('now', 'f1', null), { facilityId: 'f1', escalateToUserId: 'pcn2', acceptanceDays: 4 });
+    const [[createPath, create], [updatePath, update]] = backendRequest.mock.calls;
+    expect(`${create.method} ${createPath}`).toBe('POST /escalation-matrix');
+    expect(JSON.parse(create.body)).toEqual({ facilityId: 'f1', escalateToUserId: 'pcn1', acceptanceDays: 5 });
+    expect(`${update.method} ${updatePath}`).toBe('PATCH /escalation-matrix/now');
+    expect(JSON.parse(update.body)).toEqual({ escalateToUserId: 'pcn2', acceptanceDays: 4 });
   });
 });
