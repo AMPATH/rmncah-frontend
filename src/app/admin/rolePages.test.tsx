@@ -6,7 +6,6 @@ import { AuthContext, type AuthContextValue } from '../auth/context/AuthContext'
 import type { BackendPermission, BackendRole } from './services/platformApi';
 
 vi.mock('./services/platformApi', () => ({
-  canManageUsers: vi.fn(),
   listAllRoles: vi.fn(),
   listPermissions: vi.fn(),
   createRole: vi.fn(),
@@ -50,7 +49,7 @@ const old: BackendRole = { ...nurse, id: 'r-old', code: 'OLD_ROLE', name: 'Old R
 const auth: AuthContextValue = {
   state: {
     status: 'signedIn',
-    user: { id: 'me', firstName: 'Test', lastName: 'Admin', email: 'test.admin@mpdsr.test', status: 'ACTIVE', mustChangePassword: false, sessionId: 's1' },
+    user: { id: 'me', firstName: 'Test', lastName: 'Admin', email: 'test.admin@mpdsr.test', status: 'ACTIVE', mustChangePassword: false, sessionId: 's1', platformPermissions: ['platform.users.read'] },
   },
   signIn: vi.fn(),
   signOut: vi.fn(),
@@ -76,7 +75,6 @@ globalThis.ResizeObserver ??= class {
 
 beforeEach(() => {
   vi.resetAllMocks();
-  mocked.canManageUsers.mockResolvedValue(true);
   mocked.listAllRoles.mockResolvedValue([chair, nurse, old]);
   mocked.listPermissions.mockResolvedValue(permissions);
 });
@@ -147,6 +145,6 @@ describe('edit role', () => {
     renderAt('/platform/roles/r-nurse');
     fireEvent.click(await screen.findByRole('button', { name: 'Deactivate role' }));
     fireEvent.click(screen.getByRole('button', { name: 'Deactivate' }));
-    await waitFor(() => expect(mocked.setRoleActive).toHaveBeenCalledWith('r-nurse', false));
+    await waitFor(() => expect(mocked.setRoleActive).toHaveBeenCalledWith(nurse, false));
   });
 });
