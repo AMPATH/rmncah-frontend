@@ -2,7 +2,7 @@ import './IssueDetailPage.scss';
 import { useState } from 'react';
 import type { FormEvent } from 'react';
 import { useNavigate, useParams } from 'react-router';
-import { Button, DataTableSkeleton, InlineNotification, TextArea } from '@carbon/react';
+import { Button, DataTableSkeleton, InlineNotification } from '@carbon/react';
 import { useCurrentUser } from '../../../context/currentUserContext';
 import { issuesInScope } from '../../../auth/scope';
 import { useApiData } from '../../../hooks/useApiData';
@@ -18,8 +18,8 @@ import BirthOutcomeField from '../components/log-issue/BirthOutcomeField';
 import NearMissFields from '../components/log-issue/NearMissFields';
 import { emptyNearMiss } from '../types/nearMiss.types';
 import { nearMissProblems } from '../utils/nearMiss';
-import { getIssueByCode, getStoredRecommendations } from '../services/issueService';
-import type { StoredIssue, StoredRecommendation } from '../services/issueService';
+import { getIssueByCode } from '../services/issueService';
+import type { StoredIssue } from '../services/issueService';
 import { editIssue, issueDifferences } from '../services/issueEditService';
 import type { IssueChanges } from '../services/issueEditService';
 import { addDays, daysBetween, getToday, yearsBetween } from '../../../utils/dates';
@@ -50,15 +50,12 @@ function IssueEditPage() {
   const navigate = useNavigate();
   const { currentUser, scope } = useCurrentUser();
   const issuesData = useApiData<StoredIssue[]>(() => getIssueByCode(code), [], [code]);
-  const recommendationsData = useApiData<StoredRecommendation[]>(getStoredRecommendations, []);
   const causesData = useApiData<CauseOfDeath[]>(getCausesOfDeath, []);
   const delayData = useApiData(getDelayLevels, emptyDelayLevels);
 
   const issue = issuesInScope(issuesData.data, scope).find((item) => item.code === code);
-  const recommendations = recommendationsData.data.filter((recommendation) => recommendation.issueId === issue?.id);
 
   const [values, setValues] = useState<IssueChanges>(emptyChanges);
-  const [reason, setReason] = useState('');
   const [keptFactor, setKeptFactor] = useState('');
   const [showErrors, setShowErrors] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -84,14 +81,14 @@ function IssueEditPage() {
     });
   }
 
-  if (issuesData.loading || recommendationsData.loading) {
+  if (issuesData.loading) {
     return <DataTableSkeleton columnCount={2} rowCount={8} showHeader={false} showToolbar={false} />;
   }
 
   if (!issue || !currentUser) {
     return (
       <div className="page">
-        {(issuesData.failed || recommendationsData.failed) && <ApiErrorNotice />}
+        {issuesData.failed && <ApiErrorNotice />}
         <InlineNotification
           kind="warning"
           lowContrast
@@ -104,7 +101,7 @@ function IssueEditPage() {
   }
 
   const today = getToday();
-  const editBlocked = whyIssueBlocked('edit', issue, currentUser, recommendations, today);
+  const editBlocked = whyIssueBlocked('edit', issue, currentUser);
   const isDeath = issue.issueType !== 'near-miss';
   const isPerinatal = issue.issueType === 'perinatal';
   const differences = issueDifferences(issue, values);
@@ -160,14 +157,14 @@ function IssueEditPage() {
 
   function handleSave(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (reason.trim() === '' || dateProblem !== '' || birthOutcomeMissing || nearMissInvalid) {
+    if (dateProblem !== '' || birthOutcomeMissing || nearMissInvalid) {
       setShowErrors(true);
       return;
     }
     const changes = values.nearMiss
       ? { ...values, nearMiss: { ...values.nearMiss, clinicalSummary: values.nearMiss.clinicalSummary.trim() } }
       : values;
-    run(() => editIssue(issue!, currentUser!.id, changes, reason.trim()), 'Issue updated');
+    run(() => editIssue(issue!, changes), 'Issue updated');
   }
 
   return (
@@ -276,17 +273,6 @@ function IssueEditPage() {
             onToggleFactor={toggleFactor}
           />
           <CommentsField comments={values.comments} onCommentsChange={(value) => set('comments', value)} />
-
-          <TextArea
-            id="editReason"
-            labelText="Reason for the change"
-            placeholder="e.g. Date of death was entered wrongly"
-            rows={2}
-            value={reason}
-            onChange={(event) => setReason(event.target.value)}
-            invalid={showErrors && reason.trim() === ''}
-            invalidText="Give the reason for the change"
-          />
 
           {showErrors && dateProblem && (
             <InlineNotification kind="error" lowContrast hideCloseButton title="Check the dates" subtitle={dateProblem} />
