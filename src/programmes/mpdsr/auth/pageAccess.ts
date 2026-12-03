@@ -7,7 +7,6 @@ export const pagePermissions: { pathStart: string; anyOf: Permission[] }[] = [
   { pathStart: '/actions/overdue', anyOf: ['recommendation.reassign'] },
   { pathStart: '/actions/', anyOf: ['recommendation.accept', 'recommendation.markDone', 'recommendation.approve'] },
   { pathStart: '/reports', anyOf: ['reports.view'] },
-  { pathStart: '/admin/', anyOf: ['admin.setup'] },
   { pathStart: '/recommendations/', anyOf: ['recommendation.accept', 'recommendation.add', 'reports.view'] },
 ];
 
@@ -21,9 +20,6 @@ export function permissionsForPath(path: string): Permission[] {
   }
   if (path.startsWith('/issues/') && path.endsWith('/recommendation')) {
     return ['recommendation.add'];
-  }
-  if (path.startsWith('/actions/') && path.endsWith('/edit')) {
-    return ['recommendation.add', 'recommendation.approve'];
   }
   if (path.startsWith('/actions/') && path.endsWith('/reassign')) {
     return ['recommendation.reassign'];
