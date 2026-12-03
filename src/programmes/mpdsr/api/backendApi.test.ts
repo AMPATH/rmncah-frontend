@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getCausesOfDeath } from '../features/issues/services/causeService';
 import { getDelayLevels } from '../features/issues/services/contributingFactorService';
-import { backendGetAll, server } from './backendApi';
+import { server } from './backendApi';
 
 const page = (data: unknown[], pageNo: number, totalPages: number) =>
   new Response(
@@ -32,7 +32,7 @@ describe('lists from the backend', () => {
       .mockResolvedValueOnce(page([3, 4], 2, 3))
       .mockResolvedValueOnce(page([5], 3, 3));
     vi.stubGlobal('fetch', fetchMock);
-    expect(await backendGetAll<number>('/icd11-causes', { caseType: 'MATERNAL' })).toEqual([1, 2, 3, 4, 5]);
+    expect(await server.getAll<number>('/icd11-causes', { caseType: 'MATERNAL' })).toEqual([1, 2, 3, 4, 5]);
     expect(urlOf(fetchMock.mock.calls[2])).toContain('page=3');
     expect(urlOf(fetchMock.mock.calls[2])).toContain('caseType=MATERNAL');
   });
