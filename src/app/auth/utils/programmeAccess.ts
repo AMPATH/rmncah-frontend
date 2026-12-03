@@ -5,3 +5,11 @@ export function canOpenProgramme(user: AuthUser | null, module: ProgrammeModule)
   if (!user || !user.roles) return false;
   return user.roles.some((role) => role.module === module);
 }
+
+// Platform administration is for someone the backend lets manage users: a platform role with
+// platform.users.read, or the System Administrator role. Unknown access means no access.
+export function isSystemAdmin(user: AuthUser | null): boolean {
+  if (!user) return false;
+  if (user.platformPermissions?.includes('platform.users.read')) return true;
+  return (user.roles ?? []).some((role) => role.code === 'SYSTEM_ADMIN' && role.module === 'PLATFORM');
+}
