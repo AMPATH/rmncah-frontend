@@ -2,7 +2,6 @@ import '../recommendations.scss';
 import { useCurrentUser } from '../../../context/currentUserContext';
 import type { StoredRecommendation } from '../../issues/services/issueService';
 import { formatDateTime } from '../../../utils/dates';
-import { SYSTEM_USER_ID } from '../services/recommendationService';
 import type { RecommendationEvent, RecommendationEventAction } from '../services/recommendationService';
 
 const actionLabels: Record<RecommendationEventAction, string> = {
@@ -30,8 +29,8 @@ interface RecommendationHistoryProps {
 
 function RecommendationHistory({ recommendation, events, showLogged = true, emptyText }: RecommendationHistoryProps) {
   const { users } = useCurrentUser();
-  const nameOf = (id: string) =>
-    id === SYSTEM_USER_ID ? 'System' : users.find((user) => user.id === id)?.fullName ?? 'Unknown user';
+  // The backend names the person; with no one named, the change was automatic.
+  const nameOf = (id: string) => users.find((user) => user.id === id)?.fullName ?? 'System';
 
   if (!showLogged && events.length === 0) {
     return <p className="empty-note">{emptyText}</p>;
