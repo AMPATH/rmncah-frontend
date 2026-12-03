@@ -39,8 +39,7 @@ import type { ReviewedRecommendation } from '../services/reviewService';
 import { isReviewed } from '../utils/caseReview';
 import { latestCompletionDate } from '../utils/classification';
 import { delayGaps, delayOfGap, delaysMissing } from '../utils/delayRecommendations';
-import { countyOfPlace, responsiblePeople } from '../utils/responsiblePeople';
-import { USES_BACKEND } from '../../../config/dataSource';
+import { countyOfPlace } from '../utils/responsiblePeople';
 import { eligiblePeople, type PersonOption } from '../services/backendAssignmentService';
 import type { Classification, DraftRecommendation, Level } from '../types/issue.types';
 import './LogIssuePage.scss';
@@ -201,17 +200,9 @@ function ReviewForm({ issue, recommendations, causeOptions, causesLoading, cause
   const isDeath = issue.issueType !== 'near-miss';
   // Responsible people come from the same county as the place where the issue was logged.
   const issueCounty = countyOfPlace(issue.loggedAt, locations);
-  // On the backend the people to choose from come from the backend, by level.
-  const eligible = useApiData(() => (USES_BACKEND ? eligiblePeople(issue.id) : Promise.resolve(null)), null, [issue.id]);
-  const peopleFor = (level: Level | ''): PersonOption[] => {
-    if (level === '') return [];
-    if (eligible.data) return eligible.data[level];
-    return responsiblePeople(users, locations, issue.loggedAt, level).map((user) => ({
-      id: user.id,
-      fullName: user.fullName,
-      label: `${user.fullName} · ${user.cadre} · ${user.assignedLocations.join(', ')}`,
-    }));
-  };
+  // The people to choose from come from the backend, by level.
+  const eligible = useApiData<Awaited<ReturnType<typeof eligiblePeople>> | null>(() => eligiblePeople(issue.id), null, [issue.id]);
+  const peopleFor = (level: Level | ''): PersonOption[] => (level === '' || !eligible.data ? [] : eligible.data[level]);
   const everyone = eligible.data ? Object.values(eligible.data).flat() : [];
   const nameOf = (id: string) =>
     users.find((user) => user.id === id)?.fullName ?? everyone.find((person) => person.id === id)?.fullName ?? '—';
@@ -657,9 +648,9 @@ function ReviewForm({ issue, recommendations, causeOptions, causesLoading, cause
                         helperText={
                           item.level === ''
                             ? 'Choose the level first'
-                            : USES_BACKEND && eligible.loading
+                            : eligible.loading
                               ? 'Loading the people at this level…'
-                              : USES_BACKEND && peopleFor(item.level).length === 0
+                              : peopleFor(item.level).length === 0
                                 ? `Nobody is set up at ${item.level} level for this case yet`
                                 : `Only ${item.level} level staff in ${issueCounty || 'this county'}`
                         }
