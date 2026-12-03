@@ -1,7 +1,6 @@
 import type { User } from '../../issues/types/issue.types';
 import type { StoredRecommendation } from '../../issues/services/issueService';
 import { can } from '../../../auth/permissions';
-import { USES_BACKEND } from '../../../config/dataSource';
 
 export type RecommendationAction = 'accept' | 'move' | 'markDone' | 'approve' | 'reassign' | 'edit' | 'cancel';
 
@@ -19,8 +18,7 @@ export function whyBlocked(
       if (!isHolder || !can(user, 'recommendation.accept')) return 'Only the person it is assigned to can accept or move it.';
       return '';
     case 'move': {
-      // On the backend the holder can also move work that is in progress.
-      if (!USES_BACKEND) return whyBlocked('accept', recommendation, user);
+      // The holder can move work that is waiting for acceptance or in progress.
       const assignment = recommendation.backend?.assignmentStatus;
       if (assignment !== 'PENDING_ACCEPTANCE' && assignment !== 'ACTIVE') {
         return 'Only work waiting for acceptance or in progress can be escalated or de-escalated.';
@@ -31,6 +29,8 @@ export function whyBlocked(
     }
     case 'markDone':
       if (status !== 'Open' && status !== 'In progress' && status !== 'Overdue') return 'Only open or in-progress work can be marked as done.';
+      // Only accepted work (not declined or with the PCN coordinator) can be done.
+      if (recommendation.backend?.assignmentStatus !== 'ACTIVE') return 'Only accepted work in progress can be marked as done.';
       if (!isHolder || !can(user, 'recommendation.markDone')) return 'Only the person it is assigned to can mark it as done.';
       return '';
     case 'approve':
@@ -42,9 +42,7 @@ export function whyBlocked(
       if (!can(user, 'recommendation.reassign')) return 'Only the PCN coordinator can reassign.';
       return '';
     case 'edit':
-      if (status !== 'Pending review' && status !== 'Open' && status !== 'Pending acceptance') return 'Only a recommendation whose work has not started can be edited.';
-      if (!can(user, 'recommendation.add')) return 'Only staff who add recommendations can edit them.';
-      return '';
+      return 'Editing a recommendation is not available yet.';
     case 'cancel':
       return 'Recommendations cannot be cancelled.';
   }
