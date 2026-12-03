@@ -230,7 +230,7 @@ function RoleForm({ role, startModule, roles, onSaved }: FormProps) {
           onRequestSubmit={() => {
             setConfirmActive(false);
             const active = role.isActive === false;
-            void run('active', () => setRoleActive(role.id, active), `${role.name} ${active ? 'activated' : 'deactivated'}.`);
+            void run('active', () => setRoleActive(role, active), `${role.name} ${active ? 'activated' : 'deactivated'}.`);
           }}
         >
           <p>
