@@ -47,7 +47,6 @@ function RecommendationActions({ recommendation, user, holderName }: Recommendat
     { label: 'Mark as done', to: `/actions/${code}/close`, rule: 'markDone' },
     { label: 'Approve or reject', to: `/actions/${code}/close`, rule: 'approve' },
     { label: 'Reassign', to: `/actions/${code}/reassign`, rule: 'reassign' },
-    { label: 'Edit', to: `/actions/${code}/edit`, rule: 'edit' },
   ];
   const allowed = actions.filter((action) => whyBlocked(action.rule, recommendation, user) === '');
   // "Accept or escalate" already covers moving it.
