@@ -1,13 +1,24 @@
 import { Button, DatePicker, DatePickerInput, Select, SelectItem, TextArea } from '@carbon/react';
 import type { FormEvent } from 'react';
-import type { User } from '../../../issues/types/issue.types';
+import type { Level } from '../../../issues/types/issue.types';
+import { levelLabels } from '../../../recommendations/utils/levels';
 import { toIsoDate } from '../../../../utils/dates';
+
+export interface PersonChoice {
+  id: string;
+  label: string;
+}
 
 interface ReassignFormProps {
   newResponsiblePersonId: string;
   newCompletionDate: string;
   reason: string;
-  users: User[];
+  people: PersonChoice[];
+  // On the backend the new person is chosen by level first.
+  levels?: Level[];
+  level?: Level | '';
+  loadingPeople?: boolean;
+  onLevelChange?: (value: Level | '') => void;
   today: string;
   showErrors: boolean;
   blockedBecause: string;
@@ -22,7 +33,11 @@ function ReassignForm({
   newResponsiblePersonId,
   newCompletionDate,
   reason,
-  users,
+  people,
+  levels,
+  level = '',
+  loadingPeople = false,
+  onLevelChange,
   today,
   showErrors,
   blockedBecause,
@@ -33,24 +48,54 @@ function ReassignForm({
   onSubmit,
 }: ReassignFormProps) {
   const disabled = blockedBecause !== '';
+  const byLevel = levels !== undefined;
+  const needsLevel = byLevel && level === '';
+  const peopleHint = needsLevel
+    ? 'Choose the level first'
+    : loadingPeople
+      ? 'Loading people…'
+      : people.length === 0
+        ? byLevel
+          ? 'No one can take it at this level'
+          : 'No one else works in this county'
+        : byLevel
+          ? 'People who can take it at this level'
+          : 'People in the county where the issue was logged';
 
   return (
     <form className="form-card form-stack" onSubmit={onSubmit}>
       <h2 className="form-section-title">PCN coordinator reassigns</h2>
 
+      {byLevel && (
+        <Select
+          id="reassignLevel"
+          labelText="Level"
+          value={level}
+          disabled={disabled}
+          onChange={(event) => onLevelChange?.(event.target.value as Level | '')}
+          invalid={showErrors && level === ''}
+          invalidText="Choose the level"
+        >
+          <SelectItem value="" text="Select level" />
+          {levels.map((choice) => (
+            <SelectItem key={choice} value={choice} text={levelLabels[choice]} />
+          ))}
+        </Select>
+      )}
+
       <Select
         id="newResponsiblePerson"
         labelText="New responsible person"
         value={newResponsiblePersonId}
-        disabled={disabled}
+        disabled={disabled || needsLevel || loadingPeople}
         onChange={(event) => onPersonChange(event.target.value)}
-        invalid={showErrors && newResponsiblePersonId === ''}
+        invalid={showErrors && !needsLevel && newResponsiblePersonId === ''}
         invalidText="Choose the new responsible person"
-        helperText={users.length === 0 ? 'No one else works in this county' : 'People in the county where the issue was logged'}
+        helperText={peopleHint}
       >
         <SelectItem value="" text="Select person" />
-        {users.map((user) => (
-          <SelectItem key={user.id} value={user.id} text={`${user.fullName} (${user.cadre})`} />
+        {people.map((person) => (
+          <SelectItem key={person.id} value={person.id} text={person.label} />
         ))}
       </Select>
 

@@ -154,20 +154,19 @@ export async function createRole(draft: RoleDraft) {
   return (await backendRequest<BackendRole>('/roles', { method: 'POST', ...json(body) })).data;
 }
 
-// Saves the details, then replaces the permission set. The scope is only sent when it changed,
-// since the backend refuses scope changes for built-in roles and roles someone holds.
+// Saves the details and the whole permission set in one call. The backend finds roles by code.
+// The scope is only sent when it changed, since the backend refuses scope changes for built-in
+// roles and roles someone holds.
 export async function updateRole(role: BackendRole, draft: RoleDraft) {
   const { scopeType, organizationLevel, ...details } = roleBody(draft);
   const scopeChanged = scopeType !== role.scopeType || (organizationLevel ?? null) !== (role.organizationLevel ?? null);
-  await backendRequest<BackendRole>(`/roles/${role.id}`, {
-    method: 'PATCH',
-    ...json(scopeChanged ? { ...details, scopeType, organizationLevel } : details),
-  });
-  await backendRequest<unknown>(`/roles/${role.id}/permissions`, { method: 'PUT', ...json({ permissionIds: draft.permissionIds }) });
+  const body = { ...details, ...(scopeChanged ? { scopeType, organizationLevel } : {}), permissionIds: draft.permissionIds };
+  await backendRequest<BackendRole>(`/roles/${encodeURIComponent(role.code)}`, { method: 'PATCH', ...json(body) });
 }
 
-export async function setRoleActive(roleId: string, isActive: boolean) {
-  await backendRequest<BackendRole>(`/roles/${roleId}`, { method: 'PATCH', ...json({ isActive }) });
+export async function setRoleActive(role: BackendRole, isActive: boolean) {
+  const action = isActive ? 'activate' : 'deactivate';
+  await backendRequest<BackendRole>(`/roles/${encodeURIComponent(role.code)}/${action}`, { method: 'PATCH' });
 }
 
 // One change to roles, permissions or who holds a role, newest first.
@@ -181,7 +180,7 @@ export interface AuditLog {
   actor: { id: string; firstName: string; lastName: string } | null;
 }
 
-export const listAuditLogs = (limit = 50) => get<AuditLog[]>(`/rbac-audit-logs?limit=${limit}`);
+export const listAuditLogs = (limit = 50) => get<AuditLog[]>(`/rbac-audit/recent?limit=${limit}`);
 
 export const listRoleAssignments = () => get<RoleAssignment[]>('/user-role-assignments');
 export const listOrgAssignments = () => get<OrgAssignment[]>('/user-organization-assignments');
@@ -251,6 +250,7 @@ export async function assignRole(userId: string, roleId: string, place: PlaceCho
 }
 
 export const listCounties = () => getAll<Place>('/counties');
+export const listAllFacilities = () => getAll<Place>('/facilities', { isActive: 'true' });
 export const listSubCounties = (countyId: string) => getAll<Place>('/sub-counties', { countyId });
 export const listFacilities = (subCountyId: string) => getAll<Place>('/facilities', { subCountyId, isActive: 'true' });
 export const listCommunityUnits = (facilityId: string) => getAll<Place>('/community-units', { facilityId, isActive: 'true' });
@@ -262,5 +262,45 @@ export async function canManageUsers(): Promise<boolean> {
     return true;
   } catch {
     return false;
+  }
+}
+
+// Who receives a facility's escalated MPDSR work (normally its PCN Coordinator), and how many days
+// a holder has to accept before it moves to them. Only entries with no end date are in force.
+export interface EscalationEntry {
+  id: string;
+  facilityId: string;
+  escalateToUserId: string;
+  acceptanceDays: number;
+  activeFrom: string;
+  activeTo: string | null;
+}
+
+export interface EscalationChoice {
+  facilityId: string;
+  escalateToUserId: string;
+  acceptanceDays: number;
+}
+
+export const listEscalationMatrix = () => get<EscalationEntry[]>('/escalation-matrix');
+
+// The entry in force for a facility: the one with no end date.
+export function currentEntry(entries: EscalationEntry[], facilityId: string): EscalationEntry | undefined {
+  return entries.find((entry) => entry.facilityId === facilityId && entry.activeTo === null);
+}
+
+// Changes the facility's entry in force, or adds one if it has none.
+export async function saveEscalation(current: EscalationEntry | undefined, choice: EscalationChoice) {
+  const { facilityId, escalateToUserId, acceptanceDays } = choice;
+  if (current) {
+    await backendRequest<EscalationEntry>(`/escalation-matrix/${current.id}`, {
+      method: 'PATCH',
+      ...json({ escalateToUserId, acceptanceDays }),
+    });
+  } else {
+    await backendRequest<EscalationEntry>('/escalation-matrix', {
+      method: 'POST',
+      ...json({ facilityId, escalateToUserId, acceptanceDays }),
+    });
   }
 }

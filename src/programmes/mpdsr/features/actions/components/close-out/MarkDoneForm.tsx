@@ -1,5 +1,6 @@
 import { Button, FileUploader, InlineNotification, TextArea } from '@carbon/react';
 import type { FormEvent } from 'react';
+import { MAX_EVIDENCE_MB } from '../../../recommendations/services/evidenceService';
 
 interface MarkDoneFormProps {
   remarks: string;
@@ -39,7 +40,7 @@ function MarkDoneForm({
 
       <FileUploader
         labelTitle="Supporting evidence (optional)"
-        labelDescription="One PDF, JPG or PNG file, up to 2 MB"
+        labelDescription={`One PDF, JPG or PNG file, up to ${MAX_EVIDENCE_MB} MB`}
         buttonLabel="Add file"
         buttonKind="tertiary"
         filenameStatus="edit"

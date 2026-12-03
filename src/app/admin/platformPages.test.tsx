@@ -6,7 +6,6 @@ import { AuthContext, type AuthContextValue } from '../auth/context/AuthContext'
 import type { BackendRole, BackendUser, RoleAssignment } from './services/platformApi';
 
 vi.mock('./services/platformApi', () => ({
-  canManageUsers: vi.fn(),
   listUsers: vi.fn(),
   listRoles: vi.fn(),
   listRoleAssignments: vi.fn(),
@@ -48,6 +47,8 @@ const user = (id: string, firstName: string, lastName: string, extra: Partial<Ba
 });
 
 const admin = user('me', 'Test', 'Admin');
+// What sign-in gives a System Administrator.
+const adminAccess = { platformPermissions: ['platform.users.read'] };
 const reporter = user('u1', 'Test', 'Reporter 01');
 const roles: BackendRole[] = [
   { id: 'r-admin', code: 'SYSTEM_ADMIN', name: 'System Administrator', description: null, module: 'PLATFORM' },
@@ -77,7 +78,7 @@ const reporterRole: RoleAssignment = {
 };
 
 const auth: AuthContextValue = {
-  state: { status: 'signedIn', user: { ...admin, sessionId: 's1' } },
+  state: { status: 'signedIn', user: { ...admin, ...adminAccess, sessionId: 's1' } },
   signIn: vi.fn(),
   signOut: vi.fn(),
   endSession: vi.fn(),
@@ -103,7 +104,6 @@ globalThis.ResizeObserver ??= class {
 
 beforeEach(() => {
   vi.resetAllMocks();
-  mocked.canManageUsers.mockResolvedValue(true);
   mocked.listRoles.mockResolvedValue(roles);
   mocked.listOrgAssignments.mockResolvedValue([]);
   mocked.orgAssignmentsOf.mockResolvedValue([]);
@@ -149,8 +149,11 @@ describe('users list', () => {
   });
 
   it('turns away someone who is not an administrator', async () => {
-    mocked.canManageUsers.mockResolvedValue(false);
-    renderAt('/platform/users');
+    const mentor: AuthContextValue = {
+      ...auth,
+      state: { status: 'signedIn', user: { ...admin, sessionId: 's1', roles: [{ code: 'MENTOR', module: 'EMONC' }], platformPermissions: [] } },
+    };
+    renderAt('/platform/users', mentor);
     expect(await screen.findByText('Only a system administrator can manage users.')).toBeTruthy();
     expect(mocked.listUsers).not.toHaveBeenCalled();
   });
@@ -259,7 +262,7 @@ describe('platform header', () => {
     mocked.listRoleAssignments.mockResolvedValue([]);
     const adminOnly: AuthContextValue = {
       ...auth,
-      state: { status: 'signedIn', user: { ...admin, sessionId: 's1', roles: [{ code: 'SYSTEM_ADMIN', module: 'PLATFORM' }] } },
+      state: { status: 'signedIn', user: { ...admin, ...adminAccess, sessionId: 's1', roles: [{ code: 'SYSTEM_ADMIN', module: 'PLATFORM' }] } },
     };
     renderAt('/platform/users', adminOnly);
 
@@ -276,7 +279,7 @@ describe('platform header', () => {
       ...auth,
       state: {
         status: 'signedIn',
-        user: { ...admin, sessionId: 's1', roles: [{ code: 'FACILITY_REPORTER', module: 'MPDSR' }] },
+        user: { ...admin, ...adminAccess, sessionId: 's1', roles: [{ code: 'FACILITY_REPORTER', module: 'MPDSR' }] },
       },
     };
     renderAt('/platform/users', withProgramme);

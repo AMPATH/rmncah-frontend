@@ -141,6 +141,21 @@
   }
 }
 
+.platform-matrix-form {
+  display: grid;
+  gap: 16px;
+  max-width: 560px;
+}
+
+.platform-link-button {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
 .platform-role-form,
 .place-picker {
   display: grid;

@@ -1,6 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
-
-vi.mock('../../../config/dataSource', () => ({ USES_BACKEND: true }));
+import { describe, expect, it } from 'vitest';
 
 import { makeIssue, makeRecommendation, makeUser } from '../../../test/fixtures';
 import { whyBlocked } from './recommendationRules';
@@ -41,12 +39,12 @@ describe('backend rules', () => {
     const logged = makeIssue({ loggedById: 'u1', dateLogged: '2026-11-01' });
 
     it('lets the reporter edit until the review, however long ago it was logged', () => {
-      expect(whyIssueBlocked('edit', logged, holder, [], '2026-12-01')).toBe('');
+      expect(whyIssueBlocked('edit', logged, holder)).toBe('');
     });
 
     it('stops the Chair and other reporters', () => {
-      expect(whyIssueBlocked('edit', logged, chair, [], '2026-12-01')).not.toBe('');
-      expect(whyIssueBlocked('edit', logged, someoneElse, [], '2026-12-01')).not.toBe('');
+      expect(whyIssueBlocked('edit', logged, chair)).not.toBe('');
+      expect(whyIssueBlocked('edit', logged, someoneElse)).not.toBe('');
     });
 
     it('locks it once the case is reviewed', () => {
@@ -54,7 +52,14 @@ describe('backend rules', () => {
         loggedById: 'u1',
         review: { reviewDate: '2026-11-05', finalCause: '', completedAt: '2026-11-05T10:00:00Z', completedById: 'u3' },
       });
-      expect(whyIssueBlocked('edit', reviewed, holder, [], '2026-12-01')).not.toBe('');
+      expect(whyIssueBlocked('edit', reviewed, holder)).not.toBe('');
+    });
+  });
+
+  describe('features the backend does not have yet', () => {
+    it('hides Edit on a recommendation', () => {
+      const open = makeRecommendation({ status: 'Open', backend: { recommendationId: 'r1' } });
+      expect(whyBlocked('edit', open, chair)).toContain('not available');
     });
   });
 });

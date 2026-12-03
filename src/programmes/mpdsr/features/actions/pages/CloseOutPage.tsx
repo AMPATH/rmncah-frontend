@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import type { FormEvent } from 'react';
 import { useNavigate, useParams } from 'react-router';
-import { DataTableSkeleton } from '@carbon/react';
+import { DataTableSkeleton, InlineNotification } from '@carbon/react';
 import { useCurrentUser } from '../../../context/currentUserContext';
-import { placesWithin } from '../../../auth/locations';
 import ApiErrorNotice from '../../../components/shared/ApiErrorNotice';
 import { showToast } from '../../../components/shared/toast/toast';
+import { ApiError } from '../../../api/apiClient';
 import { useRecommendation } from '../../recommendations/hooks/useRecommendation';
 import { whyBlocked } from '../../recommendations/utils/recommendationRules';
 import { decideRecommendation, markRecommendationDone } from '../../recommendations/services/recommendationService';
@@ -21,8 +21,8 @@ import type { Decision } from '../types/action.types';
 function CloseOutPage() {
   const { id: code = '' } = useParams();
   const navigate = useNavigate();
-  const { currentUser, users, locations } = useCurrentUser();
-  const { recommendation, issue, events, evidence, loading, failed } = useRecommendation(code);
+  const { currentUser } = useCurrentUser();
+  const { recommendation, events, evidence, loading, failed } = useRecommendation(code);
 
   const [remarks, setRemarks] = useState('');
   const [evidenceFile, setEvidenceFile] = useState<File | null>(null);
@@ -49,8 +49,10 @@ function CloseOutPage() {
       await save();
       showToast(message, kind);
       navigate(`/recommendations/${code}`);
-    } catch {
-      showToast("Couldn't save. Is the server running?", 'error');
+    } catch (error) {
+      // Say what went wrong when the backend or the form explains it; otherwise it couldn't be reached.
+      const reachable = !(error instanceof ApiError) || (error.status > 0 && error.status < 500);
+      showToast(reachable && error instanceof Error ? error.message : "Couldn't save. Is the server running?", 'error');
       setBusy(false);
     }
   }
@@ -68,19 +70,15 @@ function CloseOutPage() {
     );
   }
 
-  const chairIds = users
-    .filter(
-      (user) =>
-        user.role === 'FACILITY_CHAIR' &&
-        issue !== undefined &&
-        placesWithin(user.assignedLocations, locations).has(issue.loggedAt)
-    )
-    .map((user) => user.id);
+  const markDoneBlocked = whyBlocked('markDone', recommendation, currentUser);
+  const canMarkDone = markDoneBlocked === '';
+  const canDecide = whyBlocked('approve', recommendation, currentUser) === '';
+  const waitingForChair = recommendation.status === 'Pending approval';
 
   function handleMarkDone(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     run(
-      () => markRecommendationDone(recommendation!, currentUser!.id, remarks, evidenceFile, chairIds),
+      () => markRecommendationDone(recommendation!, remarks, evidenceFile),
       'Sent to the MPDSR chair for approval'
     );
   }
@@ -91,7 +89,7 @@ function CloseOutPage() {
       return;
     }
     run(
-      () => decideRecommendation(recommendation!, currentUser!.id, decision, rejectionReason),
+      () => decideRecommendation(recommendation!, decision, rejectionReason),
       decision === 'approve' ? 'Approved and closed' : 'Rejected and reopened',
       decision === 'approve' ? 'success' : 'warning'
     );
@@ -105,26 +103,41 @@ function CloseOutPage() {
 
       <RecommendationSummary recommendation={recommendation} />
 
-      <div className="form-columns">
-        <MarkDoneForm
-          remarks={remarks}
-          blockedBecause={whyBlocked('markDone', recommendation, currentUser)}
-          busy={busy}
-          onRemarksChange={setRemarks}
-          evidenceError={evidenceError}
-          onEvidenceChange={handleEvidenceChange}
-          onSubmit={handleMarkDone}
-        />
+      {/* Each person sees only the step that is theirs: the holder marks it done, the chair decides. */}
+      <div className={canMarkDone && canDecide ? 'form-columns' : 'form-single'}>
+        {canMarkDone && (
+          <MarkDoneForm
+            remarks={remarks}
+            blockedBecause=""
+            busy={busy}
+            onRemarksChange={setRemarks}
+            evidenceError={evidenceError}
+            onEvidenceChange={handleEvidenceChange}
+            onSubmit={handleMarkDone}
+          />
+        )}
 
-        <ChairDecisionForm
-          decision={decision}
-          rejectionReason={rejectionReason}
-          blockedBecause={whyBlocked('approve', recommendation, currentUser)}
-          busy={busy}
-          onDecisionChange={handleDecisionChange}
-          onRejectionReasonChange={setRejectionReason}
-          onSubmit={handleDecision}
-        />
+        {canDecide && (
+          <ChairDecisionForm
+            decision={decision}
+            rejectionReason={rejectionReason}
+            blockedBecause=""
+            busy={busy}
+            onDecisionChange={handleDecisionChange}
+            onRejectionReasonChange={setRejectionReason}
+            onSubmit={handleDecision}
+          />
+        )}
+
+        {!canMarkDone && !canDecide && (
+          <InlineNotification
+            kind="info"
+            lowContrast
+            hideCloseButton
+            title={waitingForChair ? "Waiting for the chair's decision" : 'Nothing to do here for you'}
+            subtitle={waitingForChair ? 'It is marked as done. The facility MPDSR chair will approve or reject it.' : markDoneBlocked}
+          />
+        )}
       </div>
 
       <ApprovalTrail recommendation={recommendation} events={events} />

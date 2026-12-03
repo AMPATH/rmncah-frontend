@@ -1,9 +1,6 @@
-import { apiGet, apiPatch, apiPost } from '../../../api/apiClient';
-import type { NewIssue, StoredIssue, StoredRecommendation } from './issueService';
-import { cancelRecommendation } from '../../recommendations/services/recommendationService';
+import type { NewIssue, StoredIssue } from './issueService';
 import { birthOutcomeLabels, emptyNearMiss, type BirthOutcome, type NearMissInfo } from '../types/nearMiss.types';
-import { USES_BACKEND } from '../../../config/dataSource';
-import { archiveBackendCase, updateBackendCase } from './backendCaseService';
+import { updateBackendCase } from './backendCaseService';
 
 export const editableIssueFields = {
   dateOfBirth: 'Date of birth',
@@ -41,16 +38,6 @@ export interface IssueFieldChange {
   to: string;
 }
 
-export interface IssueEvent {
-  id: string;
-  issueCode: string;
-  at: string;
-  byUserId: string;
-  action: 'edited' | 'cancelled' | 'reviewed';
-  note: string;
-  changes: IssueFieldChange[];
-}
-
 function asText(field: EditableIssueField, value: string | string[]): string {
   if (Array.isArray(value)) return value.join('; ');
   if (field === 'birthOutcome' && value !== '') return birthOutcomeLabels[value as BirthOutcome] ?? value;
@@ -75,45 +62,6 @@ export function issueDifferences(issue: StoredIssue, changes: IssueChanges): Iss
   return changes.nearMiss ? [...fields, ...nearMissDifferences(issue.nearMiss, changes.nearMiss)] : fields;
 }
 
-export function getIssueEvents(issueCode: string): Promise<IssueEvent[]> {
-  return apiGet<IssueEvent[]>('/issueEvents', { issueCode });
-}
-
-export async function recordIssueEvent(event: Omit<IssueEvent, 'id' | 'at'>): Promise<void> {
-  await apiPost<IssueEvent>('/issueEvents', { ...event, at: new Date().toISOString() });
-}
-
-export async function editIssue(
-  issue: StoredIssue,
-  byUserId: string,
-  changes: IssueChanges,
-  reason: string
-): Promise<StoredIssue> {
-  const differences = issueDifferences(issue, changes);
-  const updated = USES_BACKEND
-    ? await updateBackendCase(issue, changes)
-    : await apiPatch<StoredIssue>(`/issues/${issue.id}`, changes);
-  await recordIssueEvent({ issueCode: issue.code, byUserId, action: 'edited', note: reason, changes: differences });
-  return updated;
-}
-
-export async function cancelIssue(
-  issue: StoredIssue,
-  byUserId: string,
-  reason: string,
-  recommendations: StoredRecommendation[]
-): Promise<StoredIssue> {
-  // The backend archives the case; the reason is kept in the issue's history.
-  const updated = USES_BACKEND
-    ? await archiveBackendCase(issue)
-    : await apiPatch<StoredIssue>(`/issues/${issue.id}`, { cancelled: true, cancelReason: reason });
-  await recordIssueEvent({ issueCode: issue.code, byUserId, action: 'cancelled', note: reason, changes: [] });
-
-  const running = recommendations.filter(
-    (recommendation) => recommendation.status !== 'Closed' && recommendation.status !== 'Cancelled'
-  );
-  for (const recommendation of running) {
-    await cancelRecommendation(recommendation, byUserId, `Issue ${issue.code} cancelled: ${reason}`);
-  }
-  return updated;
+export function editIssue(issue: StoredIssue, changes: IssueChanges): Promise<StoredIssue> {
+  return updateBackendCase(issue, changes);
 }

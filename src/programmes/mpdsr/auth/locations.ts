@@ -1,7 +1,17 @@
-import { apiGet } from '../api/apiClient';
 
 // A PCN (primary care network) sits between a sub-county and its facilities.
 export type LocationType = 'county' | 'sub-county' | 'pcn' | 'facility' | 'community-unit';
+
+export const placeTypeLabels: Record<LocationType, string> = {
+  county: 'County',
+  'sub-county': 'Sub-county',
+  pcn: 'PCN',
+  facility: 'Facility',
+  'community-unit': 'Community unit',
+};
+
+// Order for lists of places, from the widest down.
+export const placeTypeOrder: LocationType[] = ['county', 'sub-county', 'pcn', 'facility', 'community-unit'];
 
 export interface Location {
   id: string;
@@ -9,10 +19,6 @@ export interface Location {
   type: LocationType;
   
   parent: string;
-}
-
-export function getLocations(): Promise<Location[]> {
-  return apiGet<Location[]>('/locations');
 }
 
 export function placesWithin(names: string[], locations: Location[]): Set<string> {

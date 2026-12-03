@@ -14,6 +14,12 @@
     margin-bottom: 16px;
   }
 
+  // One form on its own (the close-out page shows each person only their step).
+  .form-single {
+    max-width: 640px;
+    margin-bottom: 16px;
+  }
+
   .form-section-title {
     margin: 0 0 16px;
     font-size: 1.1rem;

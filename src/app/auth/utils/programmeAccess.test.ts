@@ -1,6 +1,6 @@
 
 import { describe, expect, it } from 'vitest';
-import { canOpenProgramme } from './programmeAccess';
+import { canOpenProgramme, isSystemAdmin } from './programmeAccess';
 import type { AuthUser } from '../services/authApi';
 
 const base: AuthUser = {
@@ -41,5 +41,24 @@ describe('canOpenProgramme', () => {
   it('denies access when there is no signed-in user', () => {
     expect(canOpenProgramme(null, 'MPDSR')).toBe(false);
     expect(canOpenProgramme(null, 'EMONC')).toBe(false);
+  });
+});
+
+describe('isSystemAdmin', () => {
+  it('lets in someone whose platform role can manage users', () => {
+    expect(isSystemAdmin({ ...base, roles: [], platformPermissions: ['platform.users.read'] })).toBe(true);
+  });
+
+  it('lets in the System Administrator', () => {
+    expect(isSystemAdmin({ ...base, roles: [{ code: 'SYSTEM_ADMIN', module: 'PLATFORM' }] })).toBe(true);
+  });
+
+  it('keeps out a programme user such as an EmONC Mentor', () => {
+    expect(isSystemAdmin({ ...base, roles: [{ code: 'MENTOR', module: 'EMONC' }], platformPermissions: [] })).toBe(false);
+  });
+
+  it('keeps out someone whose access is not known yet', () => {
+    expect(isSystemAdmin(base)).toBe(false);
+    expect(isSystemAdmin(null)).toBe(false);
   });
 });

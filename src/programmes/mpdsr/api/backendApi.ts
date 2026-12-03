@@ -1,7 +1,6 @@
-import { apiGet, requestBackend } from './apiClient';
+import { requestBackend } from './apiClient';
 
-// The real backend (NestJS) wraps every reply as { success, data, meta? }.
-// json-server returns the data bare, so calls that moved to the backend go through here.
+// The backend (NestJS) wraps every reply as { success, data, meta? }.
 interface Envelope<T> {
   success: boolean;
   data: T;
@@ -10,25 +9,8 @@ interface Envelope<T> {
 
 type Query = Record<string, string | number | boolean | undefined | null>;
 
-export async function backendGet<T>(path: string, query?: Query): Promise<T> {
-  const body = await apiGet<Envelope<T>>(path, query);
-  return body.data;
-}
-
-// Reads every page of a paged list (the backend gives at most 100 rows a page).
-export async function backendGetAll<T>(path: string, query: Query = {}, limit = 100): Promise<T[]> {
-  const first = await apiGet<Envelope<T[]>>(path, { ...query, page: 1, limit });
-  const totalPages = first.meta?.totalPages ?? 1;
-  const rest = await Promise.all(
-    Array.from({ length: Math.max(0, totalPages - 1) }, (_, index) =>
-      apiGet<Envelope<T[]>>(path, { ...query, page: index + 2, limit }),
-    ),
-  );
-  return [first, ...rest].flatMap((body) => body.data);
-}
-
-// Calls to the real backend under /backend, for the parts of MPDSR that have moved off db.json.
-// Each returns the "data" part of the backend's reply.
+// Calls to the backend (the dev server sends /backend to it). Each returns the "data" part of
+// the backend's reply.
 export const server = {
   async get<T>(path: string, query?: Query): Promise<T> {
     return (await requestBackend<Envelope<T>>(path, {}, query)).data;
@@ -43,6 +25,10 @@ export const server = {
   },
   async post<T>(path: string, body: unknown): Promise<T> {
     return (await requestBackend<Envelope<T>>(path, { method: 'POST', body: JSON.stringify(body) })).data;
+  },
+  // A form with files (multipart). The browser sets the content type and boundary itself.
+  async upload<T>(path: string, form: FormData): Promise<T> {
+    return (await requestBackend<Envelope<T>>(path, { method: 'POST', body: form })).data;
   },
   async patch<T>(path: string, body: unknown): Promise<T> {
     return (await requestBackend<Envelope<T>>(path, { method: 'PATCH', body: JSON.stringify(body) })).data;

@@ -1,22 +1,21 @@
-import { apiPatch, apiPost } from '../../../api/apiClient';
-import { getToday } from '../../../utils/dates';
-import type { AppNotification } from '../../notifications/types/notification.types';
 import type { DraftRecommendation, User } from '../types/issue.types';
 import type { StoredIssue, StoredRecommendation } from './issueService';
-import { USES_BACKEND } from '../../../config/dataSource';
 import { caseLookups, getBackendCase } from './backendCaseService';
 import { completeBackendReview } from './backendReviewService';
 import { assignRecommendations } from './backendAssignmentService';
 import { delayOfGap } from '../utils/delayRecommendations';
-import { recordIssueEvent } from './issueEditService';
 import type { IssueFieldChange } from './issueEditService';
 import type { IssueReview } from '../utils/caseReview';
-import {
-  addRecommendationToIssue,
-  releaseRecommendation,
-  reviewRecommendation,
-} from '../../recommendations/services/recommendationService';
-import type { ReviewChanges } from '../../recommendations/services/recommendationService';
+
+// What the chair can change on a recommendation in the review.
+export interface ReviewChanges {
+  text: string;
+  gap: string;
+  classification: StoredRecommendation['classification'];
+  dueDate: string;
+  responsiblePersonId: string;
+  level: StoredRecommendation['level'];
+}
 
 // Recommendations are never removed or cancelled in the review: the chair completes each one.
 export interface ReviewedRecommendation extends ReviewChanges {
@@ -82,25 +81,9 @@ export function reviewDifferences(input: Omit<CaseReviewInput, 'byUserId'>): Iss
   return changes;
 }
 
-// The reporter does not set the classification, date of completion, level or responsible person,
-// so those are left out.
-const chairOnlyFields = [' classification', ' date of completion', ' level', ' responsible person'];
-
-export function reporterSummary(issueCode: string, chairName: string, changes: IssueFieldChange[]): string {
-  const fields = [
-    ...new Set(
-      changes
-        .map((change) => change.field)
-        .filter((field) => !chairOnlyFields.some((ending) => field.endsWith(ending)))
-    ),
-  ];
-  if (fields.length === 0) return `${chairName} reviewed ${issueCode} with no changes to what you logged.`;
-  return `${chairName} reviewed ${issueCode} and changed: ${fields.join(', ')}. Open the issue to see the details.`;
-}
-
-// On the backend the review is saved step by step, then each recommendation is given to the
-// person the Chair chose for its delay. Nothing is kept on db.json.
-async function reviewOnBackend(input: CaseReviewInput): Promise<StoredIssue> {
+// The review is saved step by step on the backend, then each recommendation is given to the
+// person the Chair chose for its delay.
+export async function completeCaseReview(input: CaseReviewInput): Promise<StoredIssue> {
   const { issue, review, contributingFactors, existing, edited, added } = input;
   const kept = edited.map((item) => {
     const original = existing.find((recommendation) => recommendation.code === item.code);
@@ -130,71 +113,4 @@ async function reviewOnBackend(input: CaseReviewInput): Promise<StoredIssue> {
     lookups.factors,
   );
   return getBackendCase(issue.id);
-}
-
-export async function completeCaseReview(input: CaseReviewInput): Promise<StoredIssue> {
-  const { issue, byUserId, review, contributingFactors, existing, edited, added, users } = input;
-  if (USES_BACKEND) return reviewOnBackend(input);
-  const changes = reviewDifferences(input);
-
-  const updated = await apiPatch<StoredIssue>(`/issues/${issue.id}`, {
-        causeOfDeath: review.finalCause,
-        contributingFactors,
-        review: { ...review, completedAt: new Date().toISOString(), completedById: byUserId },
-      });
-
-  await recordIssueEvent({
-    issueCode: issue.code,
-    byUserId,
-    action: 'reviewed',
-    note: `Case review on ${review.reviewDate}`,
-    changes,
-  });
-
-  for (const item of edited) {
-    const original = existing.find((recommendation) => recommendation.code === item.code);
-    if (!original) continue;
-    const held = original.status === 'Pending review';
-    const itemChanges = recommendationChanges(original, item, users);
-    const fields = {
-      text: item.text,
-      gap: item.gap,
-      classification: item.classification,
-      dueDate: item.dueDate,
-      responsiblePersonId: item.responsiblePersonId,
-      level: item.level,
-    };
-    if (held) {
-      await releaseRecommendation(
-        original,
-        byUserId,
-        fields,
-        itemChanges.map((change) => change.field.replace(`${original.code} `, '')).join(', ')
-      );
-    } else if (itemChanges.length > 0) {
-      await reviewRecommendation(original, byUserId, fields);
-    }
-  }
-
-  const codes = existing.map((recommendation) => recommendation.code);
-  for (const draft of added) {
-    const saved = await addRecommendationToIssue(issue, draft, codes, false);
-    codes.push(saved.code ?? '');
-  }
-
-  if (issue.loggedById && issue.loggedById !== byUserId) {
-    const chairName = users.find((user) => user.id === byUserId)?.fullName ?? 'The facility MPDSR chair';
-    await apiPost<AppNotification>('/notifications', {
-      recipientId: issue.loggedById,
-      date: getToday(),
-      at: new Date().toISOString(),
-      message: reporterSummary(issue.code, chairName, changes),
-      recommendationId: issue.code,
-      from: chairName,
-      category: 'reviewed',
-      read: false,
-    });
-  }
-
-  return updated;
 }

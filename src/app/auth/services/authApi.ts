@@ -24,6 +24,8 @@ export type ProgrammeModule = 'PLATFORM' | 'MPDSR' | 'EMONC';
 export interface AuthRole {
   code: string;
   module: ProgrammeModule;
+  // The role's display name, kept on place roles (for roles an administrator created).
+  name?: string;
 }
 
 export interface AuthPlace {
@@ -46,6 +48,8 @@ export interface AuthUser {
   roles?: AuthRole[];
   // Organizational assignments and the roles held at each place.
   places?: AuthPlace[];
+  // Platform permissions (e.g. platform.users.read) from the user's platform roles.
+  platformPermissions?: string[];
 }
 
 // One place the account is signed in, from GET /auth/sessions.
@@ -77,6 +81,8 @@ interface MyAccess {
     permissions: string[];
   };
   places: AuthPlace[];
+  // Programme roles that are not tied to any place (e.g. PCN Coordinator).
+  withoutPlace?: { roles: AuthRole[] };
 }
 
 export class AuthError extends Error {
@@ -179,13 +185,14 @@ async function call<T>(
 
 // Combines platform roles and programme-specific organizational roles.
 export function rolesFrom(
-  access: Pick<MyAccess, 'platform'> & {
+  access: Pick<MyAccess, 'platform' | 'withoutPlace'> & {
     places: { roles: AuthRole[] }[];
   },
 ): AuthRole[] {
   const all = [
     ...access.platform.roles,
     ...access.places.flatMap((place) => place.roles),
+    ...(access.withoutPlace?.roles ?? []),
   ];
 
   return all.map(({ code, module }) => ({ code, module }));
@@ -203,13 +210,14 @@ async function withRoles(user: AuthUser): Promise<AuthUser> {
 
   const places = access.places.map((place) => ({
     ...place,
-    roles: place.roles.map(({ code, module }) => ({ code, module })),
+    roles: place.roles.map(({ code, module, name }) => ({ code, module, ...(name ? { name } : {}) })),
   }));
 
   return {
     ...user,
     roles: rolesFrom(access),
     places,
+    platformPermissions: access.platform.permissions ?? [],
   };
 }
 

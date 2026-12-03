@@ -6,6 +6,7 @@ import type { StoredRecommendation } from '../../issues/services/issueService';
 import type { Classification, Level, RecommendationStatus } from '../../issues/types/issue.types';
 import { getToday } from '../../../utils/dates';
 import type { RecommendationEvent } from './recommendationService';
+import type { EvidenceFile } from './evidenceService';
 import { getBackendPlaceTree } from '../../../auth/backendLocations';
 import { TARGET_LEVEL, targetPlace, type EligiblePerson } from '../../issues/services/backendAssignmentService';
 import { levelOrder } from '../utils/levels';
@@ -332,6 +333,39 @@ export async function getBackendRecommendationEvents(code: string): Promise<Reco
   return eventsOf(code, history, submissions);
 }
 
+// Evidence files sent with the "done" submissions. Only the assigned person can submit, so the
+// uploader is the current holder.
+export async function getBackendEvidence(code: string): Promise<EvidenceFile[]> {
+  const found = await getBackendRecommendationByCode(code);
+  const assignmentId = found?.backend.assignmentId;
+  if (!found || !assignmentId) return [];
+  return evidenceOf(code, await submissionsOf(assignmentId), found.backend.holderName);
+}
+
+export function evidenceOf(code: string, submissions: BackendSubmission[], holderName?: string): EvidenceFile[] {
+  return submissions.flatMap((submission) =>
+    submission.evidence.map((file) => ({
+      id: file.id,
+      code,
+      fileName: file.originalFilename,
+      type: file.contentType,
+      size: file.sizeBytes,
+      at: file.uploadedAt,
+      byUserId: submission.submittedBy,
+      byName: holderName,
+      backendId: file.id,
+    })),
+  );
+}
+
+// A short-lived download link for one evidence file. Asked for only when the file is opened.
+export async function evidenceDownloadUrl(evidenceId: string): Promise<string> {
+  const reply = await server.get<{ downloadUrl: string }>(
+    `/recommendations/completion-evidence/${evidenceId}/download-url`,
+  );
+  return reply.downloadUrl;
+}
+
 export async function acceptAssignment(assignmentId: string): Promise<void> {
   await server.post(`/recommendations/assignments/${assignmentId}/accept`, {});
 }
@@ -371,4 +405,67 @@ export async function moveBackendRecommendation(
     responsibleUserId: personId,
     reason,
   });
+}
+
+// Overdue work goes to a new person, at any level, with a new completion date. The backend makes
+// the new person accept it (sub-county and county) and keeps the old assignment in the history.
+export async function reassignBackendRecommendation(
+  recommendation: StoredRecommendation,
+  level: Level,
+  personId: string,
+  dueDate: string,
+  reason: string,
+): Promise<void> {
+  const assignmentId = recommendation.backend?.assignmentId;
+  if (!assignmentId) throw new Error('This recommendation has no assignment.');
+  const [item, tree] = await Promise.all([
+    server.get<CaseResponse>(`/cases/${recommendation.issueId}`),
+    getBackendPlaceTree(),
+  ]);
+  await server.post(`/recommendations/assignments/${assignmentId}/reassign`, {
+    targetLevel: TARGET_LEVEL[level],
+    ...targetPlace(level, item, tree.locations),
+    responsibleUserId: personId,
+    reason,
+    dueDate,
+  });
+}
+
+// The holder marks the work as done: a summary of what was done and, if any, the evidence file.
+// The backend keeps it as a submission waiting for the Facility MPDSR Chair.
+export const MIN_COMPLETION_SUMMARY = 10;
+
+export async function submitBackendCompletion(
+  recommendation: StoredRecommendation,
+  summary: string,
+  evidence: File | null,
+): Promise<void> {
+  const assignmentId = recommendation.backend?.assignmentId;
+  if (!assignmentId) throw new Error('This recommendation has no assignment.');
+  const text = summary.trim();
+  if (text.length < MIN_COMPLETION_SUMMARY) {
+    throw new Error(`Describe what was done in at least ${MIN_COMPLETION_SUMMARY} characters.`);
+  }
+  const form = new FormData();
+  form.append('completionSummary', text);
+  if (evidence) form.append('files', evidence, evidence.name);
+  await server.upload(`/recommendations/assignments/${assignmentId}/completion-submissions`, form);
+}
+
+// The Chair approves (verifies) the work, which closes the recommendation, or rejects (returns) it
+// with a reason, which sends it back to the holder.
+export async function decideBackendCompletion(
+  recommendation: StoredRecommendation,
+  decision: 'approve' | 'reject',
+  reason: string,
+): Promise<void> {
+  const submissionId = recommendation.backend?.pendingSubmissionId;
+  if (!submissionId) throw new Error('There is no completed work waiting for a decision.');
+  const remarks = reason.trim();
+  await server.post(
+    `/recommendations/completion-submissions/${submissionId}/verify`,
+    decision === 'approve'
+      ? { decision: 'VERIFY', ...(remarks ? { optionalRemarks: remarks } : {}) }
+      : { decision: 'RETURN', remarks },
+  );
 }
