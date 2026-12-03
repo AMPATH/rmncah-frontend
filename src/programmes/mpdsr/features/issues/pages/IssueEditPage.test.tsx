@@ -94,18 +94,16 @@ describe('editing case fields', () => {
     renderEdit(nearMissCase);
     fireEvent.change(await screen.findByLabelText('Parity'), { target: { value: '3' } });
     expect(screen.getByText('Will change: Parity.')).toBeTruthy();
-    fireEvent.change(screen.getByLabelText('Reason for the change'), { target: { value: 'Parity was wrong' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
 
     await waitFor(() => expect(editService.editIssue).toHaveBeenCalled());
-    const changes = vi.mocked(editService.editIssue).mock.calls[0][2];
+    const changes = vi.mocked(editService.editIssue).mock.calls[0][1];
     expect(changes.nearMiss?.parity).toBe('3');
   });
 
   it('will not save a near miss with a bad parity', async () => {
     renderEdit(nearMissCase);
     fireEvent.change(await screen.findByLabelText('Parity'), { target: { value: '25' } });
-    fireEvent.change(screen.getByLabelText('Reason for the change'), { target: { value: 'Fix' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
 
     expect(await screen.findByText('Enter a whole number from 0 to 20')).toBeTruthy();
@@ -115,7 +113,6 @@ describe('editing case fields', () => {
   it('asks for the birth outcome on an older perinatal case', async () => {
     renderEdit(makeIssue({ issueType: 'perinatal', dateLogged: today, loggedById: 'u1', comments: 'Old note' }));
     fireEvent.change(await screen.findByLabelText('Comments (optional)'), { target: { value: 'New note' } });
-    fireEvent.change(screen.getByLabelText('Reason for the change'), { target: { value: 'Fix' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
 
     expect(await screen.findByText('Select the birth outcome')).toBeTruthy();
@@ -124,7 +121,7 @@ describe('editing case fields', () => {
     fireEvent.change(screen.getByLabelText('Birth outcome'), { target: { value: 'stillbirth' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
     await waitFor(() => expect(editService.editIssue).toHaveBeenCalled());
-    expect(vi.mocked(editService.editIssue).mock.calls[0][2].birthOutcome).toBe('stillbirth');
+    expect(vi.mocked(editService.editIssue).mock.calls[0][1].birthOutcome).toBe('stillbirth');
   });
 
   it('shows no case fields that do not belong to the issue type', async () => {
