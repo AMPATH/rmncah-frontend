@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import { DataTableSkeleton } from '@carbon/react';
-import { ApiError } from '../../../api/apiClient';
 import { useCurrentUser } from '../../../context/currentUserContext';
 import ApiErrorNotice from '../../../components/shared/ApiErrorNotice';
 import { showToast } from '../../../components/shared/toast/toast';
@@ -17,12 +16,13 @@ import RecommendationSummary from '../../recommendations/components/Recommendati
 import RecommendationNotFound from '../../recommendations/components/RecommendationNotFound';
 import OverdueRecord from '../components/overdue/OverdueRecord';
 import ReassignForm, { type PersonChoice } from '../components/overdue/ReassignForm';
+import { reasonOf } from '../../../utils/problems';
 
 function OverdueReassignPage() {
   const { id: code = '' } = useParams();
   const navigate = useNavigate();
   const { currentUser, users } = useCurrentUser();
-  const { recommendation, issue, events, loading, failed } = useRecommendation(code);
+  const { recommendation, issue, events, loading, failed, error } = useRecommendation(code);
 
   const [level, setLevel] = useState<Level | ''>('');
   const [newResponsiblePersonId, setNewResponsiblePersonId] = useState('');
@@ -63,7 +63,7 @@ function OverdueReassignPage() {
   if (!recommendation || !currentUser) {
     return (
       <div className="page">
-        {failed && <ApiErrorNotice />}
+        {failed && <ApiErrorNotice error={error} />}
         <RecommendationNotFound />
       </div>
     );
@@ -92,7 +92,7 @@ function OverdueReassignPage() {
       navigate(`/recommendations/${code}`);
     } catch (error) {
       // The backend says why it refused (for example, a reason that is too short).
-      showToast(error instanceof ApiError && error.status < 500 ? error.message : "Couldn't save. Is the server running?", 'error');
+      showToast(`Couldn't save. ${reasonOf(error)}`, 'error');
       setBusy(false);
     }
   }
