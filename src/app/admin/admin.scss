@@ -141,19 +141,19 @@
   }
 }
 
-.platform-matrix-form {
-  display: grid;
-  gap: 16px;
-  max-width: 560px;
-}
-
-.platform-link-button {
+.platform-permission-list {
+  margin: 0;
   padding: 0;
-  border: 0;
-  background: none;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
+  list-style: none;
+
+  li {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 4px 16px;
+    padding: 6px 0;
+    border-bottom: 1px solid $border;
+  }
 }
 
 .platform-role-form,
