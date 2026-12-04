@@ -37,6 +37,7 @@ export function useRecommendation(code: string) {
     evidence: visible ? evidenceData.data : [],
     loading: recommendationData.loading || issuesData.loading || eventsData.loading,
     failed: recommendationData.failed || issuesData.failed || eventsData.failed,
+    error: recommendationData.error ?? issuesData.error ?? eventsData.error,
     reload,
   };
 }

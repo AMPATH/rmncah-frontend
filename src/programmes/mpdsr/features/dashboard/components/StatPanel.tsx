@@ -14,7 +14,7 @@ function StatPanel({ title, rows, note, loading = false }: StatPanelProps) {
     <Tile className="stat-panel">
       <h2 className="stat-panel__title">{title}</h2>
       {loading ? (
-        <SkeletonText paragraph lineCount={rows.length} />
+        <SkeletonText paragraph lineCount={Math.max(rows.length, 4)} />
       ) : (
         <dl className="stat-panel__rows">
           {rows.map((row) => (

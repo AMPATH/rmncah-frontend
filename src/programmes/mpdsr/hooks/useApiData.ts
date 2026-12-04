@@ -9,6 +9,8 @@ export function useApiData<T>(
   const [data, setData] = useState<T>(initialData);
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
+  // Why the last load failed, for the notice; null after a good load.
+  const [error, setError] = useState<unknown>(null);
   const [reloadCount, setReloadCount] = useState(0);
 
   // Callers pass load inline, so keep the latest one without reloading on every render.
@@ -33,11 +35,13 @@ export function useApiData<T>(
         if (!ignore) {
           setData(result);
           setFailed(false);
+          setError(null);
         }
       })
-      .catch(() => {
+      .catch((reason: unknown) => {
         if (!ignore) {
           setFailed(true);
+          setError(reason);
         }
       })
       .finally(() => {
@@ -55,5 +59,5 @@ export function useApiData<T>(
     setReloadCount((count) => count + 1);
   }
 
-  return { data, loading, failed, reload };
+  return { data, loading, failed, error, reload };
 }

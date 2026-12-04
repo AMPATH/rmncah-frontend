@@ -4,14 +4,16 @@ import { Button, InlineNotification, Theme } from '@carbon/react';
 import { ArrowLeft, ChevronDown, Dashboard, Education, Hospital, Logout, Settings } from '@carbon/icons-react';
 import { rolesPath, usersPath } from '../utils/adminPaths';
 import { useAuth } from '../../auth/hooks/useAuth';
-import { isSystemAdmin } from '../../auth/utils/programmeAccess';
+import { hasPlatformPermission, isSystemAdmin } from '../../auth/utils/programmeAccess';
+import type { AuthUser } from '../../auth/services/authApi';
 import { useCanSwitchProgramme } from '../../programme-selection/useDestinations';
 import '../admin.scss';
 
 interface Section {
   title: string;
   icon: ComponentType<{ size?: number }>;
-  links: { to: string; label: string }[];
+  // A link with a permission shows only to someone whose platform roles include it.
+  links: { to: string; label: string; permission?: string }[];
 }
 
 // The sidebar: the whole platform first, then each programme, then platform-wide pages.
@@ -24,7 +26,6 @@ const sections: Section[] = [
     links: [
       { to: usersPath('MPDSR'), label: 'Users' },
       { to: rolesPath('MPDSR'), label: 'Roles' },
-      { to: '/platform/mpdsr/escalation', label: 'Escalation matrix' },
     ],
   },
   {
@@ -42,13 +43,13 @@ const sections: Section[] = [
       { to: usersPath('PLATFORM'), label: 'Administrators' },
       { to: usersPath(), label: 'All users' },
       { to: rolesPath(), label: 'All roles' },
-      { to: '/platform/activity', label: 'Activity log' },
+      { to: '/platform/activity', label: 'Activity log', permission: 'platform.audit_logs.read' },
     ],
   },
 ];
 
 // The menu. A section opens on its own when one of its pages is showing; a click opens or closes it.
-function SidebarMenu() {
+function SidebarMenu({ user }: { user: AuthUser | null }) {
   const { pathname } = useLocation();
   const [chosen, setChosen] = useState<Record<string, boolean>>({});
 
@@ -60,7 +61,8 @@ function SidebarMenu() {
       </NavLink>
       {sections.map((section) => {
         const Icon = section.icon;
-        const showing = section.links.some((link) => link.to === pathname);
+        const links = section.links.filter((link) => !link.permission || hasPlatformPermission(user, link.permission));
+        const showing = links.some((link) => link.to === pathname);
         const open = chosen[section.title] ?? showing;
         const id = `admin-menu-${section.title.toLowerCase()}`;
         return (
@@ -78,7 +80,7 @@ function SidebarMenu() {
             </button>
             {open && (
               <div id={id} className="admin-sidebar__sublinks">
-                {section.links.map((link) => (
+                {links.map((link) => (
                   <NavLink key={link.to} to={link.to} end className="admin-sidebar__link admin-sidebar__link--sub">
                     {link.label}
                   </NavLink>
@@ -95,7 +97,8 @@ function SidebarMenu() {
 // Frame for platform administration. Only a System Administrator gets past it.
 function PlatformLayout() {
   const { state, signOut } = useAuth();
-  const allowed = isSystemAdmin(state.status === 'signedIn' ? state.user : null);
+  const user = state.status === 'signedIn' ? state.user : null;
+  const allowed = isSystemAdmin(user);
   const canSwitchProgramme = useCanSwitchProgramme();
   const me = state.status === 'signedIn' ? `${state.user.firstName} ${state.user.lastName}`.trim() : '';
 
@@ -106,7 +109,7 @@ function PlatformLayout() {
           <p className="admin-sidebar__title">Administration</p>
           <span className="admin-sidebar__tagline">AMPATH · RMNCAH PLATFORM</span>
         </div>
-        {allowed && <SidebarMenu />}
+        {allowed && <SidebarMenu user={user} />}
         <div className="admin-sidebar__foot">
           {/* Back only for someone with a programme to go back to. */}
           {canSwitchProgramme && (

@@ -1,5 +1,5 @@
-import { DatePicker, DatePickerInput, Select, SelectItem, TextArea, TextInput } from '@carbon/react';
-import { toIsoDate } from '../../../../utils/dates';
+import { Select, SelectItem, TextArea, TextInput } from '@carbon/react';
+import DateField from '../../../../components/shared/DateField';
 import type { NearMissInfo } from '../../types/nearMiss.types';
 import { nearMissProblems, type NearMissField } from '../../utils/nearMiss';
 
@@ -16,16 +16,15 @@ function NearMissFields({ info, today, showErrors, onChange }: NearMissFieldsPro
   const problem = (field: NearMissField) => ({ invalid: Boolean(problems[field]), invalidText: problems[field] });
 
   const date = (field: 'dateOfComplication' | 'dateOfAdmission' | 'dateOfDischarge', label: string, minDate?: string) => (
-    <DatePicker
-      datePickerType="single"
-      dateFormat="Y-m-d"
-      minDate={minDate || undefined}
+    <DateField
+      id={field}
+      label={label}
+      minDate={minDate}
       maxDate={today}
       value={info[field]}
-      onChange={(dates) => onChange({ [field]: toIsoDate(dates[0]) })}
-    >
-      <DatePickerInput id={field} labelText={label} placeholder="yyyy-mm-dd" {...problem(field)} />
-    </DatePicker>
+      onChange={(value) => onChange({ [field]: value })}
+      {...problem(field)}
+    />
   );
 
   return (

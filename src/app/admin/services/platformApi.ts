@@ -250,7 +250,6 @@ export async function assignRole(userId: string, roleId: string, place: PlaceCho
 }
 
 export const listCounties = () => getAll<Place>('/counties');
-export const listAllFacilities = () => getAll<Place>('/facilities', { isActive: 'true' });
 export const listSubCounties = (countyId: string) => getAll<Place>('/sub-counties', { countyId });
 export const listFacilities = (subCountyId: string) => getAll<Place>('/facilities', { subCountyId, isActive: 'true' });
 export const listCommunityUnits = (facilityId: string) => getAll<Place>('/community-units', { facilityId, isActive: 'true' });
@@ -262,45 +261,5 @@ export async function canManageUsers(): Promise<boolean> {
     return true;
   } catch {
     return false;
-  }
-}
-
-// Who receives a facility's escalated MPDSR work (normally its PCN Coordinator), and how many days
-// a holder has to accept before it moves to them. Only entries with no end date are in force.
-export interface EscalationEntry {
-  id: string;
-  facilityId: string;
-  escalateToUserId: string;
-  acceptanceDays: number;
-  activeFrom: string;
-  activeTo: string | null;
-}
-
-export interface EscalationChoice {
-  facilityId: string;
-  escalateToUserId: string;
-  acceptanceDays: number;
-}
-
-export const listEscalationMatrix = () => get<EscalationEntry[]>('/escalation-matrix');
-
-// The entry in force for a facility: the one with no end date.
-export function currentEntry(entries: EscalationEntry[], facilityId: string): EscalationEntry | undefined {
-  return entries.find((entry) => entry.facilityId === facilityId && entry.activeTo === null);
-}
-
-// Changes the facility's entry in force, or adds one if it has none.
-export async function saveEscalation(current: EscalationEntry | undefined, choice: EscalationChoice) {
-  const { facilityId, escalateToUserId, acceptanceDays } = choice;
-  if (current) {
-    await backendRequest<EscalationEntry>(`/escalation-matrix/${current.id}`, {
-      method: 'PATCH',
-      ...json({ escalateToUserId, acceptanceDays }),
-    });
-  } else {
-    await backendRequest<EscalationEntry>('/escalation-matrix', {
-      method: 'POST',
-      ...json({ facilityId, escalateToUserId, acceptanceDays }),
-    });
   }
 }

@@ -103,6 +103,11 @@ describe('backend recommendations', () => {
       backend: { recommendationId: 'rec-1', assignmentId: 'a1', pendingSubmissionId: 's-PENDING', holderName: 'Mercy Bor' },
     });
     expect(caseNumberOfCode(stored.code)).toBe('MPDSR-F010-2026-000010');
+    // Its history comes with it, coded the same way, so the overview can count sent-back work.
+    expect(stored.backend.events?.map((event) => [event.code, event.action])).toContainEqual([
+      'MPDSR-F010-2026-000010-R2',
+      'rejected',
+    ]);
   });
 
   it('marks work that went to the PCN coordinator as escalated', () => {

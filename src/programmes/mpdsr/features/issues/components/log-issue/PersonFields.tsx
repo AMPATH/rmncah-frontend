@@ -1,7 +1,7 @@
-import { DatePicker, DatePickerInput, Select, SelectItem, TextInput } from '@carbon/react';
+import { Select, SelectItem, TextInput } from '@carbon/react';
 import AutoLabel from '../../../../components/shared/AutoLabel';
+import DateField from '../../../../components/shared/DateField';
 import type { IssueType } from '../../types/issue.types';
-import { toIsoDate } from '../../../../utils/dates';
 
 interface PersonFieldsProps {
   issueType: IssueType | '';
@@ -28,23 +28,16 @@ function PersonFields({
 }: PersonFieldsProps) {
   return (
     <div className="form-row">
-      <DatePicker
-        datePickerType="single"
-        dateFormat="Y-m-d"
-        minDate={earliestDateOfBirth || undefined}
+      <DateField
+        id="dateOfBirth"
+        label="Date of birth"
+        minDate={earliestDateOfBirth}
         maxDate={today}
         value={dateOfBirth}
-        onChange={(dates) => onDateOfBirthChange(toIsoDate(dates[0]))}
-      >
-        <DatePickerInput
-          id="dateOfBirth"
-          labelText="Date of birth"
-          placeholder="yyyy-mm-dd"
-          pattern="\d{4}-\d{2}-\d{2}"
-          invalid={showErrors && dateOfBirth === ''}
-          invalidText="Enter the date of birth"
-        />
-      </DatePicker>
+        onChange={onDateOfBirthChange}
+        invalid={showErrors && dateOfBirth === ''}
+        invalidText="Enter the date of birth"
+      />
 
       <TextInput id="age" labelText={<AutoLabel text="Age" />} value={age} readOnly />
 

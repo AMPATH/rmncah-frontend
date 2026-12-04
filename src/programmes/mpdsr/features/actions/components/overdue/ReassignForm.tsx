@@ -1,8 +1,8 @@
-import { Button, DatePicker, DatePickerInput, Select, SelectItem, TextArea } from '@carbon/react';
+import { Button, Select, SelectItem, TextArea } from '@carbon/react';
+import DateField from '../../../../components/shared/DateField';
 import type { FormEvent } from 'react';
 import type { Level } from '../../../issues/types/issue.types';
 import { levelLabels } from '../../../recommendations/utils/levels';
-import { toIsoDate } from '../../../../utils/dates';
 
 export interface PersonChoice {
   id: string;
@@ -99,23 +99,16 @@ function ReassignForm({
         ))}
       </Select>
 
-      <DatePicker
-        datePickerType="single"
-        dateFormat="Y-m-d"
+      <DateField
+        id="newCompletionDate"
+        label="New completion date"
         minDate={today}
         value={newCompletionDate}
-        onChange={(dates) => onCompletionDateChange(toIsoDate(dates[0]))}
-      >
-        <DatePickerInput
-          id="newCompletionDate"
-          labelText="New completion date"
-          placeholder="yyyy-mm-dd"
-          pattern="\d{4}-\d{2}-\d{2}"
-          disabled={disabled}
-          invalid={showErrors && newCompletionDate === ''}
-          invalidText="Enter the new completion date"
-        />
-      </DatePicker>
+        onChange={onCompletionDateChange}
+        disabled={disabled}
+        invalid={showErrors && newCompletionDate === ''}
+        invalidText="Enter the new completion date"
+      />
 
       <TextArea
         id="reassignReason"

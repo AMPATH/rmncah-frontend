@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 import {
   Button,
@@ -40,8 +40,7 @@ import { canAny } from '../../../auth/permissions';
 import { permissionsForPath } from '../../../auth/pageAccess';
 import { useApiData } from '../../../hooks/useApiData';
 import { LARGE_SCREEN_QUERY, useMediaQuery } from '../../../hooks/useMediaQuery';
-import { NOTIFICATIONS_CHANGED_EVENT, getNotifications } from '../../../features/notifications/services/notificationService';
-import type { AppNotification } from '../../../features/notifications/types/notification.types';
+import { NOTIFICATIONS_CHANGED_EVENT, getUnreadCount } from '../../../features/notifications/services/notificationService';
 import { showToast } from '../../shared/toast/toast';
 import { initialsOf } from '../../../features/profile/utils/profileFigures';
 import './MPDSRTopbar.scss';
@@ -89,17 +88,27 @@ function HeaderContent({ isSideNavExpanded, onClickSideNavExpand }: HeaderConten
     .filter((group) => group.length > 0);
 
   
-  const { data: myNotifications, reload: reloadNotifications } = useApiData<AppNotification[]>(
-    () => getNotifications(currentUser?.id ?? ''),
-    [],
+  // The bell's number: checked on each page, when notifications are read, and every minute.
+  const { data: unreadCount, reload: reloadNotifications } = useApiData<number>(
+    () => getUnreadCount(currentUser?.id ?? ''),
+    0,
     [currentUser?.id, location.pathname]
   );
-  const unreadCount = myNotifications.filter((notification) => !notification.read).length;
 
+  // Set up once; always calls the latest reload.
+  const reloadRef = useRef(reloadNotifications);
   useEffect(() => {
-    window.addEventListener(NOTIFICATIONS_CHANGED_EVENT, reloadNotifications);
-    return () => window.removeEventListener(NOTIFICATIONS_CHANGED_EVENT, reloadNotifications);
+    reloadRef.current = reloadNotifications;
   });
+  useEffect(() => {
+    const check = () => reloadRef.current();
+    window.addEventListener(NOTIFICATIONS_CHANGED_EVENT, check);
+    const timer = window.setInterval(check, 60_000);
+    return () => {
+      window.removeEventListener(NOTIFICATIONS_CHANGED_EVENT, check);
+      window.clearInterval(timer);
+    };
+  }, []);
 
   
   function handleLogout() {

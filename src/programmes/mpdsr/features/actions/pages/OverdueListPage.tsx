@@ -22,7 +22,9 @@ function OverdueListPage() {
         <h1>Overdue and reassign</h1>
       </div>
 
-      {(issuesData.failed || recommendationsData.failed) && <ApiErrorNotice />}
+      {(issuesData.failed || recommendationsData.failed) && (
+        <ApiErrorNotice error={issuesData.error ?? recommendationsData.error} />
+      )}
 
       <p className="form-note">
         A recommendation becomes Overdue when its due date passes before it is done. Open one to
