@@ -2,15 +2,35 @@ import { Button, DataTableSkeleton, InlineNotification, Table, TableBody, TableC
 import { listAllRoles, listAuditLogs, listUsers } from '../services/platformApi';
 import { describeLog, type ActivityLine } from '../utils/overview';
 import { useAsync } from '../hooks/useAsync';
+import { useAuth } from '../../auth/hooks/useAuth';
+import { hasPlatformPermission } from '../../auth/utils/programmeAccess';
 
-async function load(): Promise<ActivityLine[]> {
+async function load(allowed: boolean): Promise<ActivityLine[]> {
+  if (!allowed) return [];
   const [logs, users, roles] = await Promise.all([listAuditLogs(200), listUsers(), listAllRoles()]);
   return logs.map((log) => describeLog(log, users, roles));
 }
 
 // Every change to roles, their permissions and who holds them, newest first.
 function ActivityPage() {
-  const { data: lines, loading, error, reload } = useAsync(load, []);
+  const { state } = useAuth();
+  const allowed = hasPlatformPermission(state.status === 'signedIn' ? state.user : null, 'platform.audit_logs.read');
+  const { data: lines, loading, error, reload } = useAsync(() => load(allowed), []);
+
+  if (!allowed) {
+    return (
+      <section>
+        <h2>Activity log</h2>
+        <InlineNotification
+          kind="info"
+          lowContrast
+          hideCloseButton
+          title="Not part of your role"
+          subtitle="Your role doesn't include the activity log. A system administrator can add it in Roles."
+        />
+      </section>
+    );
+  }
   return (
     <section>
       <div className="platform__title-row">
