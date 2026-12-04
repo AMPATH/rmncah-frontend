@@ -1,4 +1,3 @@
-
 import { useMemo, useState } from 'react'
 
 import {
@@ -25,6 +24,7 @@ import {
 } from '@carbon/icons-react'
 
 import MentorSummary from '../components/mentors/MentorSummary'
+import CreateMentorMenteeModal from '../components/accounts/CreateMentorMenteeModal'
 
 import {
   mentorManagementService,
@@ -85,7 +85,11 @@ function MentorsPage({ title }: MentorsPageProps) {
   // MODAL AND PROFILE STATE
   // ==========================================================
 
+  // Old modal: now used for editing only.
   const [isModalOpen, setIsModalOpen] = useState(false)
+
+  // NEW: controls the real "Add mentor" modal.
+  const [isCreateOpen, setIsCreateOpen] = useState(false)
 
   const [editingMentor, setEditingMentor] =
     useState<MentorDirectoryRecord | null>(null)
@@ -164,10 +168,9 @@ function MentorsPage({ title }: MentorsPageProps) {
     setFormError('')
   }
 
+  // NEW: the Add mentor button now opens the real create modal.
   const openCreateModal = () => {
-    setEditingMentor(null)
-    resetForm()
-    setIsModalOpen(true)
+    setIsCreateOpen(true)
   }
 
   const openEditModal = (mentor: MentorDirectoryRecord) => {
@@ -462,31 +465,21 @@ function MentorsPage({ title }: MentorsPageProps) {
                     </div>
                   </TableCell>
 
-                  {/* PROFESSIONAL ROLE */}
-
                   <TableCell>
                     {mentor.professionalRole}
                   </TableCell>
-
-                  {/* FACILITY */}
 
                   <TableCell>
                     {mentor.facility}
                   </TableCell>
 
-                  {/* COHORT ASSIGNMENTS */}
-
                   <TableCell>
                     {mentor.cohortsAssigned}
                   </TableCell>
 
-                  {/* MENTEE ASSIGNMENTS */}
-
                   <TableCell>
                     {mentor.menteesAssigned}
                   </TableCell>
-
-                  {/* ACCOUNT STATUS */}
 
                   <TableCell>
                     <Tag
@@ -596,8 +589,6 @@ function MentorsPage({ title }: MentorsPageProps) {
             </div>
           </div>
 
-          {/* PROFILE INFORMATION */}
-
           <div className="county-mentor-details__grid">
 
             <article>
@@ -649,8 +640,6 @@ function MentorsPage({ title }: MentorsPageProps) {
 
           </div>
 
-          {/* ACCOUNT MANAGEMENT */}
-
           <div className="county-mentor-details__footer">
 
             <p>
@@ -682,7 +671,7 @@ function MentorsPage({ title }: MentorsPageProps) {
       )}
 
       {/* ====================================================
-          ADD / EDIT MENTOR MODAL
+          EDIT MENTOR MODAL (demo data)
       ===================================================== */}
 
       <Modal
@@ -711,8 +700,6 @@ function MentorsPage({ title }: MentorsPageProps) {
             Enter the mentor's basic account and facility details.
           </p>
 
-          {/* FORM ERROR */}
-
           {formError && (
             <div
               className="county-mentors__form-error"
@@ -721,8 +708,6 @@ function MentorsPage({ title }: MentorsPageProps) {
               {formError}
             </div>
           )}
-
-          {/* FULL NAME */}
 
           <TextInput
             id="mentor-name"
@@ -733,8 +718,6 @@ function MentorsPage({ title }: MentorsPageProps) {
               setName(event.currentTarget.value)
             }
           />
-
-          {/* EMAIL */}
 
           <TextInput
             id="mentor-email"
@@ -747,8 +730,6 @@ function MentorsPage({ title }: MentorsPageProps) {
             }
           />
 
-          {/* PHONE */}
-
           <TextInput
             id="mentor-phone"
             labelText="Phone number"
@@ -758,8 +739,6 @@ function MentorsPage({ title }: MentorsPageProps) {
               setPhone(event.currentTarget.value)
             }
           />
-
-          {/* FACILITY */}
 
           <Select
             id="mentor-facility"
@@ -783,8 +762,6 @@ function MentorsPage({ title }: MentorsPageProps) {
             ))}
           </Select>
 
-          {/* PROFESSIONAL ROLE */}
-
           <TextInput
             id="mentor-professional-role"
             labelText="Professional role"
@@ -798,6 +775,17 @@ function MentorsPage({ title }: MentorsPageProps) {
         </div>
 
       </Modal>
+
+      {/* ====================================================
+          NEW: ADD MENTOR MODAL (real backend)
+      ===================================================== */}
+
+      <CreateMentorMenteeModal
+        open={isCreateOpen}
+        roleCode="MENTOR"
+        onClose={() => setIsCreateOpen(false)}
+        onCreated={() => refreshMentors()}
+      />
 
     </div>
   )
