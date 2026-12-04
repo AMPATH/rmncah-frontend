@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { requestBackend } from './apiClient';
+import { downloadBackendFile, requestBackend } from './apiClient';
 import { SESSION_ENDED_EVENT } from '../../../app/auth/services/authApi';
 import { setWorkingPlaceId } from './workingPlace';
 
@@ -64,5 +64,30 @@ describe('apiClient sign-in handling', () => {
     expect(ended).toHaveBeenCalledTimes(1);
     expect(localStorage.getItem('rmncah.refreshToken')).toBeNull();
     window.removeEventListener(SESSION_ENDED_EVENT, ended);
+  });
+});
+
+describe('downloadBackendFile', () => {
+  beforeEach(() => localStorage.setItem('rmncah.accessToken', 'a1'));
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('returns the file with the filters in the address', async () => {
+    const fetchMock = vi.fn().mockResolvedValueOnce(
+      new Response('PDF', { status: 200, headers: { 'Content-Type': 'application/pdf' } }),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    const file = await downloadBackendFile('/reports/export/pdf', { caseType: 'MATERNAL', facilityId: undefined });
+    expect(await file.text()).toBe('PDF');
+    expect(fetchMock.mock.calls[0][0]).toBe('/backend/reports/export/pdf?caseType=MATERNAL');
+  });
+
+  it('refuses a JSON reply where a file was expected', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValueOnce(
+        new Response('{"success":true}', { status: 200, headers: { 'Content-Type': 'application/json' } }),
+      ),
+    );
+    await expect(downloadBackendFile('/reports/export/xlsx')).rejects.toThrow('instead of the file');
   });
 });
