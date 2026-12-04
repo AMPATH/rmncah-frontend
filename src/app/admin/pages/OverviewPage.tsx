@@ -13,29 +13,34 @@ import {
 import { buildOverview, describeLog, type Overview } from '../utils/overview';
 import { usersPath } from '../utils/adminPaths';
 import { useAsync } from '../hooks/useAsync';
+import { useAuth } from '../../auth/hooks/useAuth';
+import { hasPlatformPermission } from '../../auth/utils/programmeAccess';
 
 interface Loaded {
   overview: Overview | null;
   users: BackendUser[];
   roles: BackendRole[];
-  // Null when the backend has no activity log yet; the rest of the page still shows.
+  // Null when the activity log can't be read; the rest of the page still shows.
   logs: AuditLog[] | null;
 }
 
-async function load(): Promise<Loaded> {
+async function load(canSeeLogs: boolean): Promise<Loaded> {
   const [users, roles, roleAssignments, orgs, logs] = await Promise.all([
     listUsers(),
     listAllRoles(),
     listRoleAssignments(),
     listOrgAssignments(),
-    listAuditLogs(5).catch(() => null),
+    canSeeLogs ? listAuditLogs(5).catch(() => null) : Promise.resolve(null),
   ]);
   return { overview: buildOverview({ users, roles, roleAssignments, orgs }), users, roles, logs };
 }
 
 // Everything on the platform at a glance: people, programmes, what needs attention, recent changes.
 function OverviewPage() {
-  const { data, loading, error, reload } = useAsync(load, { overview: null, users: [], roles: [], logs: null });
+  const { state } = useAuth();
+  // Recent activity shows only to someone allowed to read the activity log.
+  const canSeeLogs = hasPlatformPermission(state.status === 'signedIn' ? state.user : null, 'platform.audit_logs.read');
+  const { data, loading, error, reload } = useAsync(() => load(canSeeLogs), { overview: null, users: [], roles: [], logs: null });
   const overview = data.overview;
 
   if (loading && !overview) return <SkeletonText paragraph lineCount={8} />;
@@ -128,35 +133,37 @@ function OverviewPage() {
             </ul>
           )}
         </section>
-        <section className="admin-card" aria-label="Recent admin activity">
-          <div className="admin-card__head">
-            <h3>Recent admin activity</h3>
-            {data.logs !== null && (
-              <Link className="admin-card__link" to="/platform/activity">
-                See all
-              </Link>
+        {canSeeLogs && (
+          <section className="admin-card" aria-label="Recent admin activity">
+            <div className="admin-card__head">
+              <h3>Recent admin activity</h3>
+              {data.logs !== null && (
+                <Link className="admin-card__link" to="/platform/activity">
+                  See all
+                </Link>
+              )}
+            </div>
+            {data.logs === null && <p className="platform__muted">The activity log isn't available on this server yet.</p>}
+            {data.logs?.length === 0 && <p className="platform__muted">No changes to roles yet.</p>}
+            {data.logs && data.logs.length > 0 && (
+              <ul className="admin-list">
+                {data.logs.map((log) => {
+                  const line = describeLog(log, data.users, data.roles);
+                  return (
+                    <li key={line.id}>
+                      <div>
+                        {line.text}
+                        <span className="admin-list__detail">
+                          {line.who} · {line.when}
+                        </span>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
             )}
-          </div>
-          {data.logs === null && <p className="platform__muted">The activity log isn't available on this server yet.</p>}
-          {data.logs?.length === 0 && <p className="platform__muted">No changes to roles yet.</p>}
-          {data.logs && data.logs.length > 0 && (
-            <ul className="admin-list">
-              {data.logs.map((log) => {
-                const line = describeLog(log, data.users, data.roles);
-                return (
-                  <li key={line.id}>
-                    <div>
-                      {line.text}
-                      <span className="admin-list__detail">
-                        {line.who} · {line.when}
-                      </span>
-                    </div>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </section>
+          </section>
+        )}
       </div>
     </section>
   );
