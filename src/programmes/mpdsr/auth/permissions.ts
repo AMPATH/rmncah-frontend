@@ -27,7 +27,8 @@ export type Permission =
   | 'recommendation.markDone'
   | 'recommendation.approve'
   | 'recommendation.reassign'
-  | 'reports.view';
+  | 'reports.view'
+  | 'reports.export';
 
 // The backend permission behind each MPDSR action. They decide what anyone can do, so roles an
 // administrator creates or changes work without code changes.
@@ -43,6 +44,7 @@ export const backendPermissionFor: Record<Permission, string> = {
   'recommendation.approve': 'mpdsr.recommendations.approve',
   'recommendation.reassign': 'mpdsr.recommendations.reassign',
   'reports.view': 'mpdsr.reports.read',
+  'reports.export': 'mpdsr.reports.export',
 };
 
 interface HasPermissions {
