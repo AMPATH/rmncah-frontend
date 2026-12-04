@@ -105,6 +105,12 @@ export async function getBackendNotifications(recipientId: string): Promise<AppN
   return items.map((item) => toAppNotification(item, recipientId, texts));
 }
 
+// How many of the signed-in person's notifications are unread, counted by the backend.
+export async function getBackendUnreadCount(): Promise<number> {
+  const { unreadCount } = await server.get<{ unreadCount: number }>('/notifications/unread-count');
+  return unreadCount;
+}
+
 export async function markBackendNotificationRead(id: string): Promise<void> {
   await server.patch(`/notifications/${id}/read`, {});
 }
