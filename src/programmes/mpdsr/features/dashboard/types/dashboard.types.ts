@@ -1,9 +1,10 @@
+// Places are backend IDs; an empty value means "all".
 export interface DashboardFilterValues {
   county: string;
   subCounty: string;
   facility: string;
-  issueType: string;
-  setting: string;
+  caseType: string;
+  status: string;
   period: string;
 }
 
