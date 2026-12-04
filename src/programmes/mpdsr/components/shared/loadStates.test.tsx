@@ -2,6 +2,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import ApiErrorNotice from './ApiErrorNotice';
+import { ApiError } from '../../api/apiClient';
 import CauseFields from '../../features/issues/components/log-issue/CauseFields';
 
 globalThis.ResizeObserver ??= class {
@@ -23,6 +24,12 @@ describe('load states', () => {
   it('has no retry button unless one is wanted', () => {
     render(<ApiErrorNotice />);
     expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+  });
+
+  it('says it is a permission problem, not the connection, when the backend refuses', () => {
+    render(<ApiErrorNotice error={new ApiError(403, "You don't have permission to do this.")} />);
+    expect(screen.getByText('Not allowed')).toBeTruthy();
+    expect(screen.queryByText("Can't reach the server")).toBeNull();
   });
 
   it('says when the causes of death could not be loaded', () => {
