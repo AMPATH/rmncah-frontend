@@ -8,6 +8,11 @@ export function canOpenProgramme(user: AuthUser | null, module: ProgrammeModule)
 
 // Platform administration is for someone the backend lets manage users: a platform role with
 // platform.users.read, or the System Administrator role. Unknown access means no access.
+// Whether the person's platform roles include this permission. Unknown access means no.
+export function hasPlatformPermission(user: AuthUser | null, code: string): boolean {
+  return user?.platformPermissions?.includes(code) ?? false;
+}
+
 export function isSystemAdmin(user: AuthUser | null): boolean {
   if (!user) return false;
   if (user.platformPermissions?.includes('platform.users.read')) return true;
