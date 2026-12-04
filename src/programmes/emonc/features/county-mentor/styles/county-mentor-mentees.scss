@@ -6,7 +6,12 @@
   padding: 28px 32px 48px;
   color: #262626;
 
+  // CHANGED: header is now a row. Text on the left, button on the right.
   &__header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 20px;
     margin-bottom: 28px;
 
     h1 {
@@ -23,6 +28,11 @@
       color: #6f6f6f;
       font-size: 14px;
       line-height: 1.6;
+    }
+
+    // NEW: keep the button at its natural size.
+    .cds--btn {
+      flex-shrink: 0;
     }
   }
 
@@ -438,6 +448,11 @@
 @media (max-width: 768px) {
   .county-mentees {
     padding: 20px 16px 36px;
+
+    // NEW: stack the header so the button goes under the text.
+    &__header {
+      flex-direction: column;
+    }
 
     &__section-header {
       align-items: flex-start;

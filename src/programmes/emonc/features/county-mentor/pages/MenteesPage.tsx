@@ -9,8 +9,11 @@ import {
 } from '@carbon/react'
 
 import {
+  Add,
   ArrowLeft,
 } from '@carbon/icons-react'
+
+import CreateMentorMenteeModal from '../components/accounts/CreateMentorMenteeModal'
 
 import {
   menteeManagementService,
@@ -70,6 +73,9 @@ function MenteesPage({ title }: MenteesPageProps) {
 
   const [selectedMenteeId, setSelectedMenteeId] =
     useState<string | null>(null)
+
+  // NEW: controls the Add mentee modal.
+  const [isCreateOpen, setIsCreateOpen] = useState(false)
 
   const mentees = useMemo(
     () => menteeManagementService.getAll(),
@@ -173,6 +179,14 @@ function MenteesPage({ title }: MenteesPageProps) {
                 and support requirements across facilities and cohorts.
               </p>
             </div>
+
+            {/* NEW: Add mentee button */}
+            <Button
+              renderIcon={Add}
+              onClick={() => setIsCreateOpen(true)}
+            >
+              Add mentee
+            </Button>
           </header>
 
           {/* SUMMARY */}
@@ -602,6 +616,17 @@ function MenteesPage({ title }: MenteesPageProps) {
           </div>
         </section>
       )}
+
+      {/* NEW: ADD MENTEE MODAL (real backend) */}
+
+      <CreateMentorMenteeModal
+        open={isCreateOpen}
+        roleCode="MENTEE"
+        onClose={() => setIsCreateOpen(false)}
+        onCreated={() => {
+          // The list is still demo data, so there is nothing to refresh yet.
+        }}
+      />
     </div>
   )
 }

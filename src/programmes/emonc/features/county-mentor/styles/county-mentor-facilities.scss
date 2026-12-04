@@ -1,95 +1,129 @@
+
 .emonc-app {
-.county-facilities {
-  width: 100%;
-  max-width: 1600px;
-  margin: 0 auto;
-  padding: 28px 32px 48px;
-  color: #262626;
+  .county-facilities {
+    width: 100%;
+    max-width: 1600px;
+    margin: 0 auto;
+    padding: 28px 32px 48px;
+    color: #262626;
 
-  &__header {
-    margin-bottom: 28px;
+    &__header {
+      margin-bottom: 28px;
 
-    h1 {
-      margin: 5px 0 8px;
-      color: #161616;
-      font-size: 26px;
+      h1 {
+        margin: 5px 0 8px;
+        color: #161616;
+        font-size: 26px;
+        font-weight: 600;
+        line-height: 1.3;
+      }
+
+      p {
+        max-width: 720px;
+        margin: 0;
+        color: #6f6f6f;
+        font-size: 14px;
+        line-height: 1.6;
+      }
+    }
+
+    &__eyebrow {
+      color: #527568 !important;
+      font-size: 11px !important;
       font-weight: 600;
-      line-height: 1.3;
+      letter-spacing: 0.08em;
     }
 
-    p {
-      max-width: 720px;
-      margin: 0;
-      color: #6f6f6f;
-      font-size: 14px;
-      line-height: 1.6;
+    &__directory {
+      margin-top: 28px;
+      overflow: visible;
+      background: #ffffff;
+      border: 1px solid #e0e0e0;
+      border-radius: 4px;
     }
-  }
 
-  &__eyebrow {
-    color: #527568 !important;
-    font-size: 11px !important;
-    font-weight: 600;
-    letter-spacing: 0.08em;
-  }
+    &__section-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+      padding: 24px;
+      border-bottom: 1px solid #e0e0e0;
 
-  &__directory {
-    margin-top: 28px;
-    overflow: visible;
-    background: #ffffff;
-    border: 1px solid #e0e0e0;
-    border-radius: 4px;
-  }
+      h2 {
+        margin: 0 0 6px;
+        color: #161616;
+        font-size: 18px;
+        font-weight: 600;
+      }
 
-  &__section-header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 20px;
-    padding: 24px;
-    border-bottom: 1px solid #e0e0e0;
+      p {
+        margin: 0;
+        color: #6f6f6f;
+        font-size: 13px;
+      }
+    }
 
-    h2 {
-      margin: 0 0 6px;
-      color: #161616;
-      font-size: 18px;
+    &__count {
+      display: inline-flex;
+      align-items: center;
+      padding: 7px 12px;
+      color: #044535;
+      background: #edf5f1;
+      border: 1px solid #d4e6dc;
+      border-radius: 4px;
+      font-size: 12px;
       font-weight: 600;
+      white-space: nowrap;
     }
 
-    p {
-      margin: 0;
-      color: #6f6f6f;
-      font-size: 13px;
+    &__empty {
+      padding: 48px 20px;
+      text-align: center;
+
+      h3 {
+        margin: 0 0 8px;
+        color: #161616;
+        font-size: 16px;
+      }
+
+      p {
+        margin: 0;
+        color: #6f6f6f;
+        font-size: 13px;
+      }
     }
   }
 
-  &__count {
-    display: inline-flex;
-    align-items: center;
-    padding: 7px 12px;
-    color: #044535;
-    background: #edf5f1;
-    border: 1px solid #d4e6dc;
-    border-radius: 4px;
-    font-size: 12px;
-    font-weight: 600;
-    white-space: nowrap;
-  }
+  // ============================================================
+  // COUNTY OVERVIEW HEADER ACTION BUTTONS
+  // ============================================================
 
-  &__empty {
-    padding: 48px 20px;
-    text-align: center;
+  .county-overview {
+    &__header-actions {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      flex-wrap: wrap;
+      gap: 12px;
 
-    h3 {
-      margin: 0 0 8px;
-      color: #161616;
-      font-size: 16px;
-    }
+      .cds--btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 10px;
+        min-width: max-content;
+        min-height: 40px;
+        padding: 0 16px;
+        white-space: nowrap;
 
-    p {
-      margin: 0;
-      color: #6f6f6f;
-      font-size: 13px;
+        .cds--btn__icon {
+          position: static;
+          display: block;
+          flex-shrink: 0;
+          margin: 0 0 0 8px;
+        }
+      }
     }
   }
 }
@@ -428,13 +462,22 @@
 }
 
 @media (max-width: 768px) {
-  .county-facilities {
-    padding: 20px 16px 36px;
+  .emonc-app {
+    .county-facilities {
+      padding: 20px 16px 36px;
 
-    &__section-header {
-      align-items: flex-start;
-      flex-direction: column;
-      padding: 18px;
+      &__section-header {
+        align-items: flex-start;
+        flex-direction: column;
+        padding: 18px;
+      }
+    }
+
+    .county-overview {
+      &__header-actions {
+        justify-content: flex-start;
+        gap: 10px;
+      }
     }
   }
 
@@ -476,11 +519,23 @@
       grid-template-columns: 1fr;
     }
   }
+
+  .emonc-app {
+    .county-overview {
+      &__header-actions {
+        width: 100%;
+        align-items: stretch;
+
+        .cds--btn {
+          flex: 1 1 auto;
+        }
+      }
+    }
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .county-facilities-summary__card {
     transition: none;
   }
-}
 }

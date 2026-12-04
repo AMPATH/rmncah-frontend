@@ -1,33 +1,24 @@
 
-/* =========================================================
-   COUNTY MENTOR — OVERVIEW
-   Clean, minimal visual language
-   ========================================================= */
-
 .emonc-app {
   .county-overview {
     --overview-ink: #263238;
-    --overview-heading: #263238;
+    --overview-heading: #202a30;
     --overview-text: #45545c;
-    --overview-muted: #718087;
-    --overview-subtle: #89959a;
-
+    --overview-muted: #68777e;
+    --overview-subtle: #849198;
     --overview-blue: #0f62fe;
     --overview-blue-dark: #0043ce;
     --overview-blue-soft: #edf4ff;
-
     --overview-green: #39745d;
-
-    --overview-border: #e2e7e9;
-    --overview-border-strong: #d5dcdf;
-
+    --overview-border: #e1e6e8;
+    --overview-border-strong: #cfd8dc;
+    --overview-divider: #edf0f1;
     --overview-white: #ffffff;
-    --overview-surface: #ffffff;
-    --overview-surface-muted: #f8fafb;
+    --overview-surface-muted: #f7f9fa;
 
     width: 100%;
     min-width: 0;
-    padding: 4px 0 32px;
+    padding: 24px 24px 36px;
     color: var(--overview-ink);
     background: var(--overview-white);
 
@@ -37,50 +28,50 @@
       box-sizing: border-box;
     }
 
-    /* =====================================================
-       PAGE HEADER
-    ===================================================== */
+    /* Page header */
 
     &__header {
       display: flex;
       align-items: flex-start;
       justify-content: space-between;
-      gap: 24px;
-      margin-bottom: 22px;
+      gap: 32px;
+      margin: 0 8px 42px;
+      padding: 12px 0 8px;
 
       h1 {
-        margin: 5px 0 8px;
+        margin: 14px 0 12px;
         color: var(--overview-heading);
-        font-size: 27px;
+        font-size: 28px;
         font-weight: 600;
         line-height: 1.3;
       }
 
       p {
-        max-width: 650px;
+        max-width: 620px;
         margin: 0;
         color: var(--overview-muted);
         font-size: 13px;
-        line-height: 1.6;
+        line-height: 1.8;
       }
     }
 
     &__intro {
       min-width: 0;
+      padding: 4px 0;
     }
 
     &__eyebrow {
       display: inline-flex;
       align-items: center;
-      gap: 8px;
+      gap: 9px;
       color: var(--overview-muted);
       font-size: 10px;
       font-weight: 700;
-      letter-spacing: 1.1px;
+      letter-spacing: 1px;
 
       &-dot {
-        width: 6px;
-        height: 6px;
+        width: 7px;
+        height: 7px;
         flex-shrink: 0;
         border-radius: 50%;
         background: var(--overview-green);
@@ -91,10 +82,13 @@
       display: flex;
       flex-shrink: 0;
       align-items: center;
-      gap: 8px;
+      gap: 12px;
+      padding: 8px 4px;
 
       .cds--btn {
-        min-height: 36px;
+        min-height: 40px;
+        padding-right: 16px;
+        padding-left: 16px;
         border-radius: 5px;
         font-size: 12px;
         font-weight: 600;
@@ -108,7 +102,6 @@
         &:hover {
           border-color: var(--overview-blue-dark);
           background: var(--overview-blue-dark);
-          color: #ffffff;
         }
 
         .cds--btn__icon {
@@ -117,138 +110,147 @@
       }
 
       .cds--btn--secondary {
-        border-color: var(--overview-border);
+        border-color: var(--overview-border-strong);
         background: #ffffff;
         color: var(--overview-text);
 
         &:hover {
-          border-color: var(--overview-border-strong);
           background: var(--overview-surface-muted);
         }
       }
     }
 
-    /* =====================================================
-       PROGRAMME SNAPSHOT
-    ===================================================== */
+    /* Section headings */
 
-    &__summary {
+    &__snapshot,
+    &__section-heading {
       display: flex;
-      align-items: center;
+      align-items: flex-end;
       justify-content: space-between;
       gap: 16px;
-      margin-bottom: 20px;
-      padding: 13px 15px;
-      border: 1px solid var(--overview-border);
-      border-radius: 5px;
-      background: #ffffff;
-    }
+      margin-bottom: 15px;
 
-    &__summary-heading {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-
-      > div:last-child {
-        display: flex;
-        flex-direction: column;
-        gap: 4px;
-      }
-
-      span {
-        color: var(--overview-muted);
-        font-size: 9px;
-        font-weight: 700;
-        letter-spacing: 0.8px;
-      }
-
-      strong {
+      h2 {
+        margin: 4px 0 0;
         color: var(--overview-heading);
-        font-size: 12px;
+        font-size: 17px;
         font-weight: 600;
+        line-height: 1.35;
+      }
+
+      p {
+        margin: 5px 0 0;
+        color: var(--overview-muted);
+        font-size: 11px;
+        line-height: 1.5;
       }
     }
 
-    &__summary-icon {
-      display: flex;
-      width: 34px;
-      height: 34px;
+    &__section-label {
+      display: block;
+      color: var(--overview-muted);
+      font-size: 9px;
+      font-weight: 700;
+      letter-spacing: 0.9px;
+    }
+
+    &__snapshot {
+      margin: 0 8px 20px;
+      padding-top: 8px;
+
+      h2 {
+        margin-top: 7px;
+        font-size: 18px;
+      }
+
+      > p {
+        margin: 7px 0 0;
+        color: var(--overview-muted);
+        font-size: 11px;
+        line-height: 1.6;
+      }
+    }
+
+    &__total {
       flex-shrink: 0;
-      align-items: center;
-      justify-content: center;
+      padding: 6px 10px;
       border: 1px solid var(--overview-border);
-      border-radius: 5px;
-      background: #f5f7f8;
-      color: var(--overview-muted);
+      border-radius: 4px;
+      background: var(--overview-surface-muted);
+      color: var(--overview-text);
+      font-size: 10px;
+      font-weight: 600;
     }
 
-    &__summary-note {
-      display: flex;
-      align-items: center;
-      gap: 7px;
-      color: var(--overview-muted);
-      font-size: 11px;
-      white-space: nowrap;
-    }
-
-    &__summary-indicator {
-      width: 6px;
-      height: 6px;
-      flex-shrink: 0;
-      border-radius: 50%;
-      background: var(--overview-green);
-    }
-
-    /* =====================================================
-       MAIN LAYOUT
-    ===================================================== */
+    /* Statistics */
 
     &__statistics {
       display: grid;
       grid-template-columns: repeat(4, minmax(0, 1fr));
-      gap: 14px;
-      margin-bottom: 24px;
+      gap: 18px;
+      margin: 0 8px 32px;
+    }
+
+    /* Main sections */
+
+    &__attention-section,
+    &__performance-section,
+    &__submissions-section,
+    &__network-section {
+      margin: 32px 8px 0;
+    }
+
+    &__attention-section {
+      padding: 20px;
+      border: 1px solid var(--overview-border);
+      border-radius: 6px;
+      background: #fafbfc;
+
+      .county-overview__section-heading {
+        margin-bottom: 17px;
+      }
+
+      .county-overview__attention {
+        margin: 0;
+      }
+
+      .county-section-heading {
+        display: none;
+      }
     }
 
     &__primary-grid {
       display: grid;
-      grid-template-columns: minmax(0, 1.2fr) minmax(280px, 0.8fr);
-      gap: 16px;
-      margin: 22px 0;
+      grid-template-columns: minmax(0, 1.15fr) minmax(280px, 0.85fr);
+      align-items: stretch;
+      gap: 18px;
     }
 
     &__secondary-grid {
       display: grid;
-      grid-template-columns: minmax(0, 1.15fr) minmax(280px, 0.85fr);
+      grid-template-columns: minmax(0, 1.1fr) minmax(300px, 0.9fr);
       align-items: start;
-      gap: 16px;
-      margin-bottom: 22px;
+      gap: 18px;
     }
 
     &__activity-column {
       display: flex;
       min-width: 0;
       flex-direction: column;
-      gap: 16px;
+      gap: 18px;
     }
 
-    &__attention {
-      margin-bottom: 22px;
-    }
-
-    /* =====================================================
-       MANAGEMENT SECTION
-    ===================================================== */
+    /* Management shortcuts */
 
     &__management {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 22px;
-      margin-top: 24px;
-      padding: 19px 21px;
+      gap: 24px;
+      margin: 32px 8px 0;
+      padding: 20px;
       border: 1px solid var(--overview-border);
-      border-radius: 5px;
+      border-radius: 6px;
       background: #ffffff;
     }
 
@@ -256,10 +258,10 @@
       display: flex;
       min-width: 0;
       align-items: center;
-      gap: 12px;
+      gap: 13px;
 
       h2 {
-        margin: 0 0 5px;
+        margin: 4px 0 5px;
         color: var(--overview-heading);
         font-size: 14px;
         font-weight: 600;
@@ -275,29 +277,41 @@
 
     &__management-icon {
       display: flex;
-      width: 35px;
-      height: 35px;
+      width: 40px;
+      height: 40px;
       flex-shrink: 0;
       align-items: center;
       justify-content: center;
       border: 1px solid var(--overview-border);
       border-radius: 5px;
-      background: #f5f7f8;
+      background: var(--overview-surface-muted);
       color: var(--overview-muted);
     }
+
 
     &__management-actions {
       display: flex;
       flex-wrap: wrap;
+      align-items: center;
       justify-content: flex-end;
-      gap: 4px;
+      gap: 12px;
 
       .cds--btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
         min-height: 34px;
-        border-radius: 5px;
+        padding: 0 10px;
+        border-radius: 4px;
         color: var(--overview-blue);
         font-size: 11px;
         font-weight: 600;
+
+        .cds--btn__icon {
+          flex-shrink: 0;
+          margin: 0 0 0 4px;
+        }
 
         &:hover {
           background: var(--overview-blue-soft);
@@ -306,29 +320,26 @@
       }
     }
 
-    /* =====================================================
-       FOOTER
-    ===================================================== */
+
+    /* Footer */
 
     &__footer {
       display: flex;
       justify-content: space-between;
       gap: 16px;
-      margin-top: 22px;
-      padding-top: 15px;
+      margin: 28px 8px 0;
+      padding-top: 16px;
       border-top: 1px solid var(--overview-border);
-      color: var(--overview-muted);
+      color: var(--overview-subtle);
       font-size: 10px;
     }
   }
 
-  /* =========================================================
-     GLOBAL BUTTON REFINEMENTS
-  ========================================================= */
+  /* Shared buttons */
 
   .county-overview {
     .cds--btn {
-      border-radius: 5px;
+      border-radius: 4px;
       font-weight: 600;
     }
 
@@ -349,26 +360,22 @@
     }
   }
 
-  /* =========================================================
-     STATISTICS CARDS
-  ========================================================= */
+  /* Statistics cards */
 
   .county-stat-card {
     display: flex;
     min-width: 0;
-    min-height: 112px;
+    min-height: 138px;
     flex-direction: column;
-    padding: 16px 17px;
+    justify-content: space-between;
+    padding: 20px;
     border: 1px solid var(--overview-border);
-    border-radius: 5px;
+    border-radius: 6px;
     background: #ffffff;
-    transition:
-      border-color 160ms ease,
-      box-shadow 160ms ease;
+    transition: border-color 160ms ease;
 
     &:hover {
       border-color: var(--overview-border-strong);
-      box-shadow: 0 3px 12px rgba(31, 45, 52, 0.04);
     }
 
     &__top {
@@ -378,24 +385,26 @@
       gap: 10px;
       color: var(--overview-muted);
       font-size: 11px;
+      font-weight: 500;
     }
 
     &__icon {
       display: flex;
-      width: 32px;
-      height: 32px;
+      width: 34px;
+      height: 34px;
       flex-shrink: 0;
       align-items: center;
       justify-content: center;
+      border: 1px solid var(--overview-divider);
       border-radius: 5px;
-      background: #f3f5f6;
-      color: #65747c;
+      background: var(--overview-surface-muted);
+      color: var(--overview-muted);
     }
 
     strong {
-      margin: 7px 0 4px;
+      margin: 12px 0 5px;
       color: var(--overview-heading);
-      font-size: 25px;
+      font-size: 28px;
       font-weight: 600;
       line-height: 1.1;
     }
@@ -404,92 +413,64 @@
       margin: 0;
       color: var(--overview-subtle);
       font-size: 10px;
-      line-height: 1.4;
+      line-height: 1.5;
     }
   }
 
-  /* =========================================================
-     SECTION HEADINGS
-  ========================================================= */
-
-  .county-section-heading,
-  .county-panel__heading {
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 14px;
-    margin-bottom: 16px;
-
-    h2 {
-      margin: 0;
-      color: var(--overview-heading);
-      font-size: 16px;
-      font-weight: 600;
-    }
-
-    p {
-      margin: 5px 0 0;
-      color: var(--overview-muted);
-      font-size: 11px;
-      line-height: 1.55;
-    }
-
-    .cds--btn {
-      min-height: 30px;
-      color: var(--overview-blue);
-      font-size: 11px;
-      font-weight: 600;
-
-      &:hover {
-        background: var(--overview-blue-soft);
-        color: var(--overview-blue-dark);
-      }
-    }
-  }
-
-  .county-section-heading {
-    align-items: flex-end;
-
-    &__eyebrow {
-      display: block;
-      margin-bottom: 5px;
-      color: var(--overview-muted);
-      font-size: 9px;
-      font-weight: 700;
-      letter-spacing: 0.9px;
-    }
-
-    &__count {
-      padding: 5px 9px;
-      border: 1px solid var(--overview-border);
-      border-radius: 5px;
-      background: #ffffff;
-      color: var(--overview-muted);
-      font-size: 10px;
-      font-weight: 600;
-    }
-  }
-
-  /* =========================================================
-     SHARED PANELS
-  ========================================================= */
+  /* Shared panels */
 
   .county-panel {
     min-width: 0;
     padding: 20px;
     border: 1px solid var(--overview-border);
-    border-radius: 5px;
+    border-radius: 6px;
     background: #ffffff;
     box-shadow: none;
 
+    &__heading {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 14px;
+      margin-bottom: 20px;
+
+      h2 {
+        margin: 0;
+        color: var(--overview-heading);
+        font-size: 15px;
+        font-weight: 600;
+      }
+
+      p {
+        margin: 5px 0 0;
+        color: var(--overview-muted);
+        font-size: 11px;
+        line-height: 1.5;
+      }
+
+      .cds--btn {
+        min-height: 30px;
+        color: var(--overview-blue);
+        font-size: 11px;
+        font-weight: 600;
+
+        &:hover {
+          background: var(--overview-blue-soft);
+          color: var(--overview-blue-dark);
+        }
+      }
+    }
+
     &__heading-icon {
       display: flex;
-      width: 32px;
-      height: 32px;
+      width: 34px;
+      height: 34px;
+      flex-shrink: 0;
       align-items: center;
       justify-content: center;
+      border: 1px solid var(--overview-divider);
       border-radius: 5px;
-      background: #f3f5f6;
+      background: var(--overview-surface-muted);
       color: var(--overview-muted);
     }
 
@@ -503,10 +484,7 @@
     }
   }
 
-  /* =========================================================
-     REQUIRES ATTENTION
-     Consistent appearance for every status variant.
-  ========================================================= */
+  /* Requires attention */
 
   .county-attention-grid {
     display: grid;
@@ -517,14 +495,13 @@
   .county-attention-card {
     display: flex;
     min-width: 0;
-    min-height: 158px;
+    min-height: 160px;
     flex-direction: column;
     padding: 15px;
     border: 1px solid var(--overview-border);
     border-radius: 5px;
     background: #ffffff;
     color: var(--overview-ink);
-    box-shadow: none;
     transition: border-color 160ms ease;
 
     &:hover,
@@ -549,12 +526,12 @@
 
     &__icon {
       display: flex;
-      width: 30px;
-      height: 30px;
+      width: 32px;
+      height: 32px;
       align-items: center;
       justify-content: center;
       border-radius: 5px;
-      background: #f3f5f6;
+      background: var(--overview-surface-muted);
       color: var(--overview-muted);
     }
 
@@ -567,6 +544,7 @@
         color: var(--overview-heading);
         font-size: 11px;
         font-weight: 600;
+        line-height: 1.4;
       }
 
       p {
@@ -578,8 +556,8 @@
     }
 
     .cds--btn {
-      min-height: 28px;
-      margin-top: 8px;
+      min-height: 29px;
+      margin-top: 9px;
       padding-left: 0;
       color: var(--overview-blue);
       font-size: 10px;
@@ -597,20 +575,17 @@
   .county-attention-card--warning,
   .county-attention-card--info,
   .county-attention-card--success {
-    border: 1px solid var(--overview-border);
+    border-color: var(--overview-border);
     background: #ffffff;
-    box-shadow: none;
   }
 
-  /* =========================================================
-     PROGRAMME PERFORMANCE
-  ========================================================= */
+  /* Programme performance */
 
   .county-performance {
     &__items {
       display: flex;
       flex-direction: column;
-      gap: 22px;
+      gap: 23px;
     }
 
     &__item {
@@ -621,7 +596,7 @@
       display: flex;
       justify-content: space-between;
       gap: 12px;
-      margin-bottom: 8px;
+      margin-bottom: 9px;
 
       strong {
         color: var(--overview-text);
@@ -630,6 +605,7 @@
       }
 
       span {
+        flex-shrink: 0;
         color: var(--overview-heading);
         font-size: 13px;
         font-weight: 600;
@@ -637,7 +613,7 @@
     }
 
     &__track {
-      height: 7px;
+      height: 5px;
       overflow: hidden;
       border-radius: 4px;
       background: #edf0f2;
@@ -658,20 +634,25 @@
     }
   }
 
-  /* =========================================================
-     ASSESSMENT FOLLOW-UP
-  ========================================================= */
+  /* Assessment follow-up */
 
   .county-follow-up {
+    display: flex;
+    flex-direction: column;
+
     &__metric {
       display: flex;
       align-items: center;
-      gap: 12px;
-      margin: 3px 0 18px;
+      gap: 13px;
+      margin: 2px 0 20px;
+      padding: 13px;
+      border: 1px solid var(--overview-divider);
+      border-radius: 5px;
+      background: var(--overview-surface-muted);
 
       strong {
         color: var(--overview-heading);
-        font-size: 36px;
+        font-size: 34px;
         font-weight: 600;
         line-height: 1;
       }
@@ -696,9 +677,10 @@
 
     &__guidance {
       display: flex;
+      flex: 1;
       flex-direction: column;
-      gap: 12px;
-      margin-bottom: 17px;
+      gap: 13px;
+      margin-bottom: 20px;
 
       > div {
         display: flex;
@@ -717,23 +699,19 @@
     }
 
     .cds--btn {
-      min-height: 34px;
-
-
+      width: fit-content;
+      min-height: 36px;
+      padding: 0 12px;
+      border-radius: 4px;
       font-size: 11px;
       font-weight: 600;
-
-
-
     }
   }
 
-  /* =========================================================
-     COHORT SUBMISSIONS
-  ========================================================= */
+  /* Cohort submissions */
 
   .county-submissions {
-    margin-bottom: 16px;
+    margin-bottom: 0;
   }
 
   .county-table-wrapper {
@@ -766,9 +744,9 @@
     text-align: left;
 
     th {
-      padding: 11px 12px;
+      padding: 12px;
       border-bottom: 1px solid var(--overview-border);
-      background: #f7f9fa;
+      background: var(--overview-surface-muted);
       color: var(--overview-muted);
       font-size: 10px;
       font-weight: 600;
@@ -776,8 +754,8 @@
     }
 
     td {
-      padding: 13px 12px;
-      border-bottom: 1px solid #edf0f1;
+      padding: 14px 12px;
+      border-bottom: 1px solid var(--overview-divider);
       color: var(--overview-text);
       font-size: 11px;
       white-space: nowrap;
@@ -800,12 +778,16 @@
       font-size: 11px;
       font-weight: 600;
     }
+
+    &__date {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      color: var(--overview-muted);
+    }
   }
 
-  /* =========================================================
-     STATUS INDICATORS
-     Neutral appearance across all statuses.
-  ========================================================= */
+  /* Status indicators */
 
   .county-status,
   .county-status--success,
@@ -814,6 +796,7 @@
   .county-status--info,
   .county-status--pending,
   .county-status--completed,
+  .county-status--review,
   .county-facility-status {
     display: inline-flex;
     align-items: center;
@@ -825,11 +808,27 @@
     color: var(--overview-muted);
     font-size: 9px;
     font-weight: 600;
+    line-height: 1.3;
   }
 
-  /* =========================================================
-     FACILITY COVERAGE
-  ========================================================= */
+  .county-status__dot,
+  .county-facility-status__dot {
+    width: 6px;
+    height: 6px;
+    flex-shrink: 0;
+    border-radius: 50%;
+    background: #89969c;
+  }
+
+  .county-facility-status--active .county-facility-status__dot {
+    background: var(--overview-green);
+  }
+
+  .county-facility-status--attention .county-facility-status__dot {
+    background: #a47a35;
+  }
+
+  /* Facility coverage */
 
   .county-facility-list {
     display: flex;
@@ -838,11 +837,11 @@
 
   .county-facility-row {
     display: grid;
-    grid-template-columns: 32px minmax(0, 1fr) auto auto;
+    grid-template-columns: 34px minmax(0, 1fr) auto auto;
     align-items: center;
     gap: 11px;
-    padding: 13px 0;
-    border-bottom: 1px solid #edf0f1;
+    padding: 14px 0;
+    border-bottom: 1px solid var(--overview-divider);
 
     &:first-child {
       padding-top: 0;
@@ -855,13 +854,14 @@
 
     &__icon {
       display: flex;
-      width: 32px;
-      height: 32px;
+      width: 34px;
+      height: 34px;
       flex-shrink: 0;
       align-items: center;
       justify-content: center;
+      border: 1px solid var(--overview-divider);
       border-radius: 5px;
-      background: #f3f5f6;
+      background: var(--overview-surface-muted);
       color: var(--overview-muted);
     }
 
@@ -880,6 +880,9 @@
       }
 
       > span {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
         color: var(--overview-subtle);
         font-size: 10px;
       }
@@ -892,12 +895,16 @@
       color: var(--overview-muted);
       font-size: 9px;
       white-space: nowrap;
+
+      span {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+      }
     }
   }
 
-  /* =========================================================
-     RECENT ACTIVITY
-  ========================================================= */
+  /* Recent activity */
 
   .county-activity__list,
   .county-upcoming__list {
@@ -907,9 +914,9 @@
 
   .county-activity-item {
     display: flex;
-    gap: 10px;
-    padding: 12px 0;
-    border-bottom: 1px solid #edf0f1;
+    gap: 11px;
+    padding: 13px 0;
+    border-bottom: 1px solid var(--overview-divider);
 
     &:first-child {
       padding-top: 0;
@@ -922,11 +929,14 @@
 
     &__icon {
       display: flex;
-      width: 30px;
-      height: 30px;
+      width: 31px;
+      height: 31px;
       flex-shrink: 0;
       align-items: center;
       justify-content: center;
+      border: 1px solid var(--overview-divider);
+      border-radius: 5px;
+      background: var(--overview-surface-muted);
       color: var(--overview-muted);
     }
 
@@ -941,6 +951,7 @@
       color: var(--overview-heading);
       font-size: 10px;
       font-weight: 600;
+      line-height: 1.4;
     }
 
     span {
@@ -955,16 +966,18 @@
     }
   }
 
-  /* =========================================================
-     UPCOMING ACTIVITIES
-  ========================================================= */
+  /* Upcoming activities */
 
   .county-upcoming-item {
     display: flex;
     flex-direction: column;
-    gap: 5px;
-    padding: 0 0 12px;
-    border-bottom: 1px solid #edf0f1;
+    gap: 6px;
+    padding: 13px 0;
+    border-bottom: 1px solid var(--overview-divider);
+
+    &:first-child {
+      padding-top: 0;
+    }
 
     &:last-child {
       padding-bottom: 0;
@@ -972,6 +985,9 @@
     }
 
     &__date {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
       color: var(--overview-muted);
       font-size: 10px;
       font-weight: 600;
@@ -981,6 +997,7 @@
       color: var(--overview-heading);
       font-size: 10px;
       font-weight: 600;
+      line-height: 1.4;
     }
 
     > span:last-child {
@@ -989,16 +1006,14 @@
     }
   }
 
-  /* =========================================================
-     EMPTY STATES
-  ========================================================= */
+  /* Empty states */
 
   .county-empty {
     display: flex;
     flex-direction: column;
     align-items: center;
     gap: 8px;
-    padding: 26px 16px;
+    padding: 28px 16px;
     border: 1px dashed var(--overview-border-strong);
     border-radius: 5px;
     background: #ffffff;
@@ -1017,9 +1032,7 @@
   }
 }
 
-/* =========================================================
-   RESPONSIVE LAYOUT
-========================================================= */
+/* Responsive layouts */
 
 @media (max-width: 1200px) {
   .emonc-app {
@@ -1044,6 +1057,11 @@
 @media (max-width: 900px) {
   .emonc-app {
     .county-overview {
+      &__header {
+        flex-direction: column;
+        gap: 20px;
+      }
+
       &__statistics {
         grid-template-columns: repeat(2, minmax(0, 1fr));
       }
@@ -1063,32 +1081,68 @@
 @media (max-width: 650px) {
   .emonc-app {
     .county-overview {
+      padding: 16px 12px 28px;
+
       &__header {
-        align-items: flex-start;
-        flex-direction: column;
-        gap: 16px;
+        margin: 0 4px 30px;
+        padding: 8px 0;
 
         h1 {
-          font-size: 23px;
+          font-size: 24px;
         }
       }
 
       &__header-actions {
         width: 100%;
         flex-wrap: wrap;
+        gap: 10px;
+        padding: 0;
 
         .cds--btn {
           flex: 1;
         }
       }
 
-      &__summary {
-        align-items: flex-start;
-        flex-direction: column;
+      &__snapshot {
+        margin: 0 4px 18px;
+      }
+
+      &__statistics {
+        gap: 12px;
+        margin: 0 4px 26px;
+      }
+
+      &__attention-section,
+      &__performance-section,
+      &__submissions-section,
+      &__network-section,
+      &__management {
+        margin-right: 4px;
+        margin-left: 4px;
+      }
+
+      &__attention-section {
+        padding: 15px;
+      }
+
+      &__primary-grid,
+      &__secondary-grid {
+        gap: 14px;
       }
 
       &__activity-column {
         grid-template-columns: minmax(0, 1fr);
+        gap: 14px;
+      }
+
+      &__snapshot,
+      &__section-heading {
+        align-items: flex-start;
+        flex-direction: column;
+      }
+
+      &__snapshot > p {
+        white-space: normal;
       }
 
       &__management {
@@ -1107,6 +1161,8 @@
       }
 
       &__footer {
+        margin-right: 4px;
+        margin-left: 4px;
         flex-direction: column;
         gap: 6px;
       }
@@ -1114,6 +1170,10 @@
 
     .county-panel {
       padding: 16px;
+
+      &__heading {
+        margin-bottom: 16px;
+      }
     }
 
     .county-attention-grid {
@@ -1126,11 +1186,17 @@
     }
 
     .county-facility-row {
-      grid-template-columns: 32px minmax(0, 1fr);
+      grid-template-columns: 34px minmax(0, 1fr);
       gap: 9px;
 
+      &__counts,
+      .county-facility-status {
+        grid-column: 2;
+      }
+
       &__counts {
-        display: none;
+        flex-direction: row;
+        gap: 12px;
       }
     }
   }
@@ -1139,25 +1205,35 @@
 @media (max-width: 420px) {
   .emonc-app {
     .county-overview {
-      &__statistics {
-        grid-template-columns: minmax(0, 1fr);
-      }
-
       &__header-actions {
+        align-items: stretch;
         flex-direction: column;
 
         .cds--btn {
           width: 100%;
         }
       }
+
+      &__total {
+        white-space: normal;
+      }
+
+      &__statistics {
+        grid-template-columns: minmax(0, 1fr);
+      }
+
+      &__attention-section,
+      &__performance-section,
+      &__submissions-section,
+      &__network-section,
+      &__management {
+        margin-right: 0;
+        margin-left: 0;
+      }
     }
 
     .county-attention-grid {
       grid-template-columns: minmax(0, 1fr);
-    }
-
-    .county-facility-row {
-      grid-template-columns: 32px minmax(0, 1fr);
     }
 
     .county-section-heading {
@@ -1167,9 +1243,7 @@
   }
 }
 
-/* =========================================================
-   REDUCED MOTION
-========================================================= */
+/* Reduced motion */
 
 @media (prefers-reduced-motion: reduce) {
   .emonc-app {
