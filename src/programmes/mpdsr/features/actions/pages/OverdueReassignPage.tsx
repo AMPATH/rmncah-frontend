@@ -1,35 +1,59 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import { DataTableSkeleton } from '@carbon/react';
+import { ApiError } from '../../../api/apiClient';
 import { useCurrentUser } from '../../../context/currentUserContext';
 import ApiErrorNotice from '../../../components/shared/ApiErrorNotice';
 import { showToast } from '../../../components/shared/toast/toast';
 import { getToday } from '../../../utils/dates';
+import type { Level } from '../../issues/types/issue.types';
 import { useRecommendation } from '../../recommendations/hooks/useRecommendation';
 import { whyBlocked } from '../../recommendations/utils/recommendationRules';
 import { reassignRecommendation } from '../../recommendations/services/recommendationService';
+import { peopleForMove } from '../../recommendations/services/backendRecommendationService';
+import { levelsFor } from '../../recommendations/utils/levels';
 import RecommendationSummary from '../../recommendations/components/RecommendationSummary';
 import RecommendationNotFound from '../../recommendations/components/RecommendationNotFound';
 import OverdueRecord from '../components/overdue/OverdueRecord';
-import ReassignForm from '../components/overdue/ReassignForm';
-import { peopleInIssueCounty } from '../../issues/utils/responsiblePeople';
+import ReassignForm, { type PersonChoice } from '../components/overdue/ReassignForm';
 
 function OverdueReassignPage() {
   const { id: code = '' } = useParams();
   const navigate = useNavigate();
-  const { currentUser, users, locations } = useCurrentUser();
+  const { currentUser, users } = useCurrentUser();
   const { recommendation, issue, events, loading, failed } = useRecommendation(code);
 
+  const [level, setLevel] = useState<Level | ''>('');
   const [newResponsiblePersonId, setNewResponsiblePersonId] = useState('');
   const [newCompletionDate, setNewCompletionDate] = useState('');
   const [reason, setReason] = useState('');
   const [showErrors, setShowErrors] = useState(false);
   const [busy, setBusy] = useState(false);
 
-  // Anyone working in the issue's county, at any level, except the person who let it go overdue.
-  const candidates = peopleInIssueCounty(users, locations, issue?.loggedAt ?? '').filter(
-    (user) => user.id !== recommendation?.responsiblePersonId
+  // The people who can take the work at the chosen level, from the backend.
+  const recommendationId = recommendation?.backend?.recommendationId;
+  const peopleKey = recommendationId && level !== '' ? `${recommendationId}:${level}` : '';
+  const [loaded, setLoaded] = useState<{ key: string; people: PersonChoice[] }>({ key: '', people: [] });
+
+  useEffect(() => {
+    if (!peopleKey || !recommendationId || level === '') return;
+    let current = true;
+    peopleForMove(recommendationId, level).then((found) => {
+      if (!current) return;
+      setLoaded({
+        key: peopleKey,
+        people: found.map((person) => ({ id: person.userId, label: `${person.firstName} ${person.lastName} · ${person.email}` })),
+      });
+    });
+    return () => {
+      current = false;
+    };
+  }, [peopleKey, recommendationId, level]);
+
+  // Never the person who let it go overdue.
+  const people = (loaded.key === peopleKey ? loaded.people : []).filter(
+    (person) => person.id !== recommendation?.responsiblePersonId
   );
 
   if (loading) {
@@ -47,27 +71,28 @@ function OverdueReassignPage() {
 
   const blockedBecause = whyBlocked('reassign', recommendation, currentUser);
   const holder = users.find((user) => user.id === recommendation.responsiblePersonId);
+  const holderText = holder ? `${holder.fullName} (${holder.cadre})` : recommendation.backend?.holderName || '—';
   const markedOverdue = [...events].reverse().find((event) => event.action === 'marked-overdue');
+
+  function changeLevel(value: Level | '') {
+    setLevel(value);
+    setNewResponsiblePersonId('');
+  }
 
   async function handleReassign(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (newCompletionDate === '' || newResponsiblePersonId === '') {
+    if (newCompletionDate === '' || newResponsiblePersonId === '' || level === '') {
       setShowErrors(true);
       return;
     }
     setBusy(true);
     try {
-      await reassignRecommendation(
-        recommendation!,
-        currentUser!.id,
-        newResponsiblePersonId,
-        newCompletionDate,
-        reason
-      );
+      await reassignRecommendation(recommendation!, level, newResponsiblePersonId, newCompletionDate, reason);
       showToast('Recommendation reassigned');
       navigate(`/recommendations/${code}`);
-    } catch {
-      showToast("Couldn't save. Is the server running?", 'error');
+    } catch (error) {
+      // The backend says why it refused (for example, a reason that is too short).
+      showToast(error instanceof ApiError && error.status < 500 ? error.message : "Couldn't save. Is the server running?", 'error');
       setBusy(false);
     }
   }
@@ -84,7 +109,7 @@ function OverdueReassignPage() {
         <OverdueRecord
           dueDate={recommendation.dueDate}
           dateMarkedOverdue={markedOverdue?.at.slice(0, 10) ?? '—'}
-          responsiblePerson={holder ? `${holder.fullName} (${holder.cadre})` : '—'}
+          responsiblePerson={holderText}
           timesRedone={recommendation.timesRedone}
         />
 
@@ -92,7 +117,11 @@ function OverdueReassignPage() {
           newResponsiblePersonId={newResponsiblePersonId}
           newCompletionDate={newCompletionDate}
           reason={reason}
-          users={candidates}
+          people={people}
+          levels={levelsFor(issue?.issueType)}
+          level={level}
+          loadingPeople={peopleKey !== '' && loaded.key !== peopleKey}
+          onLevelChange={changeLevel}
           today={getToday()}
           showErrors={showErrors}
           blockedBecause={blockedBecause}

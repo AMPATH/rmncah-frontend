@@ -18,11 +18,8 @@ const user = (mustChangePassword: boolean) => ({
   mustChangePassword,
 });
 const tokens = { accessToken: 'a1', refreshToken: 'r1', expiresIn: 900 };
-const access = {
-  modules: [],
-  platform: { roles: [], permissions: [] },
-  places: [],
-};
+// Sign-in also loads GET /auth/me/access; an empty answer is enough here.
+const access = { modules: [], platform: { roles: [], permissions: [] }, places: [] };
 const STRONG = 'Str0ng-Passw0rd';
 
 function renderApp(path: string) {
@@ -57,7 +54,8 @@ describe('sign-in pages', () => {
   it('sends signed-out visitors to sign in, then back where they were going', async () => {
     vi.stubGlobal(
       'fetch',
-      vi.fn()
+      vi
+        .fn()
         .mockResolvedValueOnce(ok({ ...tokens, user: user(false) }))
         .mockResolvedValueOnce(ok(access)),
     );
@@ -144,9 +142,7 @@ describe('sign-in pages', () => {
     localStorage.setItem('rmncah.refreshToken', 'r1');
     vi.stubGlobal(
       'fetch',
-      vi.fn()
-        .mockResolvedValueOnce(ok(user(false)))
-        .mockResolvedValueOnce(ok(access)),
+      vi.fn().mockResolvedValueOnce(ok(user(false))).mockResolvedValueOnce(ok(access)),
     );
     renderApp('/');
     await screen.findByText('Welcome page');

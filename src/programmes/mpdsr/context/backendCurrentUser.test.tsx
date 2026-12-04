@@ -4,7 +4,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 
 vi.mock('../auth/backendLocations', () => ({ getBackendPlaceTree: vi.fn() }));
 
-import { BackendCurrentUserProvider } from './CurrentUserProvider';
+import { CurrentUserProvider } from './CurrentUserProvider';
 import { useCurrentUser } from './currentUserContext';
 import { getBackendPlaceTree } from '../auth/backendLocations';
 import { getWorkingPlaceId, setWorkingPlaceId } from '../api/workingPlace';
@@ -57,9 +57,9 @@ function renderAs(user: AuthUser) {
   };
   render(
     <AuthContext.Provider value={value}>
-      <BackendCurrentUserProvider>
+      <CurrentUserProvider>
         <Show />
-      </BackendCurrentUserProvider>
+      </CurrentUserProvider>
     </AuthContext.Provider>,
   );
 }

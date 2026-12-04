@@ -9,9 +9,7 @@ import ApiErrorNotice from '../../../components/shared/ApiErrorNotice';
 import InfoList from '../../../components/shared/InfoList';
 import RecommendationsTable from '../../overview/components/RecommendationsTable';
 import { getIssueByCode, getStoredRecommendations, toTableRow } from '../services/issueService';
-import { getIssueEvents } from '../services/issueEditService';
-import type { IssueEvent } from '../services/issueEditService';
-import { formatDateTime, getToday } from '../../../utils/dates';
+import { formatDateTime } from '../../../utils/dates';
 import { whyIssueBlocked } from '../utils/issueRules';
 import { isReviewed } from '../utils/caseReview';
 import type { StoredIssue, StoredRecommendation } from '../services/issueService';
@@ -39,7 +37,6 @@ function IssueDetailPage() {
   const issue = issuesInScope(issuesData.data, scope).find((item) => item.code === code);
   const ofIssue = recommendationsData.data.filter((recommendation) => recommendation.issueId === issue?.id);
   const recommendations = ofIssue.map(toTableRow);
-  const eventsData = useApiData<IssueEvent[]>(() => getIssueEvents(code), [], [code]);
   const nameOf = (id: string) => users.find((user) => user.id === id)?.fullName ?? 'Unknown user';
 
   if (issuesData.loading || recommendationsData.loading) {
@@ -85,7 +82,7 @@ function IssueDetailPage() {
               {isReviewed(issue) ? 'View review' : 'Review case'}
             </Button>
           )}
-          {whyIssueBlocked('edit', issue, currentUser, ofIssue, getToday()) === '' && (
+          {whyIssueBlocked('edit', issue, currentUser) === '' && (
             <Button kind="tertiary" renderIcon={Edit} onClick={() => navigate(`/issues/${issue.code}/edit`)}>
               Edit issue
             </Button>
@@ -194,27 +191,6 @@ function IssueDetailPage() {
         </section>
       </div>
 
-      {eventsData.data.length > 0 && (
-        <section className="form-card issue-detail__history">
-          <h2 className="form-section-title">Changes to this issue</h2>
-          <ul className="recommendation-history">
-            {eventsData.data.map((event) => (
-              <li key={event.id}>
-                <span className="recommendation-history__date">
-                  {formatDateTime(event.at)} · {nameOf(event.byUserId)}
-                </span>
-                {event.action === 'cancelled' ? 'Cancelled' : event.action === 'reviewed' ? 'Case reviewed' : 'Edited'}
-                <span className="recommendation-history__note">{event.note}</span>
-                {event.changes.map((change) => (
-                  <span key={change.field} className="recommendation-history__date">
-                    {change.field}: {change.from} → {change.to}
-                  </span>
-                ))}
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
 
       <RecommendationsTable
         recommendations={recommendations}

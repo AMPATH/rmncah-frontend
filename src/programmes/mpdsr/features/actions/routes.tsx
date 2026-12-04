@@ -6,5 +6,4 @@ export const actionRoutes: RouteObject[] = [
   { path: '/actions/overdue', lazy: lazyPage(() => import('./pages/OverdueListPage')) },
   { path: '/actions/:id/reassign', lazy: lazyPage(() => import('./pages/OverdueReassignPage')) },
   { path: '/actions/:id/close', lazy: lazyPage(() => import('./pages/CloseOutPage')) },
-  { path: '/actions/:id/edit', lazy: lazyPage(() => import('./pages/EditCancelPage')) },
 ];

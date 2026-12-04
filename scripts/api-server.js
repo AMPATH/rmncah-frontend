@@ -61,11 +61,9 @@ async function createDatabase(fileName) {
 }
 
 async function startServer() {
-  const mpdsr = await createDatabase('mpdsrdb.json');
   const emonc = await createDatabase('emoncdb.json');
   const assessments = await createDatabase('site-assessments.json');
 
-  const mpdsrApp = createApp(mpdsr.db);
   const emoncApp = createApp(emonc.db);
   const assessmentsApp = createApp(assessments.db);
 
@@ -76,15 +74,11 @@ async function startServer() {
       name: 'AMPATH API',
       port: PORT,
       databases: {
-        mpdsr: '/api',
         emonc: '/emonc-api',
         assessments: '/assessment-api',
       },
     });
   });
-
-  // Existing programme API — mpdsrdb.json
-  app.use('/api', mpdsrApp);
 
   // Dedicated EmONC curriculum API — emoncdb.json
   app.use('/emonc-api', emoncApp);
@@ -94,15 +88,13 @@ async function startServer() {
 
   const server = app.listen(PORT, () => {
     console.log(`AMPATH API listening on port ${PORT}`);
-    console.log('MPDSR and other programme data: /api/*');
     console.log('EmONC curriculum data: /emonc-api/*');
     console.log('Facility Assessments data: /assessment-api/*');
-    console.log('All three databases are loaded independently.');
+    console.log('Both databases are loaded independently. MPDSR uses the backend.');
   });
 
   const shutdown = async () => {
     await Promise.all([
-      mpdsr.fileWatcher?.close(),
       emonc.fileWatcher?.close(),
       assessments.fileWatcher?.close(),
     ]);

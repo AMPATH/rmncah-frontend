@@ -1,4 +1,4 @@
-import { backendGet } from '../../../api/backendApi';
+import { server } from '../../../api/backendApi';
 import { delayLevels, type DelayLevel } from '../constants/delayFactors';
 import type { BackendFactor } from '../types/backendCase.types';
 
@@ -15,7 +15,7 @@ const LEVEL_ID: Record<ContributingFactor['delayLevel'], string> = { FIRST: '1st
 
 // Every active factor with its backend ID, for sending cases to the backend.
 export async function getBackendFactors(): Promise<BackendFactor[]> {
-  const { data } = await backendGet<{ data: ContributingFactor[]; total: number }>('/contributing-factors');
+  const { data } = await server.get<{ data: ContributingFactor[]; total: number }>('/contributing-factors');
   return data
     .filter((factor) => factor.isActive)
     .map((factor) => ({ id: factor.id, delayLevel: factor.delayLevel, name: factor.name }));
@@ -23,7 +23,7 @@ export async function getBackendFactors(): Promise<BackendFactor[]> {
 
 // The three levels of delay, each with its active factors, in the backend's order.
 export async function getDelayLevels(): Promise<DelayLevel[]> {
-  const { data } = await backendGet<{ data: ContributingFactor[]; total: number }>('/contributing-factors');
+  const { data } = await server.get<{ data: ContributingFactor[]; total: number }>('/contributing-factors');
   return delayLevels.map((level) => ({
     ...level,
     factors: data

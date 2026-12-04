@@ -6,7 +6,6 @@ import { AuthContext, type AuthContextValue } from '../auth/context/AuthContext'
 import type { BackendRole, BackendUser, RoleAssignment } from './services/platformApi';
 
 vi.mock('./services/platformApi', () => ({
-  canManageUsers: vi.fn(),
   listUsers: vi.fn(),
   listRoles: vi.fn(),
   listAllRoles: vi.fn(),
@@ -59,7 +58,7 @@ const assignment = (id: string, userId: string, roleId: string): RoleAssignment 
 const roles = [role('rep', 'Facility Reporter', 'MPDSR'), role('men', 'Mentor', 'EMONC')];
 
 const auth = {
-  state: { status: 'signedIn', user: { ...user('me', 'Admin'), sessionId: 's1' } },
+  state: { status: 'signedIn', user: { ...user('me', 'Admin'), sessionId: 's1', platformPermissions: ['platform.users.read'] } },
   signIn: vi.fn(),
   signOut: vi.fn(),
   endSession: vi.fn(),
@@ -84,7 +83,6 @@ globalThis.ResizeObserver ??= class {
 
 beforeEach(() => {
   vi.resetAllMocks();
-  mocked.canManageUsers.mockResolvedValue(true);
   mocked.listUsers.mockResolvedValue([user('u1', 'Reporter 01'), user('u2', 'Mentor 01')]);
   mocked.listRoles.mockResolvedValue(roles);
   mocked.listAllRoles.mockResolvedValue(roles);

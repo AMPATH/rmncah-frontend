@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { apiGet } from './apiClient';
+import { requestBackend } from './apiClient';
 import { SESSION_ENDED_EVENT } from '../../../app/auth/services/authApi';
 import { setWorkingPlaceId } from './workingPlace';
 
@@ -18,7 +18,7 @@ describe('apiClient sign-in handling', () => {
   it('sends the sign-in token', async () => {
     const fetchMock = vi.fn().mockResolvedValueOnce(ok([]));
     vi.stubGlobal('fetch', fetchMock);
-    await apiGet('/issues');
+    await requestBackend('/issues');
     expect((fetchMock.mock.calls[0][1] as { headers: Headers }).headers.get('Authorization')).toBe('Bearer a1');
   });
 
@@ -28,18 +28,18 @@ describe('apiClient sign-in handling', () => {
     const placeHeader = (call: number) =>
       (fetchMock.mock.calls[call][1] as { headers: Headers }).headers.get('x-organization-assignment-id');
 
-    await apiGet('/issues');
+    await requestBackend('/issues');
     expect(placeHeader(0)).toBeNull();
 
     setWorkingPlaceId('oa-1');
-    await apiGet('/cases');
+    await requestBackend('/cases');
     expect(placeHeader(1)).toBe('oa-1');
     setWorkingPlaceId('');
   });
 
   it('says the server cannot be reached on a gateway error', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(new Response('Bad gateway', { status: 502 })));
-    await expect(apiGet('/issues')).rejects.toMatchObject({ status: 0, message: expect.stringContaining("Can't reach the server") });
+    await expect(requestBackend('/issues')).rejects.toMatchObject({ status: 0, message: expect.stringContaining("Can't reach the server") });
   });
 
   it('renews the token on a 401 and repeats the request', async () => {
@@ -49,7 +49,7 @@ describe('apiClient sign-in handling', () => {
       .mockResolvedValueOnce(ok({ success: true, data: { accessToken: 'a2', refreshToken: 'r2', expiresIn: 900 } }))
       .mockResolvedValueOnce(ok([{ id: 'x' }]));
     vi.stubGlobal('fetch', fetchMock);
-    expect(await apiGet('/issues')).toEqual([{ id: 'x' }]);
+    expect(await requestBackend('/issues')).toEqual([{ id: 'x' }]);
     expect((fetchMock.mock.calls[2][1] as { headers: Headers }).headers.get('Authorization')).toBe('Bearer a2');
   });
 
@@ -60,7 +60,7 @@ describe('apiClient sign-in handling', () => {
       'fetch',
       vi.fn().mockResolvedValueOnce(unauthorized()).mockResolvedValueOnce(new Response('{}', { status: 401 })),
     );
-    await expect(apiGet('/issues')).rejects.toMatchObject({ status: 401 });
+    await expect(requestBackend('/issues')).rejects.toMatchObject({ status: 401 });
     expect(ended).toHaveBeenCalledTimes(1);
     expect(localStorage.getItem('rmncah.refreshToken')).toBeNull();
     window.removeEventListener(SESSION_ENDED_EVENT, ended);

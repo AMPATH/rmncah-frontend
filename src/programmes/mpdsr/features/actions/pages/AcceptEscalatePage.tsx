@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import { DataTableSkeleton } from '@carbon/react';
-import { USES_BACKEND } from '../../../config/dataSource';
 import { ApiError } from '../../../api/apiClient';
 import { useCurrentUser } from '../../../context/currentUserContext';
 import ApiErrorNotice from '../../../components/shared/ApiErrorNotice';
@@ -17,16 +16,12 @@ import RecommendationNotFound from '../../recommendations/components/Recommendat
 import AcceptancePanel from '../components/accept-escalate/AcceptancePanel';
 import EscalateForm from '../components/accept-escalate/EscalateForm';
 import type { EscalationAction } from '../types/action.types';
-import { useApiData } from '../../../hooks/useApiData';
-import { daysText, defaultEscalationMatrix, getEscalationMatrix } from '../../recommendations/services/escalationMatrix';
-import { responsiblePeople } from '../../issues/utils/responsiblePeople';
 
 function AcceptEscalatePage() {
   const { id: code = '' } = useParams();
   const navigate = useNavigate();
-  const { currentUser, users, locations } = useCurrentUser();
+  const { currentUser, users } = useCurrentUser();
   const { recommendation, issue, loading, failed } = useRecommendation(code);
-  const { data: matrix } = useApiData(getEscalationMatrix, defaultEscalationMatrix);
 
   const [action, setAction] = useState<EscalationAction | ''>('');
   const [targetLevel, setTargetLevel] = useState<Level | ''>('');
@@ -35,7 +30,7 @@ function AcceptEscalatePage() {
   const [busy, setBusy] = useState(false);
   // On the backend: the people at the chosen level, from the backend.
   const recommendationId = recommendation?.backend?.recommendationId;
-  const peopleKey = USES_BACKEND && recommendationId && targetLevel !== '' ? `${recommendationId}:${targetLevel}` : '';
+  const peopleKey = recommendationId && targetLevel !== '' ? `${recommendationId}:${targetLevel}` : '';
   const [loaded, setLoaded] = useState<{ key: string; people: { id: string; label: string }[] }>({ key: '', people: [] });
 
   useEffect(() => {
@@ -60,14 +55,7 @@ function AcceptEscalatePage() {
   const loadingPeople = peopleKey !== '' && loaded.key !== peopleKey;
 
   // Only people at the new level in the issue's county, never the person moving it.
-  const peopleAtLevel = (
-    USES_BACKEND
-      ? backendPeople
-      : responsiblePeople(users, locations, issue?.loggedAt ?? '', targetLevel).map((user) => ({
-          id: user.id,
-          label: `${user.fullName} (${user.cadre})`,
-        }))
-  ).filter((person) => person.id !== currentUser?.id);
+  const peopleAtLevel = backendPeople.filter((person) => person.id !== currentUser?.id);
 
   function changeLevel(level: Level | '') {
     setTargetLevel(level);
@@ -105,12 +93,10 @@ function AcceptEscalatePage() {
   const holder = users.find((user) => user.id === recommendation.responsiblePersonId);
   const holderText = holder ? `${holder.fullName} (${holder.cadre})` : recommendation.backend?.holderName || '—';
   // On the backend each facility's escalation matrix sets the days (3 unless the admin changes it).
-  const deadline = USES_BACKEND
-    ? 'the facility\'s set days (3 by default)'
-    : daysText(matrix[recommendation.level === '' ? 'facility' : recommendation.level]);
+  const deadline = "the facility's set days (3 by default)";
 
   function handleAccept() {
-    run(() => acceptRecommendation(recommendation!, currentUser!.id), 'Recommendation accepted');
+    run(() => acceptRecommendation(recommendation!), 'Recommendation accepted');
   }
 
   function handleMove(event: FormEvent<HTMLFormElement>) {
@@ -120,7 +106,7 @@ function AcceptEscalatePage() {
     }
     run(
       () =>
-        escalateRecommendation(recommendation!, currentUser!.id, action, targetLevel, targetPersonId, reason.trim(), issue?.issueType),
+        escalateRecommendation(recommendation!, action, targetLevel, targetPersonId, reason.trim(), issue?.issueType),
       action === 'escalate' ? 'Recommendation escalated' : 'Recommendation de-escalated'
     );
   }

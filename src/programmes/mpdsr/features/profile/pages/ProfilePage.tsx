@@ -1,4 +1,3 @@
-import { Link } from 'react-router';
 import { InlineNotification } from '@carbon/react';
 import { useCurrentUser } from '../../../context/currentUserContext';
 import LoadingCards from '../../../components/shared/LoadingCards';
@@ -56,13 +55,7 @@ function ProfilePage() {
       </section>
 
       <p className="form-note">
-        {currentUser.role === 'SYSTEM_ADMIN' ? (
-          <>
-            You can change any account under <Link className="cds--link" to={`/admin/users/${currentUser.id}`}>Users</Link>.
-          </>
-        ) : (
-          'To change your details, contact your system administrator.'
-        )}
+        To change your details, contact your system administrator.
       </p>
     </div>
   );

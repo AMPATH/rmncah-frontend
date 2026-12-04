@@ -32,7 +32,7 @@ import type { StoredIssue, StoredRecommendation } from '../services/issueService
 import { filterIssues, noIssueFilters, reviewState } from '../utils/issueFilters';
 import type { IssueFilterValues } from '../utils/issueFilters';
 import './IssuesPage.scss';
-import { placeTypeOrder } from '../../admin/utils/roleRules';
+import { placeTypeOrder } from '../../../auth/locations';
 
 const issueTypeLabels: Record<string, string> = {
   perinatal: 'Perinatal',

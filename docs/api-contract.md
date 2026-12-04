@@ -4,7 +4,7 @@ This is what the MPDSR frontend expects from the backend. It is a proposal for t
 
 ## General rules
 
-- **Base URL:** set in the frontend's `.env` as `VITE_API_BASE_URL` (e.g. `https://mpdsr.example.org/api/v1`). During development it is `/api`, served by json-server.
+- **Base URL:** set in the frontend's `.env` as `VITE_API_BASE_URL` (e.g. `https://mpdsr.example.org/api/v1`). During development it is `/api`, which the dev server sends to the backend.
 - **Format:** JSON in and out, except file uploads (`multipart/form-data`).
 - **Dates:** `"YYYY-MM-DD"`. Date-times: ISO 8601 in UTC (`"2026-11-13T09:30:00Z"`).
 - **IDs:** strings. Records point to each other by id (`loggedAtId`, `responsiblePersonId`), never by name.
@@ -164,19 +164,12 @@ Each action returns the updated recommendation and adds an entry to its `history
 - **Redone:** recommendations with `timesRedone` above 0, and the total of `timesRedone`.
 - **By place:** for each place where issues were logged: issues, recommendations, still running (not `Closed` or `Overdue`), overdue, closed.
 
-## What the frontend does itself until the backend exists
+## What the frontend still does itself
 
-With json-server the frontend fakes some server work. Each of these is marked in the code and will be removed:
+MPDSR no longer uses json-server: every call goes to the backend. The frontend still:
 
-- Saves an issue, then each recommendation, then each notification, as separate calls (`issueService.ts`).
-- Applies each action as three calls: change the recommendation, add a history entry (`/recommendationEvents`), send notifications (`recommendationService.ts`).
-- Marks recommendations overdue, sends the daily acceptance reminders and auto-escalates to the PCN coordinator when a page loads (`markOverdue()`, `checkAcceptanceDeadlines()`).
-- Edits and cancels an issue as separate calls: change the issue, add a history entry (`/issueEvents`), then cancel each running recommendation (`issueEditService.ts`).
 - Works out the report figures from the raw records (`reportFigures.ts`).
-- Keeps evidence files (up to 2 MB) inside json-server as data (`/evidence`); the real API receives them in `mark-done`.
-- Refers to places and users **by name** in some records (`loggedAt`, `assignedLocations`); the backend uses ids.
-
-The full field lists for every type are in `src/services/apiTypes.ts`.
+- Shows places by name, translating to and from the backend's IDs (`caseMapping.ts`).
 
 ## Open questions for the backend team
 

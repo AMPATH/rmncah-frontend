@@ -26,26 +26,41 @@ export function mpdsrRoleOf(code: string): Role | null {
   return ROLE_OF_CODE[code] ?? null;
 }
 
-// One place the person works at in MPDSR, with the MPDSR role they hold there.
+// Some screens still word things by a role. A role MPDSR does not know by code (one an
+// administrator created) borrows the wording of the usual role at its place's level.
+const WORDING_ROLE_OF_LEVEL: Record<Level, Role> = {
+  community: 'CHP',
+  facility: 'FACILITY_REPORTER',
+  'sub-county': 'SUBCOUNTY_COORDINATOR',
+  county: 'COUNTY_SURVEILLANCE_LEAD',
+};
+
+// One place the person works at in MPDSR. What they can do there comes from the backend's
+// permissions for their roles at that place, so any role an administrator creates just works.
 export interface MpdsrPlace {
   organizationAssignmentId: string;
   placeName: string;
   level: Level;
   role: Role;
+  // The backend's names for the MPDSR roles held here, and what those roles allow.
+  roleName: string;
+  permissions: string[];
 }
 
-// The places where the person holds an MPDSR role. Someone with two MPDSR roles at one place
-// gets the first one; the backend lets a place have one active assignment per person.
+// Every place where the person holds any MPDSR role.
 export function mpdsrPlaces(user: AuthUser): MpdsrPlace[] {
   const places: MpdsrPlace[] = [];
   for (const place of user.places ?? []) {
-    const role = firstMpdsrRole(place);
-    if (role === null || place.place === null) continue;
+    const held = place.roles.filter((role) => role.module === 'MPDSR');
+    if (held.length === 0 || place.place === null) continue;
+    const level = LEVEL_OF_PLACE[place.level];
     places.push({
       organizationAssignmentId: place.organizationAssignmentId,
       placeName: place.place.name,
-      level: LEVEL_OF_PLACE[place.level],
-      role,
+      level,
+      role: firstMpdsrRole(place) ?? WORDING_ROLE_OF_LEVEL[level],
+      roleName: held.map((role) => role.name ?? role.code).join(' · '),
+      permissions: place.permissions ?? [],
     });
   }
   return places;
@@ -70,6 +85,8 @@ export function userAt(user: AuthUser, place: MpdsrPlace): User {
     level: place.level,
     assignedLocations: [place.placeName],
     role: place.role,
+    roleName: place.roleName,
+    permissions: place.permissions,
     active: user.status === 'ACTIVE',
   };
 }

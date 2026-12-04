@@ -16,7 +16,6 @@ import {
   SideNavLink,
   Select,
   SelectItem,
-  SelectItemGroup,
   Theme,
 } from '@carbon/react';
 import type { CarbonIconType } from '@carbon/icons-react';
@@ -26,21 +25,18 @@ import {
   DocumentAdd,
   Edit,
   Home,
-  Location,
   Logout,
   Notification,
   Password,
   Report,
   Time,
-  Timer,
   UserAvatar,
-  UserMultiple,
   UserProfile,
 } from '@carbon/icons-react';
-import { CAN_ACT_AS, useCurrentUser } from '../../../context/currentUserContext';
+import { useCurrentUser } from '../../../context/currentUserContext';
 import { useAuth } from '../../../../../app/auth/hooks/useAuth';
 import { useCanSwitchProgramme } from '../../../../../app/programme-selection/useDestinations';
-import { canAny, roleLabels } from '../../../auth/permissions';
+import { canAny } from '../../../auth/permissions';
 import { permissionsForPath } from '../../../auth/pageAccess';
 import { useApiData } from '../../../hooks/useApiData';
 import { LARGE_SCREEN_QUERY, useMediaQuery } from '../../../hooks/useMediaQuery';
@@ -48,7 +44,6 @@ import { NOTIFICATIONS_CHANGED_EVENT, getNotifications } from '../../../features
 import type { AppNotification } from '../../../features/notifications/types/notification.types';
 import { showToast } from '../../shared/toast/toast';
 import { initialsOf } from '../../../features/profile/utils/profileFigures';
-import { actingAsGroups } from './actingAsGroups';
 import './MPDSRTopbar.scss';
 
 interface NavItem {
@@ -67,11 +62,6 @@ const navGroups: NavItem[][] = [
     { path: '/actions/overdue', label: 'Overdue and reassign', icon: Time },
   ],
   [{ path: '/reports', label: 'Reports', icon: Report }],
-  [
-    { path: '/admin/users', label: 'Users', icon: UserMultiple },
-    { path: '/admin/places', label: 'Locations', icon: Location },
-    { path: '/admin/escalation', label: 'Escalation matrix', icon: Timer },
-  ],
 ];
 
 interface HeaderContentProps {
@@ -86,7 +76,7 @@ function HeaderContent({ isSideNavExpanded, onClickSideNavExpand }: HeaderConten
   const isLargeScreen = useMediaQuery(LARGE_SCREEN_QUERY);
   const navigate = useNavigate();
   const location = useLocation();
-  const { currentUser, isActingAs, users, locations, setCurrentUserId, placeChoice } = useCurrentUser();
+  const { currentUser, placeChoice } = useCurrentUser();
   const { state: authState, signOut } = useAuth();
   const canSwitchProgramme = useCanSwitchProgramme();
   // The name on the account that signed in, from the backend.
@@ -120,26 +110,16 @@ function HeaderContent({ isSideNavExpanded, onClickSideNavExpand }: HeaderConten
   // Ends the session on the server; the app then shows the sign-in page.
   function confirmLogout() {
     setConfirmingLogout(false);
-    setCurrentUserId('');
     void signOut('You are signed out.');
   }
 
-  // On the backend: someone with MPDSR roles at several places picks where they work now.
+  // Someone with MPDSR roles at several places picks where they work now.
   function handleSwitchPlace(id: string) {
-    if (!placeChoice) return;
     setProfileOpen(false);
     placeChoice.choose(id);
     navigate('/mpdsr');
     const place = placeChoice.places.find((item) => item.organizationAssignmentId === id);
-    if (place) showToast(`Now working at ${place.placeName} as ${roleLabels[place.role]}.`);
-  }
-
-  function handleSwitchUser(id: string) {
-    setProfileOpen(false);
-    setCurrentUserId(id);
-    navigate('/mpdsr');
-    const name = users.find((user) => user.id === id)?.fullName;
-    showToast(name ? `Now acting as ${name} (testing).` : 'Back to your own account.');
+    if (place) showToast(`Now working at ${place.placeName} as ${place.roleName}.`);
   }
 
   return (
@@ -189,12 +169,9 @@ function HeaderContent({ isSideNavExpanded, onClickSideNavExpand }: HeaderConten
           <div>
             <p className="profile-panel__name">{accountName}</p>
             <p className="profile-panel__role">{accountEmail}</p>
-            {isActingAs && currentUser && (
-              <p className="profile-panel__role">Acting as {currentUser.fullName} (testing)</p>
-            )}
             {currentUser ? (
               <>
-                <p className="profile-panel__role">{roleLabels[currentUser.role]}</p>
+                <p className="profile-panel__role">{currentUser.roleName}</p>
                 <p className="profile-panel__role">{currentUser.assignedLocations.join(', ')}</p>
               </>
             ) : (
@@ -241,7 +218,7 @@ function HeaderContent({ isSideNavExpanded, onClickSideNavExpand }: HeaderConten
           Signed-in devices
         </Button>
 
-        {placeChoice && placeChoice.places.length > 1 && (
+        {placeChoice.places.length > 1 && (
           <div className="profile-panel__acting-as">
             <Select
               id="workingPlace"
@@ -254,34 +231,11 @@ function HeaderContent({ isSideNavExpanded, onClickSideNavExpand }: HeaderConten
                 <SelectItem
                   key={place.organizationAssignmentId}
                   value={place.organizationAssignmentId}
-                  text={`${place.placeName} (${roleLabels[place.role]})`}
+                  text={`${place.placeName} (${place.roleName})`}
                 />
               ))}
             </Select>
           </div>
-        )}
-
-        {/* Only in development (npm run dev): try the app as another user. */}
-        {CAN_ACT_AS && (
-        <div className="profile-panel__acting-as">
-          <Select
-            id="actingAs"
-            labelText="Acting as (development only)"
-            size="sm"
-            value={isActingAs ? (currentUser?.id ?? '') : ''}
-            onChange={(event) => handleSwitchUser(event.target.value)}
-            helperText={users.length === 0 ? 'No users yet. Add them under "users" in mpdsrdb.json.' : undefined}
-          >
-            <SelectItem value="" text="Myself" />
-            {actingAsGroups(users, locations).map((group) => (
-              <SelectItemGroup key={group.label} label={group.label}>
-                {group.options.map((option) => (
-                  <SelectItem key={option.id} value={option.id} text={option.text} />
-                ))}
-              </SelectItemGroup>
-            ))}
-          </Select>
-        </div>
         )}
 
         {/* Someone with another programme goes back to the welcome page to switch. */}

@@ -15,9 +15,8 @@ import type {
   BackendCaseStatus,
 } from '../types/backendCase.types';
 
-// Turns an MPDSR issue into a backend case and back, so that moving cases off db.json is
-// mostly wiring. The backend works with IDs; MPDSR still keeps names, so the lookups
-// below translate between them.
+// Turns an MPDSR issue into a backend case and back. The backend works with IDs; MPDSR's
+// screens use names, so the lookups below translate between them.
 export interface CaseLookups {
   causes: CauseOfDeath[];
   factors: BackendFactor[];

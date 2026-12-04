@@ -7,6 +7,7 @@ import RolesPage from './pages/RolesPage';
 import RoleEditPage from './pages/RoleEditPage';
 import OverviewPage from './pages/OverviewPage';
 import ActivityPage from './pages/ActivityPage';
+import EscalationMatrixPage from './pages/EscalationMatrixPage';
 
 // Platform administration: accounts and roles for MPDSR and EmONC together.
 export const platformRoutes: RouteObject[] = [
@@ -21,6 +22,7 @@ export const platformRoutes: RouteObject[] = [
       { path: 'admins', element: <PlatformUsersPage key="PLATFORM" module="PLATFORM" /> },
       { path: 'mpdsr/roles', element: <RolesPage key="MPDSR" module="MPDSR" /> },
       { path: 'emonc/roles', element: <RolesPage key="EMONC" module="EMONC" /> },
+      { path: 'mpdsr/escalation', element: <EscalationMatrixPage /> },
       { path: 'activity', element: <ActivityPage /> },
       { path: 'users', element: <PlatformUsersPage key="ALL" /> },
       { path: 'users/new', element: <NewPlatformUserPage /> },

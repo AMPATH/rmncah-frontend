@@ -101,6 +101,20 @@
     font-size: 0.75rem;
     color: $muted;
   }
+
+  &__open {
+    padding: 0;
+    border: 0;
+    background: none;
+    font: inherit;
+    cursor: pointer;
+  }
+
+  &__error {
+    display: block;
+    font-size: 0.75rem;
+    color: #da1e28;
+  }
 }
 
 .mpdsr-app {

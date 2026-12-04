@@ -1,4 +1,4 @@
-import { backendGetAll } from '../../../api/backendApi';
+import { server } from '../../../api/backendApi';
 import type { IssueType } from '../types/issue.types';
 
 export interface CauseOfDeath {
@@ -17,7 +17,7 @@ interface Icd11Cause {
 }
 
 async function loadFor(caseType: 'MATERNAL' | 'PERINATAL', appliesTo: IssueType): Promise<CauseOfDeath[]> {
-  const causes = await backendGetAll<Icd11Cause>('/icd11-causes', { caseType });
+  const causes = await server.getAll<Icd11Cause>('/icd11-causes', { caseType });
   return causes.map((cause) => ({ id: cause.id, code: cause.code, name: cause.description, appliesTo, active: true }));
 }
 

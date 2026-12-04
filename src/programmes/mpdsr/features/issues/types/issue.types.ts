@@ -24,6 +24,9 @@ export interface User {
   level: Level;
   assignedLocations: string[];
   role: Role;
+  // On the backend: the role names at the current place, and the permissions that decide access.
+  roleName?: string;
+  permissions?: string[];
   active?: boolean;
   deleted?: boolean;
   deletedAt?: string;

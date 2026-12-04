@@ -2,12 +2,10 @@ import { useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import {
   Button,
-  ContentSwitcher,
   DataTableSkeleton,
   InlineNotification,
   Select,
   SelectItem,
-  Switch,
 } from '@carbon/react';
 import { can } from '../../../auth/permissions';
 import { useCurrentUser } from '../../../context/currentUserContext';
@@ -23,17 +21,16 @@ import ApiErrorNotice from '../../../components/shared/ApiErrorNotice';
 import DownloadMenu from '../../../components/shared/DownloadMenu';
 import LoadingCards from '../../../components/shared/LoadingCards';
 import RecommendationsTable from '../components/RecommendationsTable';
-import SummaryCards from '../components/SummaryCards';
 import ActionList from '../components/ActionList';
 import TrackerRow from '../components/TrackerRow';
 import FacilityTable from '../components/FacilityTable';
 import { actionLabels, needsAction, overviewFigures } from '../utils/overviewFigures';
 import type { ActionKey } from '../utils/overviewFigures';
-import { countIn, dateFields, facilityRows, periodsFor, trackedTypes } from '../utils/trackerFigures';
+import { countIn, facilityRows, periodsFor, trackedTypes } from '../utils/trackerFigures';
 import type { DateField, PeriodKey } from '../utils/trackerFigures';
 import './OverviewPage.scss';
 import '../components/Tracker.scss';
-import { placeTypeLabels, placeTypeOrder } from '../../admin/utils/roleRules';
+import { placeTypeLabels, placeTypeOrder } from '../../../auth/locations';
 
 const decisionsByRole: Partial<Record<string, { status: string; text: string }>> = {
   FACILITY_CHAIR: { status: 'Pending approval', text: 'plus work waiting for your approval' },
@@ -50,7 +47,8 @@ function OverviewPage() {
   const recommendationsData = useApiData<StoredRecommendation[]>(getStoredRecommendations, []);
   const eventsData = useApiData<RecommendationEvent[]>(getAllRecommendationEvents, []);
   const [place, setPlace] = useState('');
-  const [dateField, setDateField] = useState<DateField>('dateLogged');
+  // Counts go by the date each issue was logged.
+  const dateField: DateField = 'dateLogged';
   const [tablePeriod, setTablePeriod] = useState<PeriodKey>('this-week');
   const [focus, setFocus] = useState<ActionKey | ''>('');
   const tableRef = useRef<HTMLDivElement>(null);
@@ -73,32 +71,6 @@ function OverviewPage() {
   const failed = issuesData.failed || recommendationsData.failed || eventsData.failed;
   const places = currentUser?.assignedLocations.join(', ') ?? '';
   const today = getToday();
-
-  if (currentUser?.role === 'SYSTEM_ADMIN') {
-    return (
-      <div className="page">
-        <div className="page-header">
-          <div>
-            <h1>Overview</h1>
-            <p className="page-subtitle">System administrator</p>
-          </div>
-        </div>
-        <SummaryCards
-          cards={[
-            { title: 'Users', count: users.filter((user) => user.deleted !== true).length },
-            { title: 'Places', count: locations.length },
-          ]}
-        />
-        <InlineNotification
-          kind="info"
-          lowContrast
-          hideCloseButton
-          title="Setup"
-          subtitle="Manage users, places and the escalation matrix from the menu."
-        />
-      </div>
-    );
-  }
 
   const general = currentUser !== null && generalRoles.includes(currentUser.role);
   const decisions = currentUser && !general ? decisionsByRole[currentUser.role] : undefined;
@@ -195,18 +167,6 @@ function OverviewPage() {
             />
           ))}
         </Select>
-        <div className="overview-filters__switch">
-          <p className="overview-filters__label">Count by</p>
-          <ContentSwitcher
-            size="md"
-            selectedIndex={dateFields.findIndex((field) => field.key === dateField)}
-            onChange={({ index }) => setDateField(dateFields[index ?? 0].key)}
-          >
-            {dateFields.map((field) => (
-              <Switch key={field.key} name={field.key} text={field.label} />
-            ))}
-          </ContentSwitcher>
-        </div>
       </div>
 
       {failed && <ApiErrorNotice />}
