@@ -46,7 +46,9 @@ function IssueDetailPage() {
   if (!issue) {
     return (
       <div className="page">
-        {(issuesData.failed || recommendationsData.failed) && <ApiErrorNotice />}
+        {(issuesData.failed || recommendationsData.failed) && (
+          <ApiErrorNotice error={issuesData.error ?? recommendationsData.error} />
+        )}
         <InlineNotification
           kind="warning"
           lowContrast
