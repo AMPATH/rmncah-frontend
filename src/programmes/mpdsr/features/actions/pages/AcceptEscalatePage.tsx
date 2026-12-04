@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import { DataTableSkeleton } from '@carbon/react';
-import { ApiError } from '../../../api/apiClient';
 import { useCurrentUser } from '../../../context/currentUserContext';
 import ApiErrorNotice from '../../../components/shared/ApiErrorNotice';
 import { showToast } from '../../../components/shared/toast/toast';
@@ -16,12 +15,13 @@ import RecommendationNotFound from '../../recommendations/components/Recommendat
 import AcceptancePanel from '../components/accept-escalate/AcceptancePanel';
 import EscalateForm from '../components/accept-escalate/EscalateForm';
 import type { EscalationAction } from '../types/action.types';
+import { reasonOf } from '../../../utils/problems';
 
 function AcceptEscalatePage() {
   const { id: code = '' } = useParams();
   const navigate = useNavigate();
   const { currentUser, users } = useCurrentUser();
-  const { recommendation, issue, loading, failed } = useRecommendation(code);
+  const { recommendation, issue, loading, failed, error } = useRecommendation(code);
 
   const [action, setAction] = useState<EscalationAction | ''>('');
   const [targetLevel, setTargetLevel] = useState<Level | ''>('');
@@ -70,7 +70,7 @@ function AcceptEscalatePage() {
       navigate(`/recommendations/${code}`);
     } catch (error) {
       // The backend says why it refused (for example, the assignment is no longer waiting).
-      showToast(error instanceof ApiError && error.status < 500 ? error.message : "Couldn't save. Is the server running?", 'error');
+      showToast(`Couldn't save. ${reasonOf(error)}`, 'error');
       setBusy(false);
     }
   }
@@ -82,7 +82,7 @@ function AcceptEscalatePage() {
   if (!recommendation || !currentUser) {
     return (
       <div className="page">
-        {failed && <ApiErrorNotice />}
+        {failed && <ApiErrorNotice error={error} />}
         <RecommendationNotFound />
       </div>
     );
