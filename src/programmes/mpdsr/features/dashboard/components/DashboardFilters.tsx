@@ -1,11 +1,17 @@
 import { Select, SelectItem } from '@carbon/react';
 import type { DashboardFilterValues } from '../types/dashboard.types';
+import { caseStatusLabels, caseTypeLabels } from '../utils/reportPanels';
+
+export interface PlaceOption {
+  id: string;
+  name: string;
+}
 
 interface DashboardFiltersProps {
   filters: DashboardFilterValues;
-  counties: string[];
-  subCounties: string[];
-  facilities: string[];
+  counties: PlaceOption[];
+  subCounties: PlaceOption[];
+  facilities: PlaceOption[];
   onFilterChange: (name: keyof DashboardFilterValues, value: string) => void;
 }
 
@@ -25,8 +31,8 @@ function DashboardFilters({
         onChange={(event) => onFilterChange('county', event.target.value)}
       >
         <SelectItem value="" text="All counties" />
-        {counties.map((name) => (
-          <SelectItem key={name} value={name} text={name} />
+        {counties.map((place) => (
+          <SelectItem key={place.id} value={place.id} text={place.name} />
         ))}
       </Select>
 
@@ -37,8 +43,8 @@ function DashboardFilters({
         onChange={(event) => onFilterChange('subCounty', event.target.value)}
       >
         <SelectItem value="" text="All sub-counties" />
-        {subCounties.map((name) => (
-          <SelectItem key={name} value={name} text={name} />
+        {subCounties.map((place) => (
+          <SelectItem key={place.id} value={place.id} text={place.name} />
         ))}
       </Select>
 
@@ -49,32 +55,35 @@ function DashboardFilters({
         onChange={(event) => onFilterChange('facility', event.target.value)}
       >
         <SelectItem value="" text="All facilities" />
-        {facilities.map((name) => (
-          <SelectItem key={name} value={name} text={name} />
+        {facilities.map((place) => (
+          <SelectItem key={place.id} value={place.id} text={place.name} />
         ))}
       </Select>
 
       <Select
-        id="filterIssueType"
-        labelText="Issue type"
-        value={filters.issueType}
-        onChange={(event) => onFilterChange('issueType', event.target.value)}
+        id="filterCaseType"
+        labelText="Case type"
+        value={filters.caseType}
+        onChange={(event) => onFilterChange('caseType', event.target.value)}
       >
         <SelectItem value="" text="All types" />
-        <SelectItem value="perinatal" text="Perinatal" />
-        <SelectItem value="maternal" text="Maternal" />
-        <SelectItem value="near-miss" text="Near miss" />
+        {Object.entries(caseTypeLabels).map(([value, text]) => (
+          <SelectItem key={value} value={value} text={text} />
+        ))}
       </Select>
 
       <Select
-        id="filterSetting"
-        labelText="Setting"
-        value={filters.setting}
-        onChange={(event) => onFilterChange('setting', event.target.value)}
+        id="filterStatus"
+        labelText="Case status"
+        value={filters.status}
+        onChange={(event) => onFilterChange('status', event.target.value)}
       >
-        <SelectItem value="" text="All settings" />
-        <SelectItem value="facility" text="Facility" />
-        <SelectItem value="community" text="Community" />
+        <SelectItem value="" text="All statuses" />
+        {Object.entries(caseStatusLabels)
+          .filter(([value]) => value !== 'DRAFT')
+          .map(([value, text]) => (
+            <SelectItem key={value} value={value} text={text} />
+          ))}
       </Select>
 
       <Select
