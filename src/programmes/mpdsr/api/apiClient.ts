@@ -32,12 +32,12 @@ function toQueryString(params?: Record<string, QueryValue>): string {
   return text ? `?${text}` : '';
 }
 
-async function request<T>(path: string, init: RequestInit = {}, isRetry = false, base = BACKEND_URL): Promise<T> {
+async function request<T>(path: string, init: RequestInit = {}, isRetry = false, base = BACKEND_URL, asFile = false): Promise<T> {
   const headers = new Headers(init.headers);
   if (!(init.body instanceof FormData)) {
     headers.set('Content-Type', 'application/json');
   }
-  headers.set('Accept', 'application/json');
+  headers.set('Accept', asFile ? '*/*' : 'application/json');
 
   // The token from the shared sign-in (src/app/auth).
   const token = getAccessToken();
@@ -68,7 +68,7 @@ async function request<T>(path: string, init: RequestInit = {}, isRetry = false,
         throw new ApiError(0, UNREACHABLE_MESSAGE);
       }
     }
-    if (renewed) return request<T>(path, init, true, base);
+    if (renewed) return request<T>(path, init, true, base, asFile);
     endSessionHere();
     throw new ApiError(401, 'Your session has ended. Sign in again to continue.');
   }
@@ -94,7 +94,13 @@ async function request<T>(path: string, init: RequestInit = {}, isRetry = false,
     throw new ApiError(response.status, message, fieldErrors);
   }
 
-  
+  if (asFile) {
+    // A JSON reply where a file was expected means the server wrapped the file in its usual reply.
+    if (response.headers.get('Content-Type')?.includes('application/json')) {
+      throw new ApiError(response.status, 'The server sent a reply instead of the file.');
+    }
+    return (await response.blob()) as T;
+  }
   if (response.status === 204) {
     return undefined as T;
   }
@@ -103,4 +109,9 @@ async function request<T>(path: string, init: RequestInit = {}, isRetry = false,
 
 export function requestBackend<T>(path: string, init: RequestInit = {}, params?: Record<string, QueryValue>): Promise<T> {
   return request<T>(`${path}${toQueryString(params)}`, init);
+}
+
+// A file from the backend (for example a report as Excel or PDF).
+export function downloadBackendFile(path: string, params?: Record<string, QueryValue>): Promise<Blob> {
+  return request<Blob>(`${path}${toQueryString(params)}`, {}, false, BACKEND_URL, true);
 }
