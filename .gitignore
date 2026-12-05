@@ -26,3 +26,7 @@ db.json
 mpdsrdb.json
 mpdsrdb.before-sample.json
 .env
+
+# Local generated and sensitive files
+.vite/
+/.txt

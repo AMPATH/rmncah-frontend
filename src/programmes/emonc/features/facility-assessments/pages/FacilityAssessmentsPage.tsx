@@ -1,562 +1,871 @@
-import { useEffect, useState } from 'react'
-import { Button } from '@carbon/react'
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Button } from "@carbon/react";
 
-import { facilityRepository } from '../../../data/repositories'
-import AssessmentSectionRenderer from '../components/AssessmentSectionRenderer'
-import { getOfficialAssessmentTemplate } from '../data/assessment-template.service'
-import { assessmentService } from '../services/assessment.service'
+import { useAuth } from "../../../../../app/auth/hooks/useAuth";
+
+import AssessmentSectionDispatcher from "../components/AssessmentSectionDispatcher";
+import AssessmentHistory from "../components/AssessmentHistory";
+import DeleteDraftAssessmentModal from "../components/DeleteDraftAssessmentModal";
+import AssessmentFindingsPage from "../features/findings/pages/AssessmentFindingsPage";
+
+import {
+  createBackendAssessment,
+  deleteBackendDraftAssessment,
+  getBackendAssessment,
+  getBackendAssessmentTemplate,
+  getBackendFacilities,
+  getBackendFacilityAssessmentHistory,
+  getBackendSectionResponses,
+  saveBackendSectionResponses,
+  submitBackendAssessment,
+} from "../data/assessment-backend.client";
 
 import type {
-  Assessment,
-  AssessmentAnswer,
-  AssessmentTemplate,
-  AssessmentTemplateQuestion,
-  AssessmentTemplateSection,
-} from '../types'
+  BackendAssessmentResponse,
+  BackendAssessmentSection,
+  BackendAssessmentTemplate,
+  BackendFacility,
+  BackendFacilityAssessment,
+} from "../data/assessment-backend.types";
 
-import '../styles/facility-assessments.scss'
+import "../styles/facility-assessments.scss";
 
 interface FacilityAssessmentsPageProps {
-  title: string
+  title: string;
 }
 
-function formatDate(value: string): string {
-  if (!value) return 'Not recorded'
+type AnswersBySection = Record<string, Record<string, unknown>>;
+type AssessmentWorkspaceView = "assessment" | "findings";
 
-  const date = new Date(`${value.slice(0, 10)}T00:00:00`)
-
-  if (Number.isNaN(date.getTime())) return value
-
-  return new Intl.DateTimeFormat('en-KE', {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-  }).format(date)
+interface SubmissionIssue {
+  sectionId: string;
+  sectionTitle: string;
+  unansweredRequiredQuestions: string[];
+  validationErrors: string[];
 }
 
-function getQuestionRows(
-  template: AssessmentTemplate,
-  item: AssessmentTemplateQuestion,
-) {
-  const block = template.blocks[item.source.block]
+function getSubmissionIssues(error: unknown): SubmissionIssue[] {
+  if (!error || typeof error !== "object") {
+    return [];
+  }
 
-  if (!block?.rows) return []
+  const responseBody = (error as { responseBody?: unknown }).responseBody;
 
-  const indexes = item.source.rows ?? (
-    item.source.row === undefined ? [] : [item.source.row]
-  )
+  if (!responseBody || typeof responseBody !== "object") {
+    return [];
+  }
 
-  return indexes
-    .map((index) => block.rows?.[index])
-    .filter((row) => row !== undefined)
-}
+  const incompleteSections = (responseBody as { incompleteSections?: unknown })
+    .incompleteSections;
 
-function isAnswerable(
-  template: AssessmentTemplate,
-  item: AssessmentTemplateQuestion,
-): boolean {
-  if (item.response.type === 'unresolved') return false
+  if (!Array.isArray(incompleteSections)) {
+    return [];
+  }
 
-  const rows = getQuestionRows(template, item)
-
-  if (item.response.type === 'yesno') {
-    return (
-      rows.length > 0 &&
-      rows.every((row) => {
-        const yesIndex = row.cells.findIndex((cell) =>
-          /^\s*YES(?:\s|\[|$)/i.test(cell.paragraphs.join(' ').trim()),
-        )
-        const noIndex = row.cells.findIndex((cell) =>
-          /^\s*NO(?:\s|\[|$)/i.test(cell.paragraphs.join(' ').trim()),
-        )
-
-        if (yesIndex === -1 || noIndex === -1) return false
-
-        return row.cells.some((cell, index) => {
-          if (index === yesIndex || index === noIndex) return false
-
-          return cell.paragraphs.some(
-            (paragraph) =>
-              paragraph.trim().length > 0 &&
-              !/^\d+\.?$/.test(paragraph.trim()),
-          )
-        })
-      })
+  return incompleteSections
+    .filter(
+      (section): section is Record<string, unknown> =>
+        Boolean(section) && typeof section === "object",
     )
-  }
+    .map((section) => ({
+      sectionId: String(section.sectionId ?? ""),
+      sectionTitle: String(section.sectionTitle ?? "Assessment section"),
+      unansweredRequiredQuestions: Array.isArray(
+        section.unansweredRequiredQuestions,
+      )
+        ? section.unansweredRequiredQuestions.map(String)
+        : [],
+      validationErrors: Array.isArray(section.validationErrors)
+        ? section.validationErrors.map((item) =>
+            typeof item === "string"
+              ? item
+              : String(item ?? "An answer is invalid."),
+          )
+        : [],
+    }));
+}
 
-  if (
-    [
-      'yesno-pair',
-      'signal-function',
-      'yesno-and-conditional-select',
-      'number-group',
-      'document-checklist',
-    ].includes(item.response.type) &&
-    rows.length === 0
-  ) {
-    return false
-  }
+function formatDate(value?: string | null): string {
+  if (!value) return "Not recorded";
 
-  return true
+  const date = new Date(value);
+
+  if (Number.isNaN(date.getTime())) return value;
+
+  return new Intl.DateTimeFormat("en-KE", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  }).format(date);
 }
 
 function hasValue(value: unknown): boolean {
-  if (typeof value === 'number') return Number.isFinite(value)
-  if (typeof value === 'boolean') return true
-  if (typeof value === 'string') return value.trim().length > 0
-  if (Array.isArray(value)) return value.length > 0
-  return value !== null && value !== undefined
+  if (typeof value === "string") {
+    return value.trim().length > 0;
+  }
+
+  if (typeof value === "number") {
+    return Number.isFinite(value);
+  }
+
+  if (typeof value === "boolean") {
+    return true;
+  }
+
+  if (Array.isArray(value)) {
+    return value.length > 0;
+  }
+
+  if (value && typeof value === "object") {
+    return Object.values(value as Record<string, unknown>).some(hasValue);
+  }
+
+  return value !== null && value !== undefined;
 }
 
-function isQuestionAnswered(
-  item: AssessmentTemplateQuestion,
-  answer: AssessmentAnswer | undefined,
-): boolean {
-  if (!hasValue(answer)) return false
+function getAnswerableQuestions(section: BackendAssessmentSection) {
+  return [...section.questions]
+    .filter((question) => question.isAnswerable)
+    .sort((a, b) => a.order - b.order);
+}
 
-  if (item.response.type === 'yesno') {
-    return answer === 'yes' || answer === 'no'
-  }
+/**
+ * Return every section supplied by the active database template.
+ *
+ * Do not filter MPDSR or any other section here.
+ * Section order and question order follow the database.
+ */
+function getAssessmentSections(
+  assessmentTemplate?: BackendAssessmentTemplate | null,
+): BackendAssessmentSection[] {
+  if (!assessmentTemplate) return [];
 
-  if (item.response.type === 'yesno-pair') {
-    if (!answer || typeof answer !== 'object' || Array.isArray(answer)) {
-      return false
-    }
-
-    const pair = answer as Record<string, unknown>
-    return (
-      (pair.available === 'yes' || pair.available === 'no') &&
-      (pair.enoughForMonth === 'yes' || pair.enoughForMonth === 'no')
-    )
-  }
-
-  if (item.response.type === 'signal-function') {
-    if (!answer || typeof answer !== 'object' || Array.isArray(answer)) {
-      return false
-    }
-
-    const fields = answer as Record<string, unknown>
-    const yesNoFields = item.response.fields.filter(
-      (field) => field.type === 'yesno',
-    )
-    const reasonFields = item.response.fields.filter(
-      (field) => field.type === 'reason-select',
-    )
-
-    return yesNoFields.every((field) => {
-      const response = fields[field.id]
-
-      if (response !== 'yes' && response !== 'no') return false
-
-      if (response === 'no') {
-        const reasonField = reasonFields.find((reason) =>
-          reason.id.toLowerCase().includes(field.id.toLowerCase()),
-        )
-
-        if (reasonField && !hasValue(fields[reasonField.id])) return false
-      }
-
-      return true
-    })
-  }
-
-  if (item.response.type === 'yesno-and-conditional-select') {
-    if (!answer || typeof answer !== 'object' || Array.isArray(answer)) {
-      return false
-    }
-
-    const fields = answer as Record<string, unknown>
-    const yesNoValue = Object.values(fields).find(
-      (value) => value === 'yes' || value === 'no',
-    )
-
-    if (yesNoValue !== 'yes' && yesNoValue !== 'no') return false
-
-    if (yesNoValue === 'no') return true
-
-    return (
-      Array.isArray(fields.serviceAreas) &&
-      fields.serviceAreas.length > 0
-    )
-  }
-
-  if (!answer || typeof answer !== 'object' || Array.isArray(answer)) {
-    return hasValue(answer)
-  }
-
-  const values = Object.values(answer as Record<string, unknown>)
-  return values.length > 0 && values.every(hasValue)
+  return assessmentTemplate.sections
+    .map((section) => ({
+      ...section,
+      questions: [...section.questions].sort((a, b) => a.order - b.order),
+    }))
+    .sort((a, b) => a.order - b.order);
 }
 
 function getSectionProgress(
-  template: AssessmentTemplate,
-  section: AssessmentTemplateSection,
-  answers: Record<string, AssessmentAnswer>,
+  section: BackendAssessmentSection,
+  answers: Record<string, unknown>,
 ) {
-  const answerableItems = section.items.filter((item) =>
-    isAnswerable(template, item),
-  )
+  const questions = getAnswerableQuestions(section);
 
-  const answered = answerableItems.filter((item) =>
-    isQuestionAnswered(item, answers[item.id]),
-  ).length
+  const answered = questions.filter((question) =>
+    hasValue(answers[question.id]),
+  ).length;
 
   return {
     answered,
-    total: answerableItems.length,
-    unanswered: answerableItems.length - answered,
-  }
+    total: questions.length,
+    unanswered: questions.length - answered,
+  };
 }
 
 function getAssessmentProgress(
-  template: AssessmentTemplate,
-  assessment: Assessment,
+  sections: BackendAssessmentSection[],
+  answers: AnswersBySection,
 ) {
-  return template.questionnaire.sections.reduce(
+  return sections.reduce(
     (total, section) => {
-      const record = assessment.sections.find(
-        (entry) => entry.sectionId === section.id,
-      )
-
-      const progress = getSectionProgress(
-        template,
-        section,
-        record?.answers ?? {},
-      )
+      const progress = getSectionProgress(section, answers[section.id] ?? {});
 
       return {
         answered: total.answered + progress.answered,
         total: total.total + progress.total,
-      }
+      };
     },
     { answered: 0, total: 0 },
-  )
+  );
+}
+
+function getFacilityCounty(facility?: BackendFacility): string {
+  return facility?.subCounty?.county?.name ?? "County not recorded";
+}
+
+function getAssessmentStatusLabel(status: string): string {
+  switch (status) {
+    case "DRAFT":
+      return "Draft";
+    case "SUBMITTED":
+      return "Submitted";
+    case "COMPLETED":
+      return "Completed";
+    default:
+      return status;
+  }
+}
+
+function getResponseAnswers(
+  responses: BackendAssessmentResponse[],
+): Record<string, unknown> {
+  return responses.reduce<Record<string, unknown>>((answers, response) => {
+    answers[response.questionId] = response.answer;
+    return answers;
+  }, {});
+}
+
+/**
+ * Find the signed-in user's EmONC Mentor assignment
+ * for this specific facility.
+ *
+ * Do not use a generic "first Mentor assignment" helper:
+ * the assignment must match the assessment's facility.
+ */
+function getMentorAssignmentForFacility(
+  user: {
+    places?: {
+      organizationAssignmentId: string;
+      level: string;
+      place: { id: string; name: string } | null;
+      roles: { code: string; module: string }[];
+    }[];
+  } | null,
+  assessmentFacilityId: string,
+): string | null {
+  const assignment = user?.places?.find(
+    (place) =>
+      place.level === "FACILITY" &&
+      place.place?.id === assessmentFacilityId &&
+      place.roles.some(
+        (role) => role.code === "MENTOR" && role.module === "EMONC",
+      ),
+  );
+
+  return assignment?.organizationAssignmentId ?? null;
 }
 
 export default function FacilityAssessmentsPage({
   title,
 }: FacilityAssessmentsPageProps) {
-  const allFacilities = facilityRepository.getAll()
-  const facilities = allFacilities
-    .filter((facility) => facility.status === 'Active')
-    .sort((a, b) => a.name.localeCompare(b.name))
+  const { state } = useAuth();
+  const user = state.status === "signedIn" ? state.user : null;
 
-  const [template, setTemplate] = useState<AssessmentTemplate | null>(null)
-  const [assessments, setAssessments] = useState<Assessment[]>([])
+  const [facilities, setFacilities] = useState<BackendFacility[]>([]);
+
+  const [template, setTemplate] = useState<BackendAssessmentTemplate | null>(
+    null,
+  );
+
+  const [assessments, setAssessments] = useState<BackendFacilityAssessment[]>(
+    [],
+  );
+
   const [selectedAssessment, setSelectedAssessment] =
-    useState<Assessment | null>(null)
-  const [selectedSectionIndex, setSelectedSectionIndex] = useState(0)
-  const [facilityId, setFacilityId] = useState('')
-  const [assessmentDate, setAssessmentDate] = useState(
-    new Date().toISOString().slice(0, 10),
-  )
-  const [loading, setLoading] = useState(true)
-  const [saving, setSaving] = useState(false)
-  const [error, setError] = useState('')
+    useState<BackendFacilityAssessment | null>(null);
 
-  async function refreshAssessments() {
-    const records = await assessmentService.getAll()
-    setAssessments(records)
+  const [answersBySection, setAnswersBySection] = useState<AnswersBySection>(
+    {},
+  );
+
+  const [selectedSectionIndex, setSelectedSectionIndex] = useState(0);
+
+  const [workspaceView, setWorkspaceView] =
+    useState<AssessmentWorkspaceView>("assessment");
+
+  const [facilityId, setFacilityId] = useState("");
+
+  const [loading, setLoading] = useState(true);
+  const [loadingAssessment, setLoadingAssessment] = useState(false);
+  const [saving, setSaving] = useState(false);
+
+  const [error, setError] = useState("");
+  const [historyError, setHistoryError] = useState("");
+  const [submissionIssues, setSubmissionIssues] = useState<SubmissionIssue[]>(
+    [],
+  );
+
+  // Draft deletion state
+  const [assessmentToDelete, setAssessmentToDelete] =
+    useState<BackendFacilityAssessment | null>(null);
+
+  const [deletingAssessment, setDeletingAssessment] = useState(false);
+  const [deleteError, setDeleteError] = useState("");
+
+  const sections = useMemo(() => {
+    const assessmentTemplate = selectedAssessment?.template ?? template;
+
+    return getAssessmentSections(assessmentTemplate);
+  }, [selectedAssessment?.template, template]);
+
+  const activeFacilities = useMemo(
+    () =>
+      facilities
+        .filter(
+          (facility) =>
+            facility.isActive &&
+            Boolean(getMentorAssignmentForFacility(user, facility.id)),
+        )
+        .sort((a, b) => a.name.localeCompare(b.name)),
+    [facilities, user],
+  );
+
+  const selectedFacility = useMemo(
+    () =>
+      facilities.find(
+        (facility) => facility.id === selectedAssessment?.facilityId,
+      ),
+    [facilities, selectedAssessment],
+  );
+
+  const facilityForDeletion = useMemo(
+    () =>
+      facilities.find(
+        (facility) => facility.id === assessmentToDelete?.facilityId,
+      ),
+    [facilities, assessmentToDelete],
+  );
+
+  const currentSection = sections[selectedSectionIndex];
+
+  const currentAnswers = currentSection
+    ? (answersBySection[currentSection.id] ?? {})
+    : {};
+
+  const overallProgress = getAssessmentProgress(sections, answersBySection);
+
+  const currentSectionProgress = currentSection
+    ? getSectionProgress(currentSection, currentAnswers)
+    : { answered: 0, total: 0, unanswered: 0 };
+
+  const readOnly =
+    selectedAssessment !== null && selectedAssessment.status !== "DRAFT";
+
+  const loadHistory = useCallback(
+    async (
+      facilityList: BackendFacility[],
+    ): Promise<BackendFacilityAssessment[]> => {
+      setHistoryError("");
+
+      const results = await Promise.allSettled(
+        facilityList.map(async (facility) => {
+          const assignmentId = getMentorAssignmentForFacility(
+            user,
+            facility.id,
+          );
+
+          if (!assignmentId) return [];
+
+          return getBackendFacilityAssessmentHistory(
+            facility.id,
+            assignmentId,
+          );
+        }),
+      );
+
+      const failedFacilities: string[] = [];
+
+      const records = results.flatMap((result, index) => {
+        if (result.status === "fulfilled") {
+          return result.value;
+        }
+
+        failedFacilities.push(facilityList[index].name);
+        return [];
+      });
+
+      if (failedFacilities.length > 0) {
+        setHistoryError(
+          `Unable to load assessment history for: ${failedFacilities.join(
+            ", ",
+          )}. Other facilities' records are shown where available.`,
+        );
+      }
+
+      return records.sort(
+        (a, b) =>
+          new Date(b.startedAt).getTime() - new Date(a.startedAt).getTime(),
+      );
+    },
+    [user],
+  );
+
+  const refreshHistory = useCallback(async () => {
+    const records = await loadHistory(activeFacilities);
+    setAssessments(records);
+  }, [activeFacilities, loadHistory]);
+
+  function canDeleteAssessment(assessment: BackendFacilityAssessment): boolean {
+    return (
+      assessment.status === "DRAFT" &&
+      Boolean(getMentorAssignmentForFacility(user, assessment.facilityId))
+    );
+  }
+
+  function requestDeleteAssessment(assessment: BackendFacilityAssessment) {
+    if (assessment.status !== "DRAFT") {
+      return;
+    }
+
+    if (!canDeleteAssessment(assessment)) {
+      setError(
+        "Only the EmONC Mentor assigned to this facility can delete its unfinished assessments.",
+      );
+      return;
+    }
+
+    setError("");
+    setDeleteError("");
+    setAssessmentToDelete(assessment);
+  }
+
+  function closeDeleteModal() {
+    if (deletingAssessment) return;
+
+    setAssessmentToDelete(null);
+    setDeleteError("");
+  }
+
+  async function confirmDeleteAssessment() {
+    if (!assessmentToDelete || deletingAssessment) {
+      return;
+    }
+
+    // Recheck status immediately before sending the request.
+    if (assessmentToDelete.status !== "DRAFT") {
+      setDeleteError("Only unfinished draft assessments can be deleted.");
+      return;
+    }
+
+    const assignmentId = getMentorAssignmentForFacility(
+      user,
+      assessmentToDelete.facilityId,
+    );
+
+    if (!assignmentId) {
+      setDeleteError(
+        "Your EmONC Mentor assignment for this facility could not be found. The assessment has not been deleted.",
+      );
+      return;
+    }
+
+    setDeletingAssessment(true);
+    setDeleteError("");
+
+    try {
+      await deleteBackendDraftAssessment(assessmentToDelete.id, assignmentId);
+
+      setAssessmentToDelete(null);
+      setDeleteError("");
+
+      await refreshHistory();
+    } catch (deleteFailure) {
+      setDeleteError(
+        deleteFailure instanceof Error
+          ? deleteFailure.message
+          : "Unable to delete this draft assessment. Please try again.",
+      );
+    } finally {
+      setDeletingAssessment(false);
+    }
   }
 
   useEffect(() => {
-    let active = true
+    let active = true;
 
     async function load() {
-      setLoading(true)
-      setError('')
+      setLoading(true);
+      setError("");
+      setSubmissionIssues([]);
 
       try {
-        const [officialTemplate, records] = await Promise.all([
-          getOfficialAssessmentTemplate(),
-          assessmentService.getAll(),
-        ])
+        const [facilityList, activeTemplate] = await Promise.all([
+          getBackendFacilities(),
+          getBackendAssessmentTemplate(),
+        ]);
 
-        if (!active) return
+        if (!active) return;
 
-        setTemplate(officialTemplate)
-        setAssessments(records)
+        const sortedFacilities = facilityList
+          .filter(
+            (facility) =>
+              facility.isActive &&
+              Boolean(getMentorAssignmentForFacility(user, facility.id)),
+          )
+          .sort((a, b) => a.name.localeCompare(b.name));
+
+        setFacilities(sortedFacilities);
+        setTemplate(activeTemplate);
+
+        const histories = await loadHistory(sortedFacilities);
+
+        if (!active) return;
+
+        setAssessments(histories);
       } catch (loadError) {
+        setHistoryError("");
         if (active) {
           setError(
             loadError instanceof Error
               ? loadError.message
-              : 'Unable to load Facility Assessment data.',
-          )
+              : "Unable to load Facility Assessment data.",
+          );
         }
       } finally {
-        if (active) setLoading(false)
+        if (active) {
+          setLoading(false);
+        }
       }
     }
 
-    void load()
+    void load();
 
     return () => {
-      active = false
-    }
-  }, [])
+      active = false;
+    };
+  }, [user, loadHistory]);
 
   async function startAssessment() {
-    if (!template || !facilityId || !assessmentDate) {
-      setError('Select a facility and assessment date.')
-      return
+    if (!facilityId) {
+      setError("Select a facility before starting an assessment.");
+      return;
     }
 
-    setSaving(true)
-    setError('')
+    const assignmentId = getMentorAssignmentForFacility(user, facilityId);
+
+    if (!assignmentId) {
+      setError(
+        "You do not have an active EmONC Mentor assignment for the selected facility.",
+      );
+      return;
+    }
+
+    setSaving(true);
+    setError("");
+    setSubmissionIssues([]);
 
     try {
-      const created = await assessmentService.createDraft(
-        facilityId,
-        assessmentDate,
-        template,
-      )
+      const created = await createBackendAssessment(facilityId, assignmentId);
 
-      await refreshAssessments()
-      setSelectedAssessment(created)
-      setSelectedSectionIndex(0)
+      await openAssessment(created);
+      await refreshHistory();
     } catch (startError) {
       setError(
         startError instanceof Error
           ? startError.message
-          : 'Unable to start the assessment.',
-      )
+          : "Unable to start the assessment.",
+      );
     } finally {
-      setSaving(false)
+      setSaving(false);
     }
   }
 
-  function openAssessment(assessment: Assessment) {
-    setSelectedAssessment(assessment)
-    setSelectedSectionIndex(0)
-    setError('')
+  async function openAssessment(assessment: BackendFacilityAssessment) {
+    setLoadingAssessment(true);
+    setError("");
+    setSubmissionIssues([]);
+
+    try {
+      const assignmentId = getMentorAssignmentForFacility(
+        user,
+        assessment.facilityId,
+      );
+
+      if (!assignmentId) {
+        throw new Error(
+          "You do not have an active EmONC Mentor assignment for this assessment's facility.",
+        );
+      }
+
+      const detailedAssessment = await getBackendAssessment(
+        assessment.id,
+        assignmentId,
+      );
+
+      const assessmentTemplate = detailedAssessment.template;
+
+      if (!assessmentTemplate) {
+        throw new Error(
+          "The assessment template could not be loaded. Please check that the backend returns the assessment template with its sections.",
+        );
+      }
+
+      if (assessmentTemplate.id !== detailedAssessment.templateId) {
+        throw new Error(
+          "The loaded template does not match this assessment. Please refresh and try again.",
+        );
+      }
+
+      const assessmentSections = getAssessmentSections(assessmentTemplate);
+
+      if (assessmentSections.length === 0) {
+        throw new Error(
+          "No assessment sections were found for this assessment template.",
+        );
+      }
+
+      const responseEntries = await Promise.all(
+        assessmentSections.map(async (section) => {
+          const responses = await getBackendSectionResponses(
+            detailedAssessment.id,
+            section.id,
+            assignmentId,
+          );
+
+          return [section.id, getResponseAnswers(responses)] as const;
+        }),
+      );
+
+      setAnswersBySection(Object.fromEntries(responseEntries));
+
+      setSelectedAssessment(detailedAssessment);
+      setSelectedSectionIndex(0);
+      setWorkspaceView("assessment");
+    } catch (openError) {
+      setError(
+        openError instanceof Error
+          ? openError.message
+          : "Unable to open the assessment.",
+      );
+    } finally {
+      setLoadingAssessment(false);
+    }
   }
 
-  function updateAnswer(
-    questionId: string,
-    answer: AssessmentAnswer,
-  ) {
-    if (!selectedAssessment || selectedAssessment.status !== 'draft') return
+  function updateAnswer(questionId: string, answer: unknown) {
+    if (!selectedAssessment || selectedAssessment.status !== "DRAFT") {
+      return;
+    }
 
-    const currentSection = template?.questionnaire.sections[
-      selectedSectionIndex
-    ]
+    if (!currentSection) return;
 
-    if (!currentSection) return
-
-    setSelectedAssessment((current) => {
-      if (!current) return current
-
-      return {
-        ...current,
-        sections: current.sections.map((section) =>
-          section.sectionId === currentSection.id
-            ? {
-                ...section,
-                answers: {
-                  ...section.answers,
-                  [questionId]: answer,
-                },
-              }
-            : section,
-        ),
-      }
-    })
-  }
-
-  function updateSectionNotes(notes: string) {
-    if (!selectedAssessment || selectedAssessment.status !== 'draft') return
-
-    const currentSection = template?.questionnaire.sections[
-      selectedSectionIndex
-    ]
-
-    if (!currentSection) return
-
-    setSelectedAssessment((current) => {
-      if (!current) return current
-
-      return {
-        ...current,
-        sections: current.sections.map((section) =>
-          section.sectionId === currentSection.id
-            ? { ...section, notes }
-            : section,
-        ),
-      }
-    })
+    setAnswersBySection((current) => ({
+      ...current,
+      [currentSection.id]: {
+        ...(current[currentSection.id] ?? {}),
+        [questionId]: answer,
+      },
+    }));
   }
 
   async function saveDraft() {
-    if (!selectedAssessment || selectedAssessment.status !== 'draft') return
+    if (!selectedAssessment || selectedAssessment.status !== "DRAFT") {
+      return;
+    }
 
-    setSaving(true)
-    setError('')
+    const assignmentId = getMentorAssignmentForFacility(
+      user,
+      selectedAssessment.facilityId,
+    );
+
+    if (!assignmentId) {
+      setError(
+        "Your active EmONC Mentor assignment for this facility could not be found. Changes have not been saved.",
+      );
+      return;
+    }
+
+    setSaving(true);
+    setError("");
+    setSubmissionIssues([]);
 
     try {
-      const updated = await assessmentService.updateDraft(
-        selectedAssessment.id,
-        {
-          assessmentDate: selectedAssessment.assessmentDate,
-          sections: selectedAssessment.sections,
-          analysis: selectedAssessment.analysis,
-          findings: selectedAssessment.findings,
-        },
-      )
+      const sectionsWithAnswers = sections.filter((section) => {
+        const answers = answersBySection[section.id] ?? {};
 
-      setSelectedAssessment(updated)
-      await refreshAssessments()
+        return Object.values(answers).some(hasValue);
+      });
+
+      await Promise.all(
+        sectionsWithAnswers.map((section) => {
+          const answers = answersBySection[section.id] ?? {};
+
+          const responses = Object.entries(answers)
+            .filter(([, answer]) => hasValue(answer))
+            .map(([questionId, answer]) => ({
+              questionId,
+              answer,
+            }));
+
+          return saveBackendSectionResponses(
+            selectedAssessment.id,
+            {
+              sectionId: section.id,
+              responses,
+            },
+            assignmentId,
+          );
+        }),
+      );
+
+      const updated = await getBackendAssessment(
+        selectedAssessment.id,
+        assignmentId,
+      );
+
+      setSelectedAssessment(updated);
+      await refreshHistory();
     } catch (saveError) {
       setError(
         saveError instanceof Error
           ? saveError.message
-          : 'Unable to save the assessment.',
-      )
+          : "Unable to save the assessment.",
+      );
     } finally {
-      setSaving(false)
+      setSaving(false);
     }
   }
 
   async function completeAssessment() {
-    if (!selectedAssessment || !template) return
-
-    const unanswered = template.questionnaire.sections.flatMap((section) => {
-      const record = selectedAssessment.sections.find(
-        (entry) => entry.sectionId === section.id,
-      )
-
-      return section.items
-        .filter((item) => isAnswerable(template, item))
-        .filter(
-          (item) => !isQuestionAnswered(item, record?.answers[item.id]),
-        )
-        .map(() => ({
-          sectionId: section.id,
-          sectionTitle: section.title,
-        }))
-    })
-
-    if (unanswered.length > 0) {
-      const firstSectionIndex = template.questionnaire.sections.findIndex(
-        (section) => section.id === unanswered[0].sectionId,
-      )
-
-      setSelectedSectionIndex(Math.max(firstSectionIndex, 0))
-      setError(
-        `${unanswered.length} answerable questionnaire item(s) remain unanswered. Complete them before finalizing the assessment.`,
-      )
-      return
+    if (!selectedAssessment || selectedAssessment.status !== "DRAFT") {
+      return;
     }
 
-    setSaving(true)
-    setError('')
+    const assignmentId = getMentorAssignmentForFacility(
+      user,
+      selectedAssessment.facilityId,
+    );
+
+    if (!assignmentId) {
+      setError(
+        "Your active EmONC Mentor assignment for this facility could not be found. The assessment has not been submitted.",
+      );
+      return;
+    }
+
+    setSaving(true);
+    setError("");
+    setSubmissionIssues([]);
 
     try {
-      await assessmentService.updateDraft(selectedAssessment.id, {
-        assessmentDate: selectedAssessment.assessmentDate,
-        sections: selectedAssessment.sections,
-        analysis: selectedAssessment.analysis,
-        findings: selectedAssessment.findings,
-      })
+      const sectionsWithAnswers = sections.filter((section) => {
+        const answers = answersBySection[section.id] ?? {};
 
-      const completed = await assessmentService.completeDraft(
+        return Object.values(answers).some(hasValue);
+      });
+
+      await Promise.all(
+        sectionsWithAnswers.map((section) => {
+          const answers = answersBySection[section.id] ?? {};
+
+          const responses = Object.entries(answers)
+            .filter(([, answer]) => hasValue(answer))
+            .map(([questionId, answer]) => ({
+              questionId,
+              answer,
+            }));
+
+          return saveBackendSectionResponses(
+            selectedAssessment.id,
+            {
+              sectionId: section.id,
+              responses,
+            },
+            assignmentId,
+          );
+        }),
+      );
+
+      const submission = await submitBackendAssessment(
         selectedAssessment.id,
-      )
+        assignmentId,
+      );
 
-      setSelectedAssessment(completed)
-      await refreshAssessments()
-    } catch (completeError) {
+      const updated = await getBackendAssessment(
+        submission.assessment.id,
+        assignmentId,
+      );
+
+      setSelectedAssessment(updated);
+      await refreshHistory();
+    } catch (submitError) {
+      const issues = getSubmissionIssues(submitError);
+
+      setSubmissionIssues(issues);
+
       setError(
-        completeError instanceof Error
-          ? completeError.message
-          : 'Unable to complete the assessment.',
-      )
+        submitError instanceof Error
+          ? submitError.message
+          : "Unable to submit the assessment. Please review the required responses.",
+      );
     } finally {
-      setSaving(false)
+      setSaving(false);
     }
   }
 
-  const currentSection = template?.questionnaire.sections[
-    selectedSectionIndex
-  ]
-
-  const currentSectionRecord = currentSection && selectedAssessment
-    ? selectedAssessment.sections.find(
-        (section) => section.sectionId === currentSection.id,
-      )
-    : undefined
-
-  const selectedFacility = selectedAssessment
-    ? allFacilities.find(
-        (facility) => facility.id === selectedAssessment.facilityId,
-      )
-    : undefined
-
-  const overallProgress = template && selectedAssessment
-    ? getAssessmentProgress(template, selectedAssessment)
-    : { answered: 0, total: 0 }
+  function closeAssessment() {
+    setWorkspaceView("assessment");
+    setSelectedAssessment(null);
+    setAnswersBySection({});
+    setSelectedSectionIndex(0);
+    setError("");
+    setSubmissionIssues([]);
+  }
 
   if (loading) {
     return (
-      <div className="facility-assessments">
-        <p>Loading Facility Assessment...</p>
-      </div>
-    )
+      <main className="facility-assessments">
+        <p>Loading Facility Assessments...</p>
+      </main>
+    );
   }
 
   if (!template) {
     return (
-      <div className="facility-assessments">
+      <main className="facility-assessments">
         <h1>{title}</h1>
-        <p role="alert">{error || 'The official assessment template is unavailable.'}</p>
-      </div>
-    )
+        <p role="alert">
+          {error || "The active assessment template is unavailable."}
+        </p>
+      </main>
+    );
+  }
+
+  if (loadingAssessment) {
+    return (
+      <main className="facility-assessments">
+        <p>Loading assessment responses...</p>
+      </main>
+    );
+  }
+
+  if (selectedAssessment && workspaceView === "findings") {
+    return (
+      <AssessmentFindingsPage
+        assessment={selectedAssessment}
+        facility={selectedFacility}
+        sections={sections}
+        answersBySection={answersBySection}
+        onBack={() => setWorkspaceView("assessment")}
+      />
+    );
   }
 
   if (selectedAssessment && currentSection) {
-    const sectionProgress = getSectionProgress(
-      template,
-      currentSection,
-      currentSectionRecord?.answers ?? {},
-    )
-
-    const readOnly = selectedAssessment.status === 'completed'
-
     return (
       <main className="facility-assessments">
         <div className="facility-assessments__topbar">
-          <Button
-            kind="ghost"
-            onClick={() => {
-              setSelectedAssessment(null)
-              setError('')
-            }}
-          >
+          <Button kind="ghost" onClick={closeAssessment}>
             Back to assessments
           </Button>
 
-          <span>
-            {readOnly ? 'Completed assessment' : 'Draft assessment'}
-          </span>
+          <div className="facility-assessments__topbar-actions">
+            <span>{getAssessmentStatusLabel(selectedAssessment.status)}</span>
+
+            <Button
+              kind="secondary"
+              onClick={() => setWorkspaceView("findings")}
+            >
+              Findings
+            </Button>
+          </div>
         </div>
 
         <header className="facility-assessments__header">
           <div>
-            <p className="facility-assessments__eyebrow">
-              MENTOR WORKSPACE
-            </p>
-            <h1>{selectedFacility?.name ?? 'Facility assessment'}</h1>
+            <p className="facility-assessments__eyebrow">MENTOR WORKSPACE</p>
+
+            <h1>{selectedFacility?.name ?? "Facility assessment"}</h1>
+
             <p>
-              {selectedFacility?.county ?? 'County not recorded'}
-              {' · '}
-              {formatDate(selectedAssessment.assessmentDate)}
+              {getFacilityCounty(selectedFacility)}
+              {" · "}
+              Started {formatDate(selectedAssessment.startedAt)}
             </p>
           </div>
-
-          <span className={`facility-assessments__status facility-assessments__status--${selectedAssessment.status}`}>
-            {selectedAssessment.status === 'draft' ? 'Draft' : 'Completed'}
-          </span>
         </header>
 
         <section className="facility-assessments__progress">
@@ -564,78 +873,154 @@ export default function FacilityAssessmentsPage({
             <strong>
               {overallProgress.answered} of {overallProgress.total}
             </strong>
+
             <span>answerable items completed</span>
           </div>
+
           <progress
             value={overallProgress.answered}
             max={Math.max(overallProgress.total, 1)}
           />
         </section>
 
-        <nav className="facility-assessments__section-nav" aria-label="Assessment sections">
-          {template.questionnaire.sections.map((section, index) => {
-            const progress = getSectionProgress(
-              template,
-              section,
-              selectedAssessment.sections.find(
-                (record) => record.sectionId === section.id,
-              )?.answers ?? {},
-            )
+        <div className="facility-assessments__workspace">
+          <nav
+            className="facility-assessments__section-nav"
+            aria-label="Assessment sections"
+          >
+            {sections.map((section, index) => {
+              const progress = getSectionProgress(
+                section,
+                answersBySection[section.id] ?? {},
+              );
 
-            return (
-              <button
-                type="button"
-                key={section.id}
-                className={index === selectedSectionIndex ? 'is-active' : ''}
-                onClick={() => setSelectedSectionIndex(index)}
-              >
-                <span>{index + 1}. {section.title}</span>
-                <small>{progress.answered}/{progress.total}</small>
-              </button>
-            )
-          })}
-        </nav>
+              return (
+                <button
+                  type="button"
+                  key={section.id}
+                  className={index === selectedSectionIndex ? "is-active" : ""}
+                  onClick={() => setSelectedSectionIndex(index)}
+                >
+                  <span>
+                    {index + 1}. {section.title}
+                  </span>
 
-        <div className="facility-assessments__section-content">
-          <div className="facility-assessments__section-summary">
-            <div>
-              <h2>{currentSection.title}</h2>
+                  <small>
+                    {progress.answered}/{progress.total}
+                  </small>
+                </button>
+              );
+            })}
+          </nav>
+
+          <section className="facility-assessments__section-content">
+            <div className="facility-assessments__section-summary">
               <p>
-                {sectionProgress.answered} answered · {sectionProgress.unanswered} remaining
+                {currentSectionProgress.answered} answered ·{" "}
+                {currentSectionProgress.unanswered} remaining
               </p>
+
+              <span>
+                Section {selectedSectionIndex + 1} of {sections.length}
+              </span>
             </div>
-            <span>Section {selectedSectionIndex + 1} of {template.questionnaire.sections.length}</span>
-          </div>
 
-          <AssessmentSectionRenderer
-            template={template}
-            section={currentSection}
-            answers={currentSectionRecord?.answers ?? {}}
-            onAnswerChange={updateAnswer}
-          />
-
-          <div className="facility-assessments__notes">
-            <label htmlFor="assessment-section-notes">Section notes</label>
-            <textarea
-              id="assessment-section-notes"
-              rows={3}
-              value={currentSectionRecord?.notes ?? ''}
-              disabled={readOnly}
-              onChange={(event) => updateSectionNotes(event.target.value)}
+            <AssessmentSectionDispatcher
+              section={currentSection}
+              answers={currentAnswers}
+              onAnswerChange={updateAnswer}
+              facility={selectedFacility}
+              readOnly={readOnly}
             />
-          </div>
+          </section>
         </div>
 
-        {error && (
-          <p className="facility-assessments__error" role="alert">
-            {error}
-          </p>
+        {submissionIssues.length > 0 ? (
+          <section
+            className="facility-assessments__submission-errors"
+            role="alert"
+            aria-labelledby="submission-errors-title"
+          >
+            <div>
+              <h2 id="submission-errors-title">
+                Assessment cannot be submitted yet
+              </h2>
+
+              <p>
+                Please review the issues below. Your saved responses have not
+                been discarded.
+              </p>
+            </div>
+
+            {submissionIssues.map((issue, index) => {
+              const sectionIsDisplayed = sections.some(
+                (section) => section.id === issue.sectionId,
+              );
+
+              return (
+                <div
+                  className="facility-assessments__submission-issue"
+                  key={issue.sectionId || `${issue.sectionTitle}-${index}`}
+                >
+                  <h3>{issue.sectionTitle}</h3>
+
+                  {!sectionIsDisplayed && (
+                    <p className="facility-assessments__submission-warning">
+                      This section is not included in the questionnaire
+                      currently displayed. Please check the assessment template
+                      configuration.
+                    </p>
+                  )}
+
+                  {issue.unansweredRequiredQuestions.length > 0 && (
+                    <div>
+                      <strong>Unanswered required questions</strong>
+
+                      <ul>
+                        {issue.unansweredRequiredQuestions.map(
+                          (question, questionIndex) => (
+                            <li key={`${question}-${questionIndex}`}>
+                              {question}
+                            </li>
+                          ),
+                        )}
+                      </ul>
+                    </div>
+                  )}
+
+                  {issue.validationErrors.length > 0 && (
+                    <div>
+                      <strong>Answer validation issues</strong>
+
+                      <ul>
+                        {issue.validationErrors.map(
+                          (validation, validationIndex) => (
+                            <li
+                              key={`${issue.sectionId}-error-${validationIndex}`}
+                            >
+                              {validation}
+                            </li>
+                          ),
+                        )}
+                      </ul>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </section>
+        ) : (
+          error && (
+            <p className="facility-assessments__error" role="alert">
+              {error}
+            </p>
+          )
         )}
 
         <footer className="facility-assessments__footer">
           <Button
             kind="secondary"
-            disabled={selectedSectionIndex === 0}
+            disabled={selectedSectionIndex === 0 || saving}
             onClick={() =>
               setSelectedSectionIndex((index) => Math.max(index - 1, 0))
             }
@@ -651,24 +1036,25 @@ export default function FacilityAssessmentsPage({
                   disabled={saving}
                   onClick={() => void saveDraft()}
                 >
-                  {saving ? 'Saving...' : 'Save draft'}
+                  {saving ? "Saving..." : "Save draft"}
                 </Button>
 
                 <Button
                   disabled={saving}
                   onClick={() => void completeAssessment()}
                 >
-                  Complete assessment
+                  {saving ? "Submitting..." : "Submit assessment"}
                 </Button>
               </>
             )}
 
-            {selectedSectionIndex < template.questionnaire.sections.length - 1 && (
+            {selectedSectionIndex < sections.length - 1 && (
               <Button
                 kind="tertiary"
+                disabled={saving}
                 onClick={() =>
                   setSelectedSectionIndex((index) =>
-                    Math.min(index + 1, template.questionnaire.sections.length - 1),
+                    Math.min(index + 1, sections.length - 1),
                   )
                 }
               >
@@ -678,7 +1064,21 @@ export default function FacilityAssessmentsPage({
           </div>
         </footer>
       </main>
-    )
+    );
+  }
+
+  if (selectedAssessment && !currentSection) {
+    return (
+      <main className="facility-assessments">
+        <Button kind="ghost" onClick={closeAssessment}>
+          Back to assessments
+        </Button>
+
+        <p role="alert">
+          No assessment sections are available for this template.
+        </p>
+      </main>
+    );
   }
 
   return (
@@ -686,10 +1086,12 @@ export default function FacilityAssessmentsPage({
       <header className="facility-assessments__header">
         <div>
           <p className="facility-assessments__eyebrow">MENTOR WORKSPACE</p>
+
           <h1>{title}</h1>
+
           <p>
-            Conduct and review facility assessments using the official
-            EMONC Mentorship Assessment Tool.
+            Conduct and review facility assessments using the active EmONC
+            Mentorship Assessment Tool.
           </p>
         </div>
       </header>
@@ -697,7 +1099,8 @@ export default function FacilityAssessmentsPage({
       <section className="facility-assessments__start">
         <div>
           <h2>Start a facility assessment</h2>
-          <p>Select a registered facility and record the assessment date.</p>
+
+          <p>Select a registered facility to begin a new assessment.</p>
         </div>
 
         <div className="facility-assessments__start-fields">
@@ -708,28 +1111,20 @@ export default function FacilityAssessmentsPage({
               onChange={(event) => setFacilityId(event.target.value)}
             >
               <option value="">Select a facility</option>
-              {facilities.map((facility) => (
+
+              {activeFacilities.map((facility) => (
                 <option value={facility.id} key={facility.id}>
-                  {facility.name} — {facility.county}
+                  {facility.name} — {getFacilityCounty(facility)}
                 </option>
               ))}
             </select>
           </label>
 
-          <label>
-            Assessment date
-            <input
-              type="date"
-              value={assessmentDate}
-              onChange={(event) => setAssessmentDate(event.target.value)}
-            />
-          </label>
-
           <Button
-            disabled={saving || !facilityId || !assessmentDate}
+            disabled={saving || !facilityId}
             onClick={() => void startAssessment()}
           >
-            {saving ? 'Starting...' : 'Start assessment'}
+            {saving ? "Starting..." : "Start assessment"}
           </Button>
         </div>
       </section>
@@ -740,67 +1135,24 @@ export default function FacilityAssessmentsPage({
         </p>
       )}
 
-      <section className="facility-assessments__history">
-        <div className="facility-assessments__history-heading">
-          <div>
-            <h2>Assessment history</h2>
-            <p>Each facility visit is retained as a separate assessment.</p>
-          </div>
-          <span>{assessments.length} records</span>
-        </div>
+      <AssessmentHistory
+        assessments={assessments}
+        facilities={facilities}
+        loadingAssessment={loadingAssessment}
+        historyError={historyError}
+        canDeleteAssessment={canDeleteAssessment}
+        onOpen={(assessment) => void openAssessment(assessment)}
+        onDelete={requestDeleteAssessment}
+      />
 
-        {assessments.length === 0 ? (
-          <div className="facility-assessments__empty">
-            No facility assessments have been started.
-          </div>
-        ) : (
-          <div className="facility-assessments__table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th>Facility</th>
-                  <th>County</th>
-                  <th>Assessment date</th>
-                  <th>Status</th>
-                  <th>Progress</th>
-                  <th></th>
-                </tr>
-              </thead>
-              <tbody>
-                {assessments.map((assessment) => {
-                  const facility = allFacilities.find(
-                    (entry) => entry.id === assessment.facilityId,
-                  )
-                  const progress = getAssessmentProgress(template, assessment)
-
-                  return (
-                    <tr key={assessment.id}>
-                      <td>{facility?.name ?? 'Facility no longer available'}</td>
-                      <td>{facility?.county ?? '—'}</td>
-                      <td>{formatDate(assessment.assessmentDate)}</td>
-                      <td>
-                        <span className={`facility-assessments__status facility-assessments__status--${assessment.status}`}>
-                          {assessment.status === 'draft' ? 'Draft' : 'Completed'}
-                        </span>
-                      </td>
-                      <td>{progress.answered}/{progress.total}</td>
-                      <td>
-                        <Button
-                          kind="ghost"
-                          size="sm"
-                          onClick={() => openAssessment(assessment)}
-                        >
-                          {assessment.status === 'draft' ? 'Continue' : 'View'}
-                        </Button>
-                      </td>
-                    </tr>
-                  )
-                })}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </section>
+      <DeleteDraftAssessmentModal
+        assessment={assessmentToDelete}
+        facility={facilityForDeletion}
+        deleting={deletingAssessment}
+        error={deleteError}
+        onClose={closeDeleteModal}
+        onConfirm={() => void confirmDeleteAssessment()}
+      />
     </main>
-  )
+  );
 }
