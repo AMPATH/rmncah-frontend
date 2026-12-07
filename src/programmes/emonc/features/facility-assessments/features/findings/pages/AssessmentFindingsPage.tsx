@@ -25,6 +25,12 @@ import type {
 } from '../data/findings.types'
 
 import '../styles/findings.scss'
+import FacilityTrainingNeedsPage, {
+  createTrainingNeedDraft,
+} from '../../training-needs/pages/FacilityTrainingNeedsPage'
+import type {
+  TrainingNeedDraft,
+} from '../../training-needs/pages/FacilityTrainingNeedsPage'
 
 type AnswersBySection = Record<string, Record<string, unknown>>
 
@@ -36,7 +42,7 @@ interface AssessmentFindingsPageProps {
   onBack: () => void
 }
 
-type WorkspaceTab = 'findings' | 'recommendations' | 'learning'
+type WorkspaceTab = 'findings' | 'recommendations' | 'training-needs'
 type FindingSort = 'updated' | 'title' | 'section'
 type StatusFilter = 'ALL' | FindingStatus
 type SourceFilter = 'ALL' | 'AUTOMATIC' | 'MANUAL'
@@ -128,6 +134,22 @@ export default function AssessmentFindingsPage({
   const [recommendations, setRecommendations] = useState<
     AssessmentRecommendation[]
   >([])
+  const [trainingNeedDraftOverrides, setTrainingNeedDraftOverrides] =
+    useState<Record<string, TrainingNeedDraft>>({})
+
+  // Derive blank drafts from actual API recommendations and overlay edits.
+  // This avoids synchronising React state in an effect.
+  const trainingNeedDrafts = useMemo(
+    () =>
+      Object.fromEntries(
+        recommendations.map((recommendation) => [
+          recommendation.id,
+          trainingNeedDraftOverrides[recommendation.id] ??
+            createTrainingNeedDraft(recommendation),
+        ]),
+      ),
+    [recommendations, trainingNeedDraftOverrides],
+  )
   const [selectedFindingId, setSelectedFindingId] = useState<string | null>(
     null,
   )
@@ -544,10 +566,10 @@ export default function AssessmentFindingsPage({
         </button>
         <button
           type="button"
-          className={activeTab === 'learning' ? 'is-active' : ''}
-          onClick={() => setActiveTab('learning')}
+          className={activeTab === 'training-needs' ? 'is-active' : ''}
+          onClick={() => setActiveTab('training-needs')}
         >
-          Learning links
+          Training needs
         </button>
       </nav>
 
@@ -1041,19 +1063,24 @@ export default function AssessmentFindingsPage({
             </div>
           )}
         </section>
-      ) : (
-        <section className="emonc-findings__learning">
-          <h2>Learning links</h2>
-          <p>
-            Link findings and recommendations to relevant EmONC curriculum
-            modules and learning materials.
-          </p>
-          <div className="emonc-findings__notice">
-            Curriculum linking is not yet supported by the current backend.
-            No module associations have been created for this assessment.
-          </div>
-        </section>
-      )}
+      ) : null}
+
+      <div hidden={loading || activeTab !== 'training-needs'}>
+        <FacilityTrainingNeedsPage
+          facilityId={assessment.facilityId}
+          facilityName={facility?.name ?? 'Facility'}
+          assessmentId={assessment.id}
+          recommendations={recommendations}
+          findings={findings}
+          drafts={trainingNeedDrafts}
+          onDraftChange={(recommendationId, draft) =>
+            setTrainingNeedDraftOverrides((current) => ({
+              ...current,
+              [recommendationId]: draft,
+            }))
+          }
+        />
+      </div>
     </main>
   )
 }

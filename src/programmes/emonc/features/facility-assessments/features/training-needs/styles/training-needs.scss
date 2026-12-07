@@ -1,0 +1,277 @@
+.emonc-training-needs {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  color: #161616;
+  font-family: 'IBM Plex Sans', 'Helvetica Neue', Arial, sans-serif;
+
+  &__header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 20px;
+
+    h2 {
+      margin: 6px 0;
+      font-size: 21px;
+      font-weight: 600;
+    }
+
+    p {
+      max-width: 720px;
+      margin: 0 0 8px;
+      color: #525252;
+      font-size: 13px;
+      line-height: 1.5;
+    }
+
+    small {
+      color: #6f6f6f;
+      font-size: 11px;
+    }
+  }
+
+  &__eyebrow,
+  &__item-heading > div > span {
+    color: #0f62fe;
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+  }
+
+  &__draft-label {
+    flex-shrink: 0;
+    padding: 6px 9px;
+    color: #8a3800;
+    background: #fff4e5;
+    font-size: 11px;
+  }
+
+  &__summary {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+
+    article {
+      padding: 14px 16px;
+      background: #fff;
+      border: 1px solid #e0e0e0;
+      border-radius: 4px;
+    }
+
+    span {
+      display: block;
+      color: #525252;
+      font-size: 11px;
+    }
+
+    strong {
+      display: block;
+      margin-top: 7px;
+      font-size: 24px;
+      font-weight: 600;
+    }
+  }
+
+  &__notice {
+    padding: 12px 14px;
+    color: #525252;
+    background: #f4f4f4;
+    border-left: 3px solid #8d8d8d;
+    font-size: 12px;
+    line-height: 1.5;
+  }
+
+  &__list {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  &__item {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    padding: 18px;
+    background: #fff;
+    border: 1px solid #e0e0e0;
+    border-radius: 4px;
+  }
+
+  &__item-heading {
+    display: flex;
+    justify-content: space-between;
+    gap: 16px;
+
+    h3 {
+      margin: 5px 0;
+      font-size: 16px;
+      font-weight: 600;
+    }
+
+    p {
+      margin: 0;
+      color: #525252;
+      font-size: 12px;
+      line-height: 1.5;
+    }
+  }
+
+  &__priority {
+    flex-shrink: 0;
+    color: #525252;
+    font-size: 11px;
+  }
+
+  &__source {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 10px 12px;
+    background: #f4f4f4;
+
+    span {
+      color: #6f6f6f;
+      font-size: 10px;
+      text-transform: uppercase;
+    }
+
+    strong {
+      font-size: 12px;
+      font-weight: 500;
+    }
+  }
+
+  label {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    gap: 6px;
+    color: #393939;
+    font-size: 12px;
+    font-weight: 600;
+  }
+
+  input,
+  select,
+  textarea {
+    width: 100%;
+    min-width: 0;
+    padding: 9px 10px;
+    color: #161616;
+    background: #fff;
+    border: 1px solid #8d8d8d;
+    border-radius: 0;
+    font: inherit;
+    font-size: 12px;
+    font-weight: 400;
+  }
+
+  input,
+  select {
+    min-height: 38px;
+  }
+
+  textarea {
+    resize: vertical;
+    line-height: 1.5;
+  }
+
+  input:focus,
+  select:focus,
+  textarea:focus {
+    outline: 2px solid #0f62fe;
+    outline-offset: -2px;
+  }
+
+  &__readiness {
+    margin: -4px 0 0;
+    padding: 9px 11px;
+    font-size: 12px;
+    line-height: 1.5;
+
+    &.is-ready {
+      color: #256029;
+      background: #defbe6;
+    }
+
+    &.is-incomplete {
+      color: #8a3800;
+      background: #fff4e5;
+    }
+  }
+
+  &__classification {
+    max-width: 420px;
+  }
+
+  &__fields {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+    padding-top: 4px;
+  }
+
+  &__wide {
+    grid-column: 1 / -1;
+  }
+
+  &__non-training {
+    margin: 0;
+    padding: 11px 13px;
+    color: #525252;
+    background: #f4f4f4;
+    font-size: 12px;
+    line-height: 1.5;
+  }
+
+  &__empty {
+    padding: 28px;
+    background: #fff;
+    border: 1px solid #e0e0e0;
+
+    p {
+      color: #525252;
+      font-size: 13px;
+    }
+  }
+
+  &__footer {
+    padding: 16px 0;
+    border-top: 1px solid #e0e0e0;
+
+    strong {
+      font-size: 13px;
+    }
+
+    p {
+      margin: 5px 0 0;
+      color: #6f6f6f;
+      font-size: 11px;
+    }
+  }
+}
+
+@media (max-width: 760px) {
+  .emonc-training-needs {
+    &__header {
+      flex-direction: column;
+    }
+
+    &__summary {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    &__fields {
+      grid-template-columns: 1fr;
+    }
+
+    &__wide {
+      grid-column: auto;
+    }
+
+    &__item-heading {
+      flex-direction: column;
+    }
+  }
+}
