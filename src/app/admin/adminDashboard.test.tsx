@@ -105,7 +105,7 @@ afterEach(cleanup);
 describe('admin dashboard', () => {
   it('opens on the overview, with each programme and the latest changes', async () => {
     const router = renderAt('/platform');
-    expect(await screen.findByRole('heading', { name: 'Overview' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: /^Good (morning|afternoon|evening), Test Admin$/ })).toBeTruthy();
     expect(router.state.location.pathname).toBe('/platform/overview');
     expect(screen.getByText('People on the platform')).toBeTruthy();
     const mpdsr = screen.getByRole('region', { name: 'MPDSR' });
@@ -131,7 +131,7 @@ describe('admin dashboard', () => {
       </AuthContext.Provider>,
     );
     expect(await screen.findByText('People on the platform')).toBeTruthy();
-    expect(screen.queryByRole('region', { name: 'Recent admin activity' })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Recent activity' })).toBeNull();
     expect(mocked.listAuditLogs).not.toHaveBeenCalled();
     const sidebar = screen.getByRole('navigation', { name: 'Platform administration' });
     fireEvent.click(within(sidebar).getByRole('button', { name: 'Platform' }));
