@@ -1,4 +1,3 @@
-
 import { clearTokens, getAccessToken, getRefreshToken, saveTokens } from './authSession';
 import { serverUnreachable, UNREACHABLE_MESSAGE } from '../utils/serverReach';
 
@@ -24,6 +23,7 @@ export type ProgrammeModule = 'PLATFORM' | 'MPDSR' | 'EMONC';
 export interface AuthRole {
   code: string;
   module: ProgrammeModule;
+  // The role's display name, kept on place roles (for roles an administrator created).
   name?: string;
 }
 
@@ -43,11 +43,15 @@ export interface AuthUser {
   status: AccountStatus;
   mustChangePassword: boolean;
   sessionId?: string;
+  // Undefined means programme access has not yet been verified.
   roles?: AuthRole[];
+  // Organizational assignments and the roles held at each place.
   places?: AuthPlace[];
+  // Platform permissions (e.g. platform.users.read) from the user's platform roles.
   platformPermissions?: string[];
 }
 
+// One place the account is signed in, from GET /auth/sessions.
 export interface AuthSession {
   id: string;
   ipAddress: string | null;
@@ -68,6 +72,7 @@ interface LoginResult extends Tokens {
   user: AuthUser;
 }
 
+// Response from GET /auth/me/access.
 interface MyAccess {
   modules: ProgrammeModule[];
   platform: {
@@ -75,18 +80,17 @@ interface MyAccess {
     permissions: string[];
   };
   places: AuthPlace[];
+  // Programme roles that are not tied to any place (e.g. PCN Coordinator).
   withoutPlace?: { roles: AuthRole[] };
 }
 
 export class AuthError extends Error {
   status: number;
+  // CHANGED 1 of 3: keeps the backend's full response body.
   responseBody?: unknown;
 
-  constructor(
-    status: number,
-    message: string,
-    responseBody?: unknown,
-  ) {
+  // CHANGED 1 of 3: new optional third argument.
+  constructor(status: number, message: string, responseBody?: unknown) {
     super(message);
     this.name = 'AuthError';
     this.status = status;
@@ -94,6 +98,7 @@ export class AuthError extends Error {
   }
 }
 
+// The backend wraps replies as { success, data, meta? }.
 export interface Envelope<T> {
   data: T;
   meta?: {
@@ -109,9 +114,11 @@ type ApiResponse<T> = {
   meta?: Envelope<T>['meta'];
   message?: string;
   details?: string[];
+  // CHANGED 2 of 3: sent by the backend when a submit is rejected.
   incompleteSections?: unknown;
 };
 
+// Calls the backend and returns its whole response envelope.
 async function callFull<T>(
   path: string,
   init: RequestInit = {},
@@ -163,8 +170,7 @@ async function callFull<T>(
           body.message ??
           `Request failed (${response.status})`;
 
-    // Preserve the complete response so callers can inspect structured
-    // validation information, including incomplete assessment sections.
+    // CHANGED 3 of 3: pass the body so callers can read incompleteSections.
     throw new AuthError(response.status, message, body);
   }
 
@@ -174,6 +180,7 @@ async function callFull<T>(
   };
 }
 
+// Calls the backend and returns the data part of its response.
 async function call<T>(
   path: string,
   init: RequestInit = {},
@@ -182,6 +189,7 @@ async function call<T>(
   return (await callFull<T>(path, init, token)).data;
 }
 
+// Combines platform roles and programme-specific organizational roles.
 export function rolesFrom(
   access: Pick<MyAccess, 'platform' | 'withoutPlace'> & {
     places: { roles: AuthRole[] }[];
@@ -196,20 +204,19 @@ export function rolesFrom(
   return all.map(({ code, module }) => ({ code, module }));
 }
 
+// Retrieves confirmed programme access for the signed-in user.
 async function withRoles(user: AuthUser): Promise<AuthUser> {
+  // New accounts must choose their own password before accessing the application.
   if (user.mustChangePassword) {
     return user;
   }
 
+  // Access lookup failure must not silently grant unrestricted programme access.
   const access = await callSignedIn<MyAccess>('/auth/me/access');
 
   const places = access.places.map((place) => ({
     ...place,
-    roles: place.roles.map(({ code, module, name }) => ({
-      code,
-      module,
-      ...(name ? { name } : {}),
-    })),
+    roles: place.roles.map(({ code, module, name }) => ({ code, module, ...(name ? { name } : {}) })),
   }));
 
   return {
@@ -241,6 +248,7 @@ export async function login(
 
 let refreshing: Promise<boolean> | null = null;
 
+// Renews the refresh token. Concurrent requests share one refresh operation.
 export function refreshAccessToken(): Promise<boolean> {
   if (!refreshing) {
     refreshing = doRefresh().finally(() => {
@@ -276,6 +284,7 @@ async function doRefresh(): Promise<boolean> {
   }
 }
 
+// Renews an expired access token once and retries the request.
 async function callSignedIn<T>(
   path: string,
   init: RequestInit = {},
@@ -295,6 +304,7 @@ async function callSignedIn<T>(
   }
 }
 
+// Requests to the backend as the signed-in user.
 export async function backendRequest<T>(
   path: string,
   init: RequestInit = {},
@@ -315,6 +325,7 @@ export async function backendRequest<T>(
   }
 }
 
+// Returns the signed-in user, or null when there is no session.
 export async function loadCurrentUser(): Promise<AuthUser | null> {
   if (!getRefreshToken()) {
     return null;
@@ -364,6 +375,7 @@ export async function acceptInvitation(token: string, password: string) {
   });
 }
 
+// The backend ends every session after a password change.
 export async function changePassword(
   currentPassword: string,
   newPassword: string,
@@ -376,6 +388,7 @@ export async function changePassword(
   clearTokens();
 }
 
+// Returns active sessions, newest first.
 export async function getSessions(): Promise<AuthSession[]> {
   const sessions = await callSignedIn<AuthSession[]>('/auth/sessions');
   const now = Date.now();
@@ -387,6 +400,7 @@ export async function getSessions(): Promise<AuthSession[]> {
   );
 }
 
+// Signs out one other device.
 export async function revokeSession(sessionId: string) {
   await callSignedIn<void>(
     `/auth/sessions/${encodeURIComponent(sessionId)}`,
@@ -394,6 +408,7 @@ export async function revokeSession(sessionId: string) {
   );
 }
 
+// Signs out every device, including this one.
 export async function logoutAll() {
   try {
     await callSignedIn<void>('/auth/logout-all', { method: 'POST' });
