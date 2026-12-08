@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 import {
   Button,
@@ -11,7 +11,6 @@ import {
   HeaderPanel,
   Modal,
   SideNav,
-  SideNavDivider,
   SideNavItems,
   SideNavLink,
   Select,
@@ -51,28 +50,33 @@ interface NavItem {
   icon: CarbonIconType;
 }
 
-const navGroups: NavItem[][] = [
-  [
-    { path: '/mpdsr', label: 'Overview', icon: Home },
-    { path: '/issues/new', label: 'Log issue', icon: DocumentAdd },
-  ],
-  [
-    { path: '/issues', label: 'Issues', icon: Edit },
-    { path: '/actions/overdue', label: 'Overdue and reassign', icon: Time },
-  ],
-  [{ path: '/reports', label: 'Reports', icon: Report }],
+const navItems: NavItem[] = [
+  { path: '/mpdsr', label: 'Overview', icon: Home },
+  { path: '/issues/new', label: 'Log issue', icon: DocumentAdd },
+  { path: '/issues', label: 'Issues', icon: Edit },
+  { path: '/actions/overdue', label: 'Overdue and reassign', icon: Time },
+  { path: '/reports', label: 'Reports', icon: Report },
 ];
 
-interface HeaderContentProps {
+interface MenuProps {
+  // Whether the side menu is open on a wide screen (computer, or a phone showing the computer layout).
+  wideMenuOpen: boolean;
+  onToggleWideMenu: () => void;
+}
+
+interface HeaderContentProps extends MenuProps {
   isSideNavExpanded: boolean;
   onClickSideNavExpand: () => void;
 }
 
-function HeaderContent({ isSideNavExpanded, onClickSideNavExpand }: HeaderContentProps) {
+function HeaderContent({ isSideNavExpanded, onClickSideNavExpand, wideMenuOpen, onToggleWideMenu }: HeaderContentProps) {
   const [profileOpen, setProfileOpen] = useState(false);
   const [confirmingLogout, setConfirmingLogout] = useState(false);
   
   const isLargeScreen = useMediaQuery(LARGE_SCREEN_QUERY);
+  // The menu button opens and closes the side menu on every screen size.
+  const menuOpen = isLargeScreen ? wideMenuOpen : isSideNavExpanded;
+  const toggleMenu = isLargeScreen ? onToggleWideMenu : onClickSideNavExpand;
   const navigate = useNavigate();
   const location = useLocation();
   const { currentUser, placeChoice } = useCurrentUser();
@@ -83,9 +87,11 @@ function HeaderContent({ isSideNavExpanded, onClickSideNavExpand }: HeaderConten
   const accountEmail = authState.status === 'signedIn' ? authState.user.email : '';
 
   
-  const visibleGroups = navGroups
-    .map((group) => group.filter((item) => canAny(currentUser, permissionsForPath(item.path))))
-    .filter((group) => group.length > 0);
+  const visibleItems = navItems.filter((item) => canAny(currentUser, permissionsForPath(item.path)));
+  // Shown under their name at the foot of the side menu.
+  const accountRole = currentUser
+    ? [currentUser.roleName, currentUser.assignedLocations.join(', ')].filter(Boolean).join(' · ')
+    : 'No MPDSR role yet';
 
   
   // The bell's number: checked on each page, when notifications are read, and every minute.
@@ -136,9 +142,10 @@ function HeaderContent({ isSideNavExpanded, onClickSideNavExpand }: HeaderConten
     <Header aria-label="MPDSR" className="topbar">
       {}
       <HeaderMenuButton
-        aria-label={isSideNavExpanded ? 'Close menu' : 'Open menu'}
-        isActive={isSideNavExpanded}
-        onClick={onClickSideNavExpand}
+        aria-label={menuOpen ? 'Close menu' : 'Open menu'}
+        isActive={menuOpen}
+        isCollapsible
+        onClick={toggleMenu}
       />
 
       <HeaderName as={Link} to="/mpdsr" prefix="">
@@ -277,28 +284,46 @@ function HeaderContent({ isSideNavExpanded, onClickSideNavExpand }: HeaderConten
       <Theme theme="white">
         <SideNav
           aria-label="MPDSR navigation"
-          expanded={isSideNavExpanded || isLargeScreen}
+          expanded={menuOpen}
+          isPersistent={false}
           onSideNavBlur={isLargeScreen ? undefined : onClickSideNavExpand}
           className="side-nav"
         >
+          <div className="side-nav__intro">
+            <p className="side-nav__label">Maternal and perinatal</p>
+            <p className="side-nav__blurb">Deaths and near misses, reviews and the actions that follow.</p>
+          </div>
+
           <SideNavItems>
-            {visibleGroups.map((group, index) => (
-              <Fragment key={group[0].path}>
-                {index > 0 && <SideNavDivider />}
-                {group.map((item) => (
-                  <SideNavLink
-                    key={item.path}
-                    as={Link}
-                    to={item.path}
-                    renderIcon={item.icon}
-                    isActive={location.pathname === item.path}
-                  >
-                    {item.label}
-                  </SideNavLink>
-                ))}
-              </Fragment>
+            {visibleItems.map((item) => (
+              <SideNavLink
+                key={item.path}
+                as={Link}
+                to={item.path}
+                renderIcon={item.icon}
+                isActive={location.pathname === item.path}
+              >
+                {item.label}
+              </SideNavLink>
             ))}
           </SideNavItems>
+
+          <div className="side-nav__footer">
+            {canSwitchProgramme && (
+              <button type="button" className="side-nav__action" onClick={() => navigate('/')}>
+                <ArrowLeft size={20} aria-hidden="true" />
+                <span>Back to programmes</span>
+              </button>
+            )}
+            <button type="button" className="side-nav__action" onClick={handleLogout}>
+              <Logout size={20} aria-hidden="true" />
+              <span>Log out</span>
+            </button>
+            <div className="side-nav__person">
+              <p className="side-nav__person-name">{accountName}</p>
+              <p className="side-nav__person-role">{accountRole}</p>
+            </div>
+          </div>
         </SideNav>
       </Theme>
     </Header>
@@ -324,10 +349,12 @@ function HeaderContent({ isSideNavExpanded, onClickSideNavExpand }: HeaderConten
   );
 }
 
-function MPDSRTopbar() {
+function MPDSRTopbar({ wideMenuOpen, onToggleWideMenu }: MenuProps) {
   return (
     <Theme theme="g100">
-      <HeaderContainer render={HeaderContent} />
+      <HeaderContainer
+        render={(shell) => <HeaderContent {...shell} wideMenuOpen={wideMenuOpen} onToggleWideMenu={onToggleWideMenu} />}
+      />
     </Theme>
   );
 }
