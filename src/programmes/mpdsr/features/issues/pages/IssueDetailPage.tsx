@@ -8,7 +8,7 @@ import { useApiData } from '../../../hooks/useApiData';
 import ApiErrorNotice from '../../../components/shared/ApiErrorNotice';
 import InfoList from '../../../components/shared/InfoList';
 import RecommendationsTable from '../../overview/components/RecommendationsTable';
-import { getIssueByCode, getStoredRecommendations, toTableRow } from '../services/issueService';
+import { getIssueByCode, getRecommendationsOfIssue, toTableRow } from '../services/issueService';
 import { formatDateTime } from '../../../utils/dates';
 import { whyIssueBlocked } from '../utils/issueRules';
 import { isReviewed } from '../utils/caseReview';
@@ -32,7 +32,7 @@ function IssueDetailPage() {
   const navigate = useNavigate();
   const { currentUser, users, scope } = useCurrentUser();
   const issuesData = useApiData<StoredIssue[]>(() => getIssueByCode(code), [], [code]);
-  const recommendationsData = useApiData<StoredRecommendation[]>(getStoredRecommendations, []);
+  const recommendationsData = useApiData<StoredRecommendation[]>(() => getRecommendationsOfIssue(code), [], [code]);
 
   const issue = issuesInScope(issuesData.data, scope).find((item) => item.code === code);
   const ofIssue = recommendationsData.data.filter((recommendation) => recommendation.issueId === issue?.id);

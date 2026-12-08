@@ -51,6 +51,12 @@ describe('heldRoles', () => {
     expect(describeHeld(held[0])).toBe('Facility Reporter at Huruma SCH');
   });
 
+  it('names the place from their places when the role assignment carries it without a name', () => {
+    const unnamed = org({ facility: undefined });
+    const held = heldRoles([roleAssignment({ organizationAssignment: unnamed })], [reporter], [org()]);
+    expect(describeHeld(held[0])).toBe('Facility Reporter at Huruma SCH');
+  });
+
   it('names a programme-wide role on its own', () => {
     const held = heldRoles([roleAssignment({ roleId: 'r2', organizationAssignmentId: null })], [mentor], []);
     expect(describeHeld(held[0])).toBe('Mentor');

@@ -68,24 +68,29 @@ function UserPermissions({ userId, userName, roles, canManage, isMe }: UserPermi
   const [revoking, setRevoking] = useState<PermissionGrant | null>(null);
 
   const fromRoles = rolePermissions(roles);
-  const grants = sortGrants(data.grants);
+  // Revoked grants stay in the backend's history but are no longer listed here.
+  const grants = sortGrants(data.grants.filter((grant) => grantStatus(grant) !== 'Revoked'));
   const places = activePlaces(data.orgs);
   const needsPlace = module !== 'PLATFORM';
+  // A programme permission needs one of their places; with none, only the programme choice and a hint show.
+  const noPlace = needsPlace && places.length === 0;
+  // With only one place there is nothing to choose, so it is picked for the admin.
+  const place = placeId || (places.length === 1 ? places[0].id : '');
   const nameOf = (grant: PermissionGrant) => grant.permission ?? data.catalogue.find((item) => item.id === grant.permissionId);
   const placeOf = (grant: PermissionGrant) =>
-    placeName(grant.organizationAssignment ?? data.orgs.find((org) => org.id === grant.organizationAssignmentId)) || '—';
+    placeName(data.orgs.find((org) => org.id === grant.organizationAssignmentId) ?? grant.organizationAssignment) || '—';
 
   // Already given to them alone at this place: no point giving it twice.
   const alreadyGiven = new Set(
     data.grants
-      .filter((grant) => grantStatus(grant) === 'Active' && (grant.organizationAssignmentId ?? '') === (needsPlace ? placeId : ''))
+      .filter((grant) => grantStatus(grant) === 'Active' && (grant.organizationAssignmentId ?? '') === (needsPlace ? place : ''))
       .map((grant) => grant.permissionId),
   );
   const choices = data.catalogue.filter((item) => item.module === module && !alreadyGiven.has(item.id));
   const chosen = data.catalogue.find((item) => item.id === permissionId);
   const fromRole = chosen ? fromRoles.find((entry) => entry.permission.code === chosen.code) : undefined;
   const today = new Date().toISOString().slice(0, 10);
-  const canGive = Boolean(chosen) && (!needsPlace || placeId !== '') && (expires === '' || expires >= today);
+  const canGive = Boolean(chosen) && (!needsPlace || place !== '') && (expires === '' || expires >= today);
 
   async function act(name: string, run: () => Promise<void>, done: string) {
     setBusy(name);
@@ -112,11 +117,11 @@ function UserPermissions({ userId, userName, roles, canManage, isMe }: UserPermi
       {notice && <InlineNotification kind="success" lowContrast title={notice} onClose={() => setNotice('')} />}
       {actionError && <InlineNotification kind="error" lowContrast title="That didn't work" subtitle={actionError} onClose={() => setActionError('')} />}
 
-      <Accordion>
-        <AccordionItem title={`From their roles (${fromRoles.length})`}>
-          {fromRoles.length === 0 ? (
-            <p className="platform__muted">Their roles give no permissions.</p>
-          ) : (
+      {fromRoles.length === 0 ? (
+        <p className="platform__muted">Their roles give no permissions.</p>
+      ) : (
+        <Accordion>
+          <AccordionItem title={`From their roles (${fromRoles.length})`}>
             <ul className="platform-permission-list">
               {fromRoles.map((entry) => (
                 <li key={entry.permission.code}>
@@ -127,9 +132,9 @@ function UserPermissions({ userId, userName, roles, canManage, isMe }: UserPermi
                 </li>
               ))}
             </ul>
-          )}
-        </AccordionItem>
-      </Accordion>
+          </AccordionItem>
+        </Accordion>
+      )}
 
       <h4>Individual permissions</h4>
       {loading && data.grants.length === 0 && !error ? (
@@ -141,6 +146,8 @@ function UserPermissions({ userId, userName, roles, canManage, isMe }: UserPermi
             Try again
           </Button>
         </div>
+      ) : grants.length === 0 ? (
+        <p className="platform__muted">No individual permissions yet.</p>
       ) : (
         <TableContainer>
           <Table size="sm" aria-label="Individual permissions">
@@ -155,11 +162,6 @@ function UserPermissions({ userId, userName, roles, canManage, isMe }: UserPermi
               </TableRow>
             </TableHead>
             <TableBody>
-              {grants.length === 0 && (
-                <TableRow>
-                  <TableCell colSpan={canManage ? 6 : 5}>None. Everything they can do comes from their roles.</TableCell>
-                </TableRow>
-              )}
               {grants.map((grant) => {
                 const permission = nameOf(grant);
                 const status = grantStatus(grant);
@@ -177,7 +179,7 @@ function UserPermissions({ userId, userName, roles, canManage, isMe }: UserPermi
                     {canManage && (
                       <TableCell>
                         {status === 'Active' && !isMe && (
-                          <Button kind="ghost" size="sm" disabled={busy === grant.id} onClick={() => setRevoking(grant)}>
+                          <Button kind="danger--tertiary" size="sm" disabled={busy === grant.id} onClick={() => setRevoking(grant)}>
                             Revoke
                           </Button>
                         )}
@@ -212,61 +214,67 @@ function UserPermissions({ userId, userName, roles, canManage, isMe }: UserPermi
                   <SelectItem key={code} value={code} text={moduleLabels[code]} />
                 ))}
               </Select>
-              {needsPlace && (
-                <Select id="grant-place" labelText="Place" value={placeId} onChange={(event) => setPlaceId(event.target.value)}>
-                  <SelectItem value="" text={places.length ? 'Choose a place' : 'No place assigned'} />
+              {needsPlace && !noPlace && (
+                <Select id="grant-place" labelText="Place" value={place} onChange={(event) => setPlaceId(event.target.value)}>
+                  <SelectItem value="" text="Choose a place" />
                   {places.map((org) => (
                     <SelectItem key={org.id} value={org.id} text={placeName(org)} />
                   ))}
                 </Select>
               )}
             </div>
-            {needsPlace && places.length === 0 && (
-              <p className="platform__hint">{userName} has no place yet. Give them a role at a place first; programme permissions apply at one of their places.</p>
+            {noPlace && !loading && (
+              <p className="platform__hint">
+                This person has no {moduleLabels[module]} place yet. Give them an {moduleLabels[module]} role at a place first.
+              </p>
             )}
-            <div className="platform-role-form">
-              <Select id="grant-permission" labelText="Permission" value={permissionId} onChange={(event) => setPermissionId(event.target.value)}>
-                <SelectItem value="" text="Choose a permission" />
-                {choices.map((item) => (
-                  <SelectItem key={item.id} value={item.id} text={item.name} />
-                ))}
-              </Select>
-              <DatePicker
-                datePickerType="single"
-                dateFormat="Y-m-d"
-                minDate={today}
-                value={expires}
-                onChange={(dates) => setExpires(dates[0] ? new Date(dates[0].getTime() - dates[0].getTimezoneOffset() * 60000).toISOString().slice(0, 10) : '')}
-              >
-                <DatePickerInput id="grant-expires" labelText="Ends on (optional)" placeholder="yyyy-mm-dd" pattern="\d{4}-\d{2}-\d{2}" />
-              </DatePicker>
-            </div>
-            {chosen?.description && <p className="platform__hint">{chosen.description}</p>}
-            {fromRole && <p className="platform__hint">They already have this from {fromRole.roles.join(', ')}.</p>}
-            <div>
-              <Button
-                size="md"
-                disabled={!canGive || busy === 'grant'}
-                onClick={() =>
-                  void act(
-                    'grant',
-                    async () => {
-                      await grantPermission({
-                        userId,
-                        permissionId,
-                        ...(needsPlace ? { organizationAssignmentId: placeId } : {}),
-                        ...(expires ? { expiresAt: expiryOf(expires) } : {}),
-                      });
-                      setPermissionId('');
-                      setExpires('');
-                    },
-                    `${chosen?.name ?? 'Permission'} given to ${userName}.`,
-                  )
-                }
-              >
-                {busy === 'grant' ? <InlineLoading description="Giving permission..." /> : 'Give permission'}
-              </Button>
-            </div>
+            {!noPlace && (
+              <>
+                <div className="platform-role-form">
+                  <Select id="grant-permission" labelText="Permission" value={permissionId} onChange={(event) => setPermissionId(event.target.value)}>
+                    <SelectItem value="" text="Choose a permission" />
+                    {choices.map((item) => (
+                      <SelectItem key={item.id} value={item.id} text={item.name} />
+                    ))}
+                  </Select>
+                  <DatePicker
+                    datePickerType="single"
+                    dateFormat="Y-m-d"
+                    minDate={today}
+                    value={expires}
+                    onChange={(dates) => setExpires(dates[0] ? new Date(dates[0].getTime() - dates[0].getTimezoneOffset() * 60000).toISOString().slice(0, 10) : '')}
+                  >
+                    <DatePickerInput id="grant-expires" labelText="Ends on (optional)" placeholder="yyyy-mm-dd" pattern="\d{4}-\d{2}-\d{2}" />
+                  </DatePicker>
+                </div>
+                {chosen?.description && <p className="platform__hint">{chosen.description}</p>}
+                {fromRole && <p className="platform__hint">They already have this from {fromRole.roles.join(', ')}.</p>}
+                <div>
+                  <Button
+                    size="md"
+                    disabled={!canGive || busy === 'grant'}
+                    onClick={() =>
+                      void act(
+                        'grant',
+                        async () => {
+                          await grantPermission({
+                            userId,
+                            permissionId,
+                            ...(needsPlace ? { organizationAssignmentId: place } : {}),
+                            ...(expires ? { expiresAt: expiryOf(expires) } : {}),
+                          });
+                          setPermissionId('');
+                          setExpires('');
+                        },
+                        `${chosen?.name ?? 'Permission'} given to ${userName}.`,
+                      )
+                    }
+                  >
+                    {busy === 'grant' ? <InlineLoading description="Giving permission..." /> : 'Give permission'}
+                  </Button>
+                </div>
+              </>
+            )}
           </Stack>
         </>
       )}

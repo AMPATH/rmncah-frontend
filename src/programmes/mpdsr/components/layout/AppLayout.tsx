@@ -1,5 +1,5 @@
 import { Content, Theme } from '@carbon/react';
-import { Fragment } from 'react';
+import { Fragment, useState } from 'react';
 import { Outlet, useLocation } from 'react-router';
 import MPDSRTopbar from './topbar/MPDSRTopbar';
 import ToastHost from '../shared/toast/ToastHost';
@@ -10,6 +10,7 @@ import { canAny } from '../../auth/permissions';
 import { permissionsForPath } from '../../auth/pageAccess';
 import NoAccess from './NoAccess';
 import ApiErrorNotice from '../shared/ApiErrorNotice';
+import { useDesktopViewport } from '../../hooks/useDesktopViewport';
 import './AppLayout.scss';
 
 const pagesWithOwnBackButton = ['/issues/new', '/mpdsr'];
@@ -42,11 +43,15 @@ function GuardedPage() {
 
 function AppLayout() {
   const { pathname } = useLocation();
+  // On a phone, show the same layout as on a computer, scaled to fit.
+  useDesktopViewport();
+  // On a wide screen the side menu starts open; the menu button closes it to give the page more room.
+  const [wideMenuOpen, setWideMenuOpen] = useState(true);
 
   return (
     <CurrentUserProvider>
-      <div className="mpdsr-app">
-        <MPDSRTopbar />
+      <div className={wideMenuOpen ? 'mpdsr-app' : 'mpdsr-app mpdsr-app--menu-closed'}>
+        <MPDSRTopbar wideMenuOpen={wideMenuOpen} onToggleWideMenu={() => setWideMenuOpen((open) => !open)} />
         <Theme as={Content} theme="g10" className="app-content">
           <GuardedPage />
           {!pagesWithOwnBackButton.includes(pathname) && <BackButton />}

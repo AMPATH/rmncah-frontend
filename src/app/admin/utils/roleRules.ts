@@ -70,7 +70,8 @@ export function heldRoles(assignments: RoleAssignment[], roles: BackendRole[], o
     .flatMap((assignment) => {
       const role = assignment.role ?? roles.find((item) => item.id === assignment.roleId);
       if (!role) return [];
-      const org = assignment.organizationAssignment ?? orgs.find((item) => item.id === assignment.organizationAssignmentId) ?? null;
+      // The place loaded on its own carries its name; the one inside the role assignment may not.
+      const org = orgs.find((item) => item.id === assignment.organizationAssignmentId) ?? assignment.organizationAssignment ?? null;
       return [{ assignmentId: assignment.id, role, place: placeName(org) }];
     });
 }

@@ -28,7 +28,7 @@ import { formatDateTime, getToday } from '../../../utils/dates';
 import CauseFields from '../components/log-issue/CauseFields';
 import ContributingFactors from '../components/log-issue/ContributingFactors';
 import { delayLevels } from '../constants/delayFactors';
-import { getIssueByCode, getStoredRecommendations } from '../services/issueService';
+import { getIssueByCode, getRecommendationsOfIssue } from '../services/issueService';
 import type { StoredIssue, StoredRecommendation } from '../services/issueService';
 import { causeOptionsFor, getCausesOfDeath } from '../services/causeService';
 import { emptyDelayLevels, getDelayLevels } from '../services/contributingFactorService';
@@ -70,7 +70,7 @@ function ReviewCasePage() {
   const { code = '' } = useParams();
   const { currentUser, users, locations, scope } = useCurrentUser();
   const issuesData = useApiData<StoredIssue[]>(() => getIssueByCode(code), [], [code]);
-  const recommendationsData = useApiData<StoredRecommendation[]>(getStoredRecommendations, []);
+  const recommendationsData = useApiData<StoredRecommendation[]>(() => getRecommendationsOfIssue(code), [], [code]);
   const causesData = useApiData<CauseOfDeath[]>(getCausesOfDeath, []);
 
   const issue = issuesInScope(issuesData.data, scope).find((item) => item.code === code);
