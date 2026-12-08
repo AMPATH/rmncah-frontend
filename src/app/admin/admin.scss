@@ -249,7 +249,7 @@
     display: block;
     margin-top: 3px;
     color: #dbeafe;
-    font-size: 9px;
+    font-size: 11px;
     font-weight: 600;
     letter-spacing: 1.2px;
   }
@@ -280,15 +280,15 @@
     align-items: center;
     gap: 12px;
     width: 100%;
-    min-height: 44px;
-    padding: 0 12px;
+    min-height: 48px;
+    padding: 0 16px;
     border: 0;
-    border-radius: 6px;
+    border-radius: 10px;
     background: transparent;
-    color: #ffffff;
+    color: #eef3ff;
     font: inherit;
-    font-size: 13px;
-    font-weight: 600;
+    font-size: 16px;
+    font-weight: 500;
     text-align: left;
     cursor: pointer;
     transition: background 0.2s ease;
@@ -335,11 +335,11 @@
     display: flex;
     align-items: center;
     gap: 12px;
-    min-height: 40px;
-    padding: 0 12px;
-    border-radius: 6px;
-    color: #ffffff;
-    font-size: 13px;
+    min-height: 44px;
+    padding: 0 16px;
+    border-radius: 10px;
+    color: #eef3ff;
+    font-size: 15px;
     text-decoration: none;
     transition: background 0.2s ease;
 
@@ -349,8 +349,9 @@
     }
 
     &--top {
-      min-height: 44px;
-      font-weight: 600;
+      min-height: 48px;
+      font-size: 16px;
+      font-weight: 500;
     }
 
     &--sub {
@@ -368,204 +369,538 @@
       outline-offset: -2px;
     }
 
+    // The page that is showing: a white pill, so it stands out on the blue.
     &.active {
-      background: rgba(255, 255, 255, 0.18);
-      color: #ffffff;
+      background: #ffffff;
+      box-shadow: 0 6px 18px rgba(8, 24, 84, 0.35);
+      color: $primary;
       font-weight: 600;
+
+      svg {
+        fill: $primary;
+      }
+
+      &:hover {
+        background: #ffffff;
+        color: $primary;
+      }
+
+      &:focus-visible {
+        outline-color: #0b2a8a;
+      }
     }
   }
 
   &__foot {
     display: flex;
     flex-direction: column;
-    align-items: flex-start;
-    gap: 8px;
+    gap: 4px;
     margin: auto -12px 0;
-    padding: 14px 24px 0;
-    border-top: 1px solid rgba(255, 255, 255, 0.16);
+    padding: 12px 12px 0;
+    border-top: 1px solid rgba(255, 255, 255, 0.2);
+  }
 
-    .platform__back {
+  // Programmes and Sign out at the foot of the menu.
+  &__action {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    min-height: 44px;
+    padding: 0 16px;
+    border: 0;
+    border-radius: 10px;
+    background: transparent;
+    color: #eef3ff;
+    font: inherit;
+    font-size: 15px;
+    text-align: left;
+    cursor: pointer;
+
+    svg {
+      flex-shrink: 0;
+      fill: currentColor;
+    }
+
+    &:hover {
+      background: rgba(255, 255, 255, 0.1);
       color: #ffffff;
-
-      &:hover {
-        color: #dbeafe;
-      }
     }
 
-    .admin-sidebar__me {
-      margin: 0;
-      color: #dbeafe;
-      font-size: 12px;
+    &:focus {
+      outline: none;
     }
 
-    .cds--btn--ghost {
-      padding-inline: 0;
-      color: #ffffff;
-
-      svg {
-        fill: #ffffff;
-      }
-
-      &:hover {
-        background: rgba(255, 255, 255, 0.1);
-      }
+    &:focus-visible {
+      outline: 2px solid #ffffff;
+      outline-offset: -2px;
     }
+  }
+
+  // Who is signed in, last in the menu.
+  &__person {
+    margin: 8px -12px 0;
+    padding: 16px 28px 8px;
+    border-top: 1px solid rgba(255, 255, 255, 0.2);
+  }
+
+  &__person-name {
+    margin: 0;
+    color: #ffffff;
+    font-size: 16px;
+    font-weight: 600;
+  }
+
+  &__person-role {
+    margin: 4px 0 0;
+    color: #dbe4ff;
+    font-size: 13px;
   }
 }
 
-.admin-figures {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-  gap: 12px;
-  margin-bottom: 16px;
-}
-
-.admin-figure {
-  @include box;
+// The Overview page: a blue welcome band, a card per programme, then what needs attention and recent activity.
+.admin-overview {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  padding: 16px;
+  gap: 24px;
+}
 
-  &__label,
-  &__note {
-    color: $muted;
-    font-size: 0.8125rem;
+.overview-hero {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+  padding: 32px;
+  border-radius: 20px;
+  background: $primary;
+  color: #ffffff;
+
+  &__top {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 16px;
+  }
+
+  &__eyebrow {
+    margin: 0;
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: #cddcff;
+  }
+
+  &__title {
+    margin: 8px 0 0;
+    font-size: 32px;
+    font-weight: 600;
+    line-height: 1.2;
+    color: #ffffff;
+  }
+
+  &__lead {
+    margin: 8px 0 0;
+    font-size: 16px;
+    color: #e3ebff;
+  }
+
+  &__add {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 48px;
+    padding: 0 22px;
+    border-radius: 12px;
+    background: #ffffff;
+    font-weight: 600;
+
+    svg {
+      fill: currentColor;
+    }
+  }
+
+  &__figures {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 16px;
+  }
+}
+
+.overview-figure {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: 20px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.12);
+
+  &__label {
+    font-size: 14px;
+    color: #e3ebff;
   }
 
   &__value {
-    font-size: 1.875rem;
-    font-weight: 600;
-    color: $text;
+    margin-top: 6px;
+    font-size: 44px;
+    font-weight: 700;
+    line-height: 1;
+  }
+
+  &__note {
+    margin-top: 10px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.18);
+    font-size: 13px;
   }
 }
 
-.admin-cards {
+.overview-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
-  gap: 12px;
-  margin-bottom: 16px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
+  gap: 24px;
 }
 
-.admin-card {
-  @include box;
-  padding: 18px;
+.overview-programme,
+.overview-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 28px;
+  border: 1px solid $border;
+  border-radius: 20px;
+  background: $card;
 
   h3 {
-    margin: 0 0 12px;
-    font-size: 1.125rem;
-  }
-
-  &__head h3 {
     margin: 0;
+    font-size: 22px;
+    font-weight: 600;
+  }
+}
+
+.overview-programme {
+  // Each programme has its own colour: MPDSR blue, EmONC teal.
+  --programme: #{$primary};
+  --programme-tint: #eef3ff;
+
+  &--emonc {
+    --programme: #0f766e;
+    --programme-tint: #e6f4f2;
   }
 
   &__head {
     display: flex;
     align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-    margin-bottom: 12px;
+    gap: 14px;
   }
 
-  &__link {
-    display: inline-flex;
+  &__badge {
+    display: flex;
+    flex: 0 0 48px;
     align-items: center;
-    min-height: 36px;
+    justify-content: center;
+    height: 48px;
+    border-radius: 14px;
+    background: var(--programme);
+    color: #ffffff;
+    font-size: 15px;
+    font-weight: 700;
+  }
+
+  &__name {
+    flex: 1;
+    min-width: 0;
+
+    span {
+      font-size: 14px;
+      color: $muted;
+    }
   }
 
   &__stats {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 8px;
+    gap: 12px;
 
     div {
       display: flex;
       flex-direction: column;
-      padding: 10px;
-      border-radius: 6px;
-      background: $background;
+      padding: 16px;
+      border-radius: 14px;
+      background: var(--programme-tint);
     }
 
     strong {
-      font-size: 1.25rem;
+      font-size: 30px;
+      font-weight: 700;
+      line-height: 1;
+      color: var(--programme);
     }
 
     span {
-      color: $muted;
-      font-size: 0.75rem;
+      margin-top: 6px;
+      font-size: 14px;
+      color: #3d4744;
     }
+  }
+
+  &__empty {
+    margin: 0;
+    padding: 12px 14px;
+    border-radius: 12px;
+    background: $background;
+    font-size: 14px;
+    color: #3d4744;
   }
 }
 
-.admin-bars {
+.overview-programme__manage {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+  white-space: nowrap;
+
+  svg {
+    fill: currentColor;
+  }
+}
+
+.overview-section-label {
   margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: $muted;
+}
+
+.overview-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: -6px 0 0;
   padding: 0;
   list-style: none;
 
   li {
-    display: grid;
-    grid-template-columns: minmax(0, 11rem) 1fr 2rem;
-    gap: 10px;
+    display: flex;
     align-items: center;
-    padding: 4px 0;
-    font-size: 0.875rem;
+    gap: 12px;
+
+    a {
+      flex: 0 0 190px;
+      font-size: 15px;
+    }
   }
 
   &__track {
-    height: 8px;
-    border-radius: 4px;
-    background: $background;
+    flex: 1;
+    height: 10px;
+    border-radius: 999px;
+    background: #eef1f0;
     overflow: hidden;
   }
 
   &__fill {
     display: block;
     height: 100%;
-    background: $primary;
+    border-radius: 999px;
+    background: var(--programme);
   }
 
   &__count {
+    flex: 0 0 24px;
+    font-weight: 600;
     text-align: right;
   }
 }
 
-.admin-list {
+.overview-panel__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+
+.overview-attention {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  &__item {
+    // High: orange. Medium: amber. Low: blue.
+    --tone: #{$primary};
+    --tone-bg: #eef3ff;
+    --tone-text: #34415e;
+
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 18px;
+    border-radius: 16px;
+    background: var(--tone-bg);
+
+    &--high {
+      --tone: #b45309;
+      --tone-bg: #fff4e5;
+      --tone-text: #5f4a2b;
+    }
+
+    &--medium {
+      --tone: #a16207;
+      --tone-bg: #fdf7e3;
+      --tone-text: #5a4a1c;
+    }
+  }
+
+  &__icon {
+    display: flex;
+    flex: 0 0 44px;
+    align-items: center;
+    justify-content: center;
+    height: 44px;
+    border-radius: 12px;
+    background: var(--tone);
+    color: #ffffff;
+
+    svg {
+      fill: #ffffff;
+    }
+  }
+
+  &__text {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+    line-height: 1.35;
+
+    span {
+      font-size: 14px;
+      color: var(--tone-text);
+    }
+  }
+}
+
+.platform--sidebar .platform__content .overview-attention__action {
+  flex-shrink: 0;
+  padding: 10px 16px;
+  border-radius: 10px;
+  background: var(--tone);
+  color: #ffffff;
+  font-weight: 600;
+
+  &:hover {
+    color: #ffffff;
+    filter: brightness(0.92);
+  }
+}
+
+.overview-activity {
+  display: flex;
+  flex-direction: column;
   margin: 0;
   padding: 0;
   list-style: none;
 
   li {
     display: flex;
-    gap: 10px;
-    padding: 10px 0;
-    border-top: 1px solid $border;
+    gap: 14px;
+    padding: 12px 0;
   }
 
-  &__detail {
+  &__who {
+    display: flex;
+    flex: 0 0 36px;
+    align-items: center;
+    justify-content: center;
+    height: 36px;
+    border-radius: 50%;
+    background: $primary;
+    color: #ffffff;
+    font-size: 13px;
+    font-weight: 600;
+  }
+
+  &__text {
+    display: block;
+    font-size: 15px;
+  }
+
+  &__meta {
     display: block;
     margin-top: 2px;
+    font-size: 13px;
     color: $muted;
-    font-size: 0.8125rem;
   }
 }
 
-.admin-dot {
-  flex: 0 0 8px;
-  height: 8px;
-  margin-top: 7px;
-  border-radius: 4px;
+.platform--sidebar .platform__content .overview-hero__add {
+  color: $primary;
 
-  &--high {
-    background: #da1e28;
+  &:hover {
+    color: #1e40af;
+  }
+}
+
+@media (max-width: 41.99rem) {
+  .overview-hero {
+    padding: 24px 20px;
+
+    &__title {
+      font-size: 26px;
+    }
   }
 
-  &--medium {
-    background: #f1c21b;
+  .overview-programme,
+  .overview-panel {
+    padding: 20px;
   }
 
-  &--low {
-    background: #8d8d8d;
+  .overview-bars li a {
+    flex-basis: 140px;
+  }
+
+  .overview-hero__figures {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+
+  .overview-figure {
+    padding: 16px;
+
+    &__value {
+      font-size: 36px;
+    }
+  }
+
+  .overview-programme__head {
+    flex-wrap: wrap;
+  }
+
+  // On a phone the link goes on its own line under the name.
+  .overview-programme__head .overview-programme__manage {
+    flex-basis: 100%;
+  }
+
+  .overview-attention__item {
+    flex-wrap: wrap;
+  }
+
+  // The message takes the full width beside its icon; the button goes underneath.
+  .overview-attention__text {
+    flex-basis: calc(100% - 60px);
+  }
+
+  .platform--sidebar .platform__content .overview-attention__action {
+    margin-left: 60px;
   }
 }
 
