@@ -1,6 +1,6 @@
 import { useState, type ComponentType } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router';
-import { Button, InlineNotification, Theme } from '@carbon/react';
+import { InlineNotification, Theme } from '@carbon/react';
 import { ArrowLeft, ChevronDown, Dashboard, Education, Hospital, Logout, Settings } from '@carbon/icons-react';
 import { rolesPath, usersPath } from '../utils/adminPaths';
 import { useAuth } from '../../auth/hooks/useAuth';
@@ -113,14 +113,19 @@ function PlatformLayout() {
         <div className="admin-sidebar__foot">
           {/* Back only for someone with a programme to go back to. */}
           {canSwitchProgramme && (
-            <Link to="/" className="platform__back">
-              <ArrowLeft size={16} aria-hidden="true" /> Programmes
+            <Link to="/" className="admin-sidebar__action">
+              <ArrowLeft size={20} aria-hidden="true" /> Programmes
             </Link>
           )}
-          {me && <p className="admin-sidebar__me">Signed in as {me}</p>}
-          <Button kind="ghost" size="sm" renderIcon={Logout} onClick={() => void signOut('You are signed out.')}>
-            Sign out
-          </Button>
+          <button type="button" className="admin-sidebar__action" onClick={() => void signOut('You are signed out.')}>
+            <Logout size={20} aria-hidden="true" /> Sign out
+          </button>
+          {me && (
+            <div className="admin-sidebar__person">
+              <p className="admin-sidebar__person-name">{me}</p>
+              {allowed && <p className="admin-sidebar__person-role">System Administrator</p>}
+            </div>
+          )}
         </div>
       </nav>
       <main className="platform__content">
