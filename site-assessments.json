@@ -8062,6 +8062,186 @@
       "createdAt": "2026-11-27T09:08:42.617Z",
       "updatedAt": "2026-11-27T09:08:42.617Z",
       "completedAt": null
+    },
+    {
+      "id": "r-5dmN1oi70",
+      "facilityId": "facility-burnt-forest-sub-county-hospital",
+      "mentorId": null,
+      "templateId": "emonc-mentorship-assessment-tool-v1",
+      "templateVersion": "1.0.0",
+      "assessmentDate": "2026-12-04",
+      "status": "draft",
+      "sections": [
+        {
+          "sectionId": "facility-profile",
+          "answers": {},
+          "notes": ""
+        },
+        {
+          "sectionId": "human-resources",
+          "answers": {},
+          "notes": ""
+        },
+        {
+          "sectionId": "equipment-and-supplies",
+          "answers": {},
+          "notes": ""
+        },
+        {
+          "sectionId": "referral",
+          "answers": {},
+          "notes": ""
+        },
+        {
+          "sectionId": "drugs",
+          "answers": {},
+          "notes": ""
+        },
+        {
+          "sectionId": "other-essential-services",
+          "answers": {},
+          "notes": ""
+        },
+        {
+          "sectionId": "signal-function-capacity",
+          "answers": {},
+          "notes": ""
+        },
+        {
+          "sectionId": "mentorship-process",
+          "answers": {},
+          "notes": ""
+        },
+        {
+          "sectionId": "data",
+          "answers": {},
+          "notes": ""
+        },
+        {
+          "sectionId": "infection-prevention-control",
+          "answers": {},
+          "notes": ""
+        },
+        {
+          "sectionId": "exit-questionnaire",
+          "answers": {},
+          "notes": ""
+        },
+        {
+          "sectionId": "mpdsr-source",
+          "answers": {},
+          "notes": ""
+        },
+        {
+          "sectionId": "quality-improvement",
+          "answers": {},
+          "notes": ""
+        }
+      ],
+      "analysis": {
+        "strengths": "",
+        "gaps": "",
+        "recommendations": "",
+        "overallNotes": ""
+      },
+      "findings": [],
+      "scoreSummary": {
+        "facility-profile": {
+          "pointsObtained": 0,
+          "maximumPoints": 0,
+          "percentage": null,
+          "answered": 0,
+          "unanswered": 5
+        },
+        "human-resources": {
+          "pointsObtained": 0,
+          "maximumPoints": 0,
+          "percentage": null,
+          "answered": 0,
+          "unanswered": 13
+        },
+        "equipment-and-supplies": {
+          "pointsObtained": 0,
+          "maximumPoints": 0,
+          "percentage": null,
+          "answered": 0,
+          "unanswered": 32
+        },
+        "referral": {
+          "pointsObtained": 0,
+          "maximumPoints": 0,
+          "percentage": null,
+          "answered": 0,
+          "unanswered": 4
+        },
+        "drugs": {
+          "pointsObtained": 0,
+          "maximumPoints": 0,
+          "percentage": null,
+          "answered": 0,
+          "unanswered": 18
+        },
+        "other-essential-services": {
+          "pointsObtained": 0,
+          "maximumPoints": 0,
+          "percentage": null,
+          "answered": 0,
+          "unanswered": 4
+        },
+        "signal-function-capacity": {
+          "pointsObtained": 0,
+          "maximumPoints": 0,
+          "percentage": null,
+          "answered": 0,
+          "unanswered": 12
+        },
+        "mentorship-process": {
+          "pointsObtained": 0,
+          "maximumPoints": 0,
+          "percentage": null,
+          "answered": 0,
+          "unanswered": 5
+        },
+        "data": {
+          "pointsObtained": 0,
+          "maximumPoints": 0,
+          "percentage": null,
+          "answered": 0,
+          "unanswered": 10
+        },
+        "infection-prevention-control": {
+          "pointsObtained": 0,
+          "maximumPoints": 0,
+          "percentage": null,
+          "answered": 0,
+          "unanswered": 5
+        },
+        "exit-questionnaire": {
+          "pointsObtained": 0,
+          "maximumPoints": 0,
+          "percentage": null,
+          "answered": 0,
+          "unanswered": 5
+        },
+        "mpdsr-source": {
+          "pointsObtained": 0,
+          "maximumPoints": 0,
+          "percentage": null,
+          "answered": 0,
+          "unanswered": 0
+        },
+        "quality-improvement": {
+          "pointsObtained": 0,
+          "maximumPoints": 0,
+          "percentage": null,
+          "answered": 0,
+          "unanswered": 5
+        }
+      },
+      "overallSummary": null,
+      "createdAt": "2026-12-04T06:30:05.385Z",
+      "updatedAt": "2026-12-04T06:30:05.385Z",
+      "completedAt": null
     }
   ],
   "findings": [],

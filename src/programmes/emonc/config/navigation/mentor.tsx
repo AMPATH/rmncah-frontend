@@ -23,8 +23,13 @@ export const mentorNavigation: RoleNavigation = {
           path: '/mentor/overview',
           icon: <Dashboard size={20} />,
         },
+      ],
+    },
+    {
+      label: 'COHORT MANAGEMENT',
+      items: [
         {
-          label: 'My cohorts',
+          label: 'My Cohorts',
           path: '/mentor/cohorts',
           icon: <Events size={20} />,
         },
@@ -34,12 +39,17 @@ export const mentorNavigation: RoleNavigation = {
           icon: <UserMultiple size={20} />,
         },
         {
-          label: 'Learning plan',
+          label: 'Cohort Learning Plans',
           path: '/mentor/learning-plan',
           icon: <DocumentTasks size={20} />,
         },
+      ],
+    },
+    {
+      label: 'ASSESSMENT & QUALITY',
+      items: [
         {
-          label: 'Assessments',
+          label: 'Mentee Assessments',
           path: '/mentor/assessments',
           icon: <Certificate size={20} />,
         },
@@ -48,18 +58,23 @@ export const mentorNavigation: RoleNavigation = {
           path: '/mentor/facility-assessments',
           icon: <DocumentTasks size={20} />,
         },
+      ],
+    },
+    {
+      label: 'REPORTING & SUPPORT',
+      items: [
         {
-          label: 'Resources',
-          path: '/mentor/resources',
-          icon: <FolderOpen size={20} />,
-        },
-        {
-          label: 'Cohort submissions',
+          label: 'Cohort Reports & Submissions',
           path: '/mentor/cohort-submissions',
           icon: <ChartLine size={20} />,
         },
         {
-          label: 'Feedback',
+          label: 'Learning Resources',
+          path: '/mentor/resources',
+          icon: <FolderOpen size={20} />,
+        },
+        {
+          label: 'Feedback & Support',
           path: '/mentor/feedback',
           icon: <Chat size={20} />,
         },

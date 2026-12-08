@@ -7,13 +7,15 @@ import {
 import { Button } from '@carbon/react'
 
 interface AssessmentFollowUpProps {
-  openFindings: number
+  openFindings: number | null
   onNavigate: (path: string) => void
+  unavailable?: boolean
 }
 
 function AssessmentFollowUp({
   openFindings,
   onNavigate,
+  unavailable = false,
 }: AssessmentFollowUpProps) {
   return (
     <section className="county-panel county-follow-up">
@@ -29,10 +31,14 @@ function AssessmentFollowUp({
       </div>
 
       <div className="county-follow-up__metric">
-        <strong>{openFindings}</strong>
+        <strong>{unavailable || openFindings === null ? '—' : openFindings}</strong>
         <div>
           <span>Open findings</span>
-          <small>Requiring follow-up</small>
+          <small>
+            {unavailable
+              ? 'Finding summary data is not available from the dashboard API.'
+              : 'Requiring follow-up'}
+          </small>
         </div>
       </div>
 

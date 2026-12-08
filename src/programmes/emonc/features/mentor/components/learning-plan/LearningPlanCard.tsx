@@ -1,28 +1,44 @@
 
 import { Button, Tag } from '@carbon/react'
-import type { MentorLearningPlan } from '../../types/mentor.types.ts'
+
+import type { MentorApiLearningPlan } from '../../types/mentor.types.ts'
+
 import LearningPlanModuleList from './LearningPlanModuleList'
 import LearningPlanSessions from './LearningPlanSessions'
 
 interface LearningPlanCardProps {
-  plan: MentorLearningPlan
+  plan: MentorApiLearningPlan
   expanded: boolean
   onToggle: () => void
 }
 
 function getPlanTagType(
-  status: MentorLearningPlan['status'],
+  status: MentorApiLearningPlan['status'],
 ): 'gray' | 'blue' | 'green' | 'red' {
   switch (status) {
     case 'Completed':
       return 'green'
     case 'In Progress':
       return 'blue'
-    case 'Needs Attention':
+    case 'Cancelled':
       return 'red'
     default:
       return 'gray'
   }
+}
+
+function formatDate(value: string): string {
+  if (!value) return 'Not specified'
+
+  const date = new Date(`${value}T00:00:00`)
+
+  if (Number.isNaN(date.getTime())) return value
+
+  return new Intl.DateTimeFormat(undefined, {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  }).format(date)
 }
 
 function LearningPlanCard({
@@ -30,14 +46,7 @@ function LearningPlanCard({
   expanded,
   onToggle,
 }: LearningPlanCardProps) {
-  const completedModules = plan.modules.filter(
-    (module) => module.status === 'Completed',
-  ).length
-
-  const progress =
-    plan.modules.length > 0
-      ? Math.round((completedModules / plan.modules.length) * 100)
-      : 0
+  const progress = plan.averageMenteeProgress
 
   return (
     <article className="learning-plan-card">
@@ -59,37 +68,61 @@ function LearningPlanCard({
           <span>
             <strong>Cohort:</strong> {plan.cohortName}
           </span>
+
           <span>
             <strong>Facility:</strong> {plan.facility}
           </span>
+
           <span>
-            <strong>Period:</strong> {plan.startDate} – {plan.endDate}
+            <strong>Period:</strong>{' '}
+            {formatDate(plan.startDate)} – {formatDate(plan.endDate)}
+          </span>
+
+          <span>
+            <strong>Active mentees:</strong>{' '}
+            {plan.menteesCount === null || plan.menteesCount === undefined
+              ? 'Unavailable'
+              : plan.menteesCount}
           </span>
         </div>
 
         <div className="learning-plan-card__progress">
           <div>
-            <span>Completed modules</span>
+            <span>Average mentee learning progress</span>
+
             <strong>
-              {completedModules}/{plan.modules.length}
+              {progress === null || progress === undefined
+                ? 'Unavailable'
+                : `${progress}%`}
             </strong>
           </div>
 
-          <div
-            className="learning-plan-card__progress-track"
-            role="progressbar"
-            aria-valuenow={progress}
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-label={`${plan.title} completed modules`}
-          >
-            <span style={{ width: `${progress}%` }} />
-          </div>
+          {progress !== null && progress !== undefined ? (
+            <div
+              className="learning-plan-card__progress-track"
+              role="progressbar"
+              aria-valuenow={progress}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-label={`${plan.title} average mentee learning progress`}
+            >
+              <span
+                style={{
+                  width: `${Math.max(0, Math.min(100, progress))}%`,
+                }}
+              />
+            </div>
+          ) : (
+            <p className="learning-plan-card__progress-unavailable">
+              No progress figure is currently available from the backend.
+            </p>
+          )}
         </div>
 
         <div className="learning-plan-card__footer">
           <span>
-            {plan.sessions.length} scheduled sessions
+            {plan.modules.length} assigned modules · {plan.sessions.length}{' '}
+            training sessions
           </span>
 
           <Button
@@ -105,8 +138,15 @@ function LearningPlanCard({
 
       {expanded && (
         <div className="learning-plan-card__details">
-          <LearningPlanModuleList modules={plan.modules} />
-          <LearningPlanSessions sessions={plan.sessions} />
+          <LearningPlanModuleList
+            modules={plan.modules}
+            available={plan.modulesAvailable !== false}
+          />
+
+          <LearningPlanSessions
+            sessions={plan.sessions}
+            available={plan.sessionsAvailable !== false}
+          />
         </div>
       )}
     </article>

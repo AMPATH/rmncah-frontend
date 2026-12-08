@@ -1,59 +1,4 @@
 
-export interface MentorStatistic {
-  id: string
-  label: string
-  value: number
-  description: string
-}
-
-export interface CohortProgressItem {
-  id: string
-  name: string
-  facility: string
-  menteesCount: number
-  completedCount: number
-  inProgressCount: number
-  needsSupportCount: number
-  progress: number
-}
-
-export interface UpcomingSession {
-  id: string
-  title: string
-  cohort: string
-  facility: string
-  date: string
-  time: string
-  sessionType: 'Theory' | 'Practical' | 'Assessment' | 'Coaching'
-  location: string
-}
-
-export interface MenteeAttentionItem {
-  id: string
-  name: string
-  cohort: string
-  facility: string
-  issue: string
-  priority: 'High' | 'Medium' | 'Low'
-  lastActivity: string
-}
-
-export interface MentorActivity {
-  id: string
-  description: string
-  target: string
-  timestamp: string
-  type: 'assessment' | 'training' | 'cohort' | 'mentee' | 'submission'
-}
-
-export interface MentorDashboardData {
-  statistics: MentorStatistic[]
-  cohorts: CohortProgressItem[]
-  upcomingSessions: UpcomingSession[]
-  menteesNeedingAttention: MenteeAttentionItem[]
-  recentActivities: MentorActivity[]
-}
-
 /**
  * Mentor My Cohorts
  */
@@ -104,13 +49,17 @@ export interface MenteeSummaryItem {
 }
 
 /**
- * Mentor Learning Plan
+ * Mentor Learning Plans — legacy/demo data contract.
+ *
+ * Retained for compatibility with existing EmONC seed data.
+ * Do not use these types for backend API response mapping.
  */
 export type LearningPlanStatus =
   | 'Not Started'
   | 'In Progress'
   | 'Completed'
   | 'Needs Attention'
+  | 'Paused'
 
 export type LearningModuleStatus =
   | 'Not Started'
@@ -169,6 +118,96 @@ export interface LearningPlanSummary {
 }
 
 /**
+ * Mentor Learning Plans — backend API contract.
+ *
+ * Represents actual cohort assignments, curriculum modules and sections,
+ * training sessions, and progress returned by the backend.
+ *
+ * The current mentor progress API does not supply completed curriculum
+ * sections or competency results. Those values are therefore not included
+ * as required fields and must not be fabricated by the frontend.
+ */
+export type MentorApiLearningPlanStatus =
+  | 'Not Started'
+  | 'In Progress'
+  | 'Paused'
+  | 'Completed'
+  | 'Cancelled'
+
+export type MentorApiLearningModuleStatus =
+  | 'Not Started'
+  | 'In Progress'
+  | 'Completed'
+  | 'Needs Support'
+
+export type MentorApiLearningSessionType =
+  | 'Theory'
+  | 'Practical'
+  | 'Combined'
+
+export type MentorApiLearningSessionStatus =
+  | 'Scheduled'
+  | 'In Progress'
+  | 'Completed'
+  | 'Postponed'
+  | 'Cancelled'
+
+export interface MentorApiLearningPlanModule {
+  id: string
+  title: string
+  description: string
+  sectionsCount: number
+}
+
+export interface MentorApiLearningPlanSession {
+  id: string
+  title: string
+  moduleTitle: string
+  sessionType: MentorApiLearningSessionType
+  scheduledDate: string
+  startTime: string
+  endTime: string
+  location: string | null
+  status: MentorApiLearningSessionStatus
+}
+
+export interface MentorApiLearningPlan {
+  id: string
+  title: string
+  cohortId: string
+  cohortName: string
+  facility: string
+  startDate: string
+  endDate: string
+  status: MentorApiLearningPlanStatus
+  modules: MentorApiLearningPlanModule[]
+  sessions: MentorApiLearningPlanSession[]
+  description: string
+
+  /**
+   * Calculated from actual mentee progress records.
+   * Null or undefined means progress is unavailable, not zero.
+   */
+  averageMenteeProgress?: number | null
+
+  /**
+   * Number of mentees associated with the cohort, when available.
+   */
+  menteesCount?: number | null
+
+  /**
+   * Number of progress records used in the progress calculation.
+   */
+  progressRecordsCount?: number
+
+  /**
+   * Whether the corresponding backend data was retrieved successfully.
+   */
+  modulesAvailable?: boolean
+  sessionsAvailable?: boolean
+}
+
+/**
  * Mentor Assessments
  */
 export type MentorAssessmentType =
@@ -217,11 +256,9 @@ export interface MentorAssessmentFormValues {
   followUpRequired: boolean
 }
 
-
 /**
  * Mentor Cohort Submissions
  */
-
 export type CohortSubmissionStatus =
   | 'Not Ready'
   | 'Draft'
@@ -247,4 +284,32 @@ export interface MentorCohortSubmission {
   reviewedAt: string | null
   reviewer: string | null
   reviewFeedback: string
+}
+
+/**
+ * Mentee identity and cohort associations returned by the backend.
+ *
+ * Learning and competency metrics are intentionally excluded.
+ */
+export interface MentorAssignedMentee {
+  id: string
+  name: string
+  email: string
+  cohortNames: string[]
+  facilityNames: string[]
+}
+
+/**
+ * Learning material joined to its published curriculum module and section.
+ */
+export interface MentorLearningResource {
+  id: string
+  title: string
+  description: string
+  type: 'E-book' | 'Slides' | 'Video'
+  moduleTitle: string
+  sectionTitle?: string
+  fileName: string
+  fileSize: string
+  resourceUrl: string
 }

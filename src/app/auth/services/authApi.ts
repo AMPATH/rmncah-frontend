@@ -1,4 +1,3 @@
-
 import { clearTokens, getAccessToken, getRefreshToken, saveTokens } from './authSession';
 import { serverUnreachable, UNREACHABLE_MESSAGE } from '../utils/serverReach';
 
@@ -87,11 +86,15 @@ interface MyAccess {
 
 export class AuthError extends Error {
   status: number;
+  // CHANGED 1 of 3: keeps the backend's full response body.
+  responseBody?: unknown;
 
-  constructor(status: number, message: string) {
+  // CHANGED 1 of 3: new optional third argument.
+  constructor(status: number, message: string, responseBody?: unknown) {
     super(message);
     this.name = 'AuthError';
     this.status = status;
+    this.responseBody = responseBody;
   }
 }
 
@@ -111,6 +114,8 @@ type ApiResponse<T> = {
   meta?: Envelope<T>['meta'];
   message?: string;
   details?: string[];
+  // CHANGED 2 of 3: sent by the backend when a submit is rejected.
+  incompleteSections?: unknown;
 };
 
 // Calls the backend and returns its whole response envelope.
@@ -165,7 +170,8 @@ async function callFull<T>(
           body.message ??
           `Request failed (${response.status})`;
 
-    throw new AuthError(response.status, message);
+    // CHANGED 3 of 3: pass the body so callers can read incompleteSections.
+    throw new AuthError(response.status, message, body);
   }
 
   return {

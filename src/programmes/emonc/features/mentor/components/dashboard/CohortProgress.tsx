@@ -1,7 +1,8 @@
-import type { CohortProgressItem } from '../../types/mentor.types.ts'
+
+import type { MentorDashboardCohort } from '../../services/mentor-dashboard.service.ts'
 
 interface CohortProgressProps {
-  cohorts: CohortProgressItem[]
+  cohorts: MentorDashboardCohort[]
 }
 
 function CohortProgress({ cohorts }: CohortProgressProps) {
@@ -10,7 +11,7 @@ function CohortProgress({ cohorts }: CohortProgressProps) {
       <div className="mentor-panel__heading">
         <div>
           <h2>Cohort progress</h2>
-          <p>Training and competency progress across your cohorts.</p>
+          <p>Learning progress across your active cohorts.</p>
         </div>
 
         <span className="mentor-panel__count">
@@ -29,47 +30,55 @@ function CohortProgress({ cohorts }: CohortProgressProps) {
               <div className="mentor-cohort__top">
                 <div>
                   <h3>{cohort.name}</h3>
-                  <span>{cohort.facility}</span>
+                  <span>
+                    {cohort.facility ?? 'Facility not available'}
+                  </span>
                 </div>
 
-                <strong>{cohort.progress}%</strong>
+                <strong>
+                  {cohort.progress === null
+                    ? '—'
+                    : `${cohort.progress}%`}
+                </strong>
               </div>
 
-              <div
-                className="mentor-progress"
-                role="progressbar"
-                aria-label={`${cohort.name} progress`}
-                aria-valuemin={0}
-                aria-valuemax={100}
-                aria-valuenow={cohort.progress}
-              >
+              {cohort.progress !== null && (
                 <div
-                  className="mentor-progress__fill"
-                  style={{
-                    width: `${Math.min(
-                      100,
-                      Math.max(0, cohort.progress),
-                    )}%`,
-                  }}
-                />
-              </div>
+                  className="mentor-progress"
+                  role="progressbar"
+                  aria-label={`${cohort.name} learning progress`}
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  aria-valuenow={cohort.progress}
+                >
+                  <div
+                    className="mentor-progress__fill"
+                    style={{
+                      width: `${Math.min(
+                        100,
+                        Math.max(0, cohort.progress),
+                      )}%`,
+                    }}
+                  />
+                </div>
+              )}
 
               <div className="mentor-cohort__summary">
                 <span>
-                  <strong>{cohort.completedCount}</strong> completed
+                  <strong>{cohort.completedCount ?? '—'}</strong>{' '}
+                  mentee-module assignments completed
                 </span>
 
                 <span>
-                  <strong>{cohort.inProgressCount}</strong> in progress
-                </span>
-
-                <span>
-                  <strong>{cohort.needsSupportCount}</strong> need support
+                  <strong>{cohort.inProgressCount ?? '—'}</strong>{' '}
+                  mentee-module assignments in progress
                 </span>
               </div>
 
               <div className="mentor-cohort__footer">
-                {cohort.menteesCount} mentees
+                {cohort.menteesCount === null
+                  ? 'Mentee count unavailable'
+                  : `${cohort.menteesCount} mentees`}
               </div>
             </article>
           ))}

@@ -1,14 +1,14 @@
-
 import { useMemo, useState } from 'react'
+import { Button } from '@carbon/react'
+
+import { useCurriculum } from '../../../data/providers/CurriculumContext'
 
 import ResourceSummary from '../components/resources/ResourceSummary'
 import ResourceFilters from '../components/resources/ResourceFilters'
 import ResourceList from '../components/resources/ResourceList'
-import ResourceDetails from '../../../components/resources/ResourceDetails'
+import MentorResourceDetails from '../components/resources/MentorResourceDetails'
 
-import { learningResourcesData } from '../../../data/resources/learningResourcesData'
-
-import type { LearningResource } from '../../../data/models/learning-resource.types.ts'
+import type { MentorLearningResource } from '../types/mentor.types'
 
 import '../styles/mentor-resources.scss'
 
@@ -16,35 +16,76 @@ interface ResourcesPageProps {
   title: string
 }
 
-export default function ResourcesPage({
-  title,
-}: ResourcesPageProps) {
+export default function ResourcesPage({ title }: ResourcesPageProps) {
+  const {
+    modules,
+    sections,
+    materials,
+    loading,
+    error,
+    refresh,
+  } = useCurriculum()
+
   const [searchTerm, setSearchTerm] = useState('')
   const [selectedModule, setSelectedModule] = useState('All modules')
   const [selectedType, setSelectedType] = useState('All types')
   const [selectedResource, setSelectedResource] =
-    useState<LearningResource | null>(null)
+    useState<MentorLearningResource | null>(null)
+
+  const publishedResources = useMemo(() => {
+    const publishedModules = modules.filter(
+      (module) => module.status === 'Published',
+    )
+    const publishedModuleIds = new Set(
+      publishedModules.map((module) => module.id),
+    )
+    const moduleById = new Map(
+      publishedModules.map((module) => [module.id, module]),
+    )
+    const sectionById = new Map(
+      sections.map((section) => [section.id, section]),
+    )
+
+    return materials
+      .filter((material) => publishedModuleIds.has(material.moduleId))
+      .map((material): MentorLearningResource => {
+        const module = moduleById.get(material.moduleId)
+        const section = sectionById.get(material.sectionId)
+
+        return {
+          id: material.id,
+          title: material.title,
+          description: material.description,
+          type: material.type,
+          moduleTitle: module?.title ?? '',
+          sectionTitle: section?.title,
+          fileName: material.fileName,
+          fileSize: material.fileSize,
+          resourceUrl: material.resourceUrl,
+        }
+      })
+  }, [modules, sections, materials])
 
   const moduleOptions = useMemo(
     () =>
       Array.from(
-        new Set(
-          learningResourcesData.map((resource) => resource.moduleTitle),
-        ),
-      ).sort(),
-    [],
+        new Set(publishedResources.map((resource) => resource.moduleTitle)),
+      )
+        .filter(Boolean)
+        .sort(),
+    [publishedResources],
   )
 
   const filteredResources = useMemo(() => {
     const normalizedSearch = searchTerm.trim().toLowerCase()
 
-    return learningResourcesData.filter((resource) => {
+    return publishedResources.filter((resource) => {
       const matchesSearch =
         normalizedSearch === '' ||
         resource.title.toLowerCase().includes(normalizedSearch) ||
         resource.description.toLowerCase().includes(normalizedSearch) ||
         resource.moduleTitle.toLowerCase().includes(normalizedSearch) ||
-        resource.sectionTitle.toLowerCase().includes(normalizedSearch)
+        (resource.sectionTitle ?? '').toLowerCase().includes(normalizedSearch)
 
       const matchesModule =
         selectedModule === 'All modules' ||
@@ -56,20 +97,12 @@ export default function ResourcesPage({
 
       return matchesSearch && matchesModule && matchesType
     })
-  }, [searchTerm, selectedModule, selectedType])
+  }, [publishedResources, searchTerm, selectedModule, selectedType])
 
-  function handleClearFilters() {
+  function clearFilters() {
     setSearchTerm('')
     setSelectedModule('All modules')
     setSelectedType('All types')
-  }
-
-  function handleViewResource(resource: LearningResource) {
-    setSelectedResource(resource)
-  }
-
-  function handleCloseDetails() {
-    setSelectedResource(null)
   }
 
   return (
@@ -87,42 +120,66 @@ export default function ResourcesPage({
             training sessions and mentee development.
           </p>
         </div>
+
       </div>
 
-      <ResourceSummary resources={learningResourcesData} />
-
-      <section className="resource-directory">
-        <div className="resource-directory__header">
-          <div>
-            <h2>Learning resource library</h2>
-            <p>
-              Browse learning materials published for your training
-              modules.
-            </p>
-          </div>
-
-          <span className="resource-directory__count">
-            {filteredResources.length}{' '}
-            {filteredResources.length === 1 ? 'resource' : 'resources'}
-          </span>
+      {error && (
+        <div className="mentor-resources__feedback" role="alert">
+          <p>{error}</p>
+          <Button
+            kind="tertiary"
+            size="sm"
+            onClick={() => void refresh()}
+          >
+            Retry
+          </Button>
         </div>
+      )}
 
-        <ResourceFilters
-          searchTerm={searchTerm}
-          selectedModule={selectedModule}
-          selectedType={selectedType}
-          moduleOptions={moduleOptions}
-          onSearchChange={setSearchTerm}
-          onModuleChange={setSelectedModule}
-          onTypeChange={setSelectedType}
-          onClear={handleClearFilters}
-        />
+      {!loading && !error && (
+        <>
+          <ResourceSummary resources={publishedResources} />
 
-        <ResourceList
-          resources={filteredResources}
-          onView={handleViewResource}
-        />
-      </section>
+          <section className="resource-directory">
+            <div className="resource-directory__header">
+              <div>
+                <h2>Learning resource library</h2>
+                <p>
+                  Browse learning materials published for your training
+                  modules.
+                </p>
+              </div>
+
+              <span className="resource-directory__count">
+                {filteredResources.length}{' '}
+                {filteredResources.length === 1 ? 'resource' : 'resources'}
+              </span>
+            </div>
+
+            <ResourceFilters
+              searchTerm={searchTerm}
+              selectedModule={selectedModule}
+              selectedType={selectedType}
+              moduleOptions={moduleOptions}
+              onSearchChange={setSearchTerm}
+              onModuleChange={setSelectedModule}
+              onTypeChange={setSelectedType}
+              onClear={clearFilters}
+            />
+
+            <ResourceList
+              resources={filteredResources}
+              onView={setSelectedResource}
+            />
+          </section>
+        </>
+      )}
+
+      {loading && (
+        <div className="resource-empty" aria-live="polite">
+          <p>Loading published curriculum materials...</p>
+        </div>
+      )}
 
       {selectedResource && (
         <div className="resource-details-overlay">
@@ -130,13 +187,12 @@ export default function ResourcesPage({
             type="button"
             className="resource-details-overlay__backdrop"
             aria-label="Close resource details"
-            onClick={handleCloseDetails}
+            onClick={() => setSelectedResource(null)}
           />
 
-          <ResourceDetails
-            variant="mentor"
+          <MentorResourceDetails
             resource={selectedResource}
-            onClose={handleCloseDetails}
+            onClose={() => setSelectedResource(null)}
           />
         </div>
       )}

@@ -1,14 +1,13 @@
-
-import type { LearningResource } from '../../../../data/models/learning-resource.types.ts'
+import type { MentorLearningResource } from '../../types/mentor.types'
 
 interface ResourceSummaryProps {
-  resources: LearningResource[]
+  resources: MentorLearningResource[]
 }
 
 export default function ResourceSummary({
   resources,
 }: ResourceSummaryProps) {
-  const summaryItems = [
+  const items = [
     {
       label: 'Total resources',
       value: resources.length,
@@ -32,15 +31,9 @@ export default function ResourceSummary({
   ]
 
   return (
-    <section
-      className="resource-summary"
-      aria-label="Resource summary"
-    >
-      {summaryItems.map((item) => (
-        <article
-          className="resource-summary__card"
-          key={item.label}
-        >
+    <section className="resource-summary" aria-label="Resource summary">
+      {items.map((item) => (
+        <article className="resource-summary__card" key={item.label}>
           <span>{item.label}</span>
           <strong>{item.value}</strong>
           <p>{item.description}</p>

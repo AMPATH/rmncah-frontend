@@ -6,11 +6,13 @@ import type { CohortSubmission } from '../../types/county-mentor.types.ts'
 interface CohortSubmissionsProps {
   submissions: CohortSubmission[]
   onNavigate: (path: string) => void
+  unavailable?: boolean
 }
 
 function CohortSubmissions({
   submissions,
   onNavigate,
+  unavailable = false,
 }: CohortSubmissionsProps) {
   return (
     <section className="county-panel county-submissions">
@@ -31,11 +33,20 @@ function CohortSubmissions({
         </Button>
       </div>
 
-      {submissions.length === 0 ? (
+      {unavailable ? (
         <div className="county-empty">
           <Document size={24} />
-          <strong>No submissions to review</strong>
-          <span>No cohort submissions are currently awaiting review.</span>
+          <strong>Submission data unavailable</strong>
+          <span>
+            No connected county submission-review endpoint is currently
+            available to populate this panel.
+          </span>
+        </div>
+      ) : submissions.length === 0 ? (
+        <div className="county-empty">
+          <Document size={24} />
+          <strong>No submissions reported</strong>
+          <span>No cohort submissions were returned by the data source.</span>
         </div>
       ) : (
         <div className="county-table-wrapper">

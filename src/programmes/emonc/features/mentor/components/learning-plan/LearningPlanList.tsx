@@ -1,9 +1,9 @@
 
-import type { MentorLearningPlan } from '../../types/mentor.types.ts'
+import type { MentorApiLearningPlan } from '../../types/mentor.types.ts'
 import LearningPlanCard from './LearningPlanCard'
 
 interface LearningPlanListProps {
-  plans: MentorLearningPlan[]
+  plans: MentorApiLearningPlan[]
   expandedPlanId: string | null
   onTogglePlan: (planId: string) => void
 }

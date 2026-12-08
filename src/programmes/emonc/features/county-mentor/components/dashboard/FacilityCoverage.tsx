@@ -11,9 +11,14 @@ import type { FacilityCoverageItem } from '../../types/county-mentor.types.ts'
 interface FacilityCoverageProps {
   facilities: FacilityCoverageItem[]
   onNavigate: (path: string) => void
+  unavailable?: boolean
 }
 
-function FacilityCoverage({ facilities, onNavigate }: FacilityCoverageProps) {
+function FacilityCoverage({
+  facilities,
+  onNavigate,
+  unavailable = false,
+}: FacilityCoverageProps) {
   return (
     <section className="county-panel county-facilities">
       <div className="county-panel__heading">
@@ -33,11 +38,20 @@ function FacilityCoverage({ facilities, onNavigate }: FacilityCoverageProps) {
         </Button>
       </div>
 
-      {facilities.length === 0 ? (
+      {unavailable ? (
         <div className="county-empty">
           <Hospital size={24} />
-          <strong>No facilities registered</strong>
-          <span>No facilities have been registered.</span>
+          <strong>Facility coverage unavailable</strong>
+          <span>
+            The county progress endpoint does not provide facility-level
+            coverage data.
+          </span>
+        </div>
+      ) : facilities.length === 0 ? (
+        <div className="county-empty">
+          <Hospital size={24} />
+          <strong>No facilities returned</strong>
+          <span>No facility coverage records were returned by the data source.</span>
         </div>
       ) : (
         <div className="county-facility-list">

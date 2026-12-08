@@ -1,336 +1,383 @@
-
 import type {
-  AssessmentAnswer,
-  AssessmentSourceRow,
-  AssessmentTemplate,
-  AssessmentTemplateSection,
-  YesNoPairAnswer,
-} from '../types'
+  BackendAssessmentQuestion,
+  BackendAssessmentSection,
+  BackendFacility,
+} from '../data/assessment-backend.types'
+
+type AnswerValue = unknown
+type AnswerMap = Record<string, AnswerValue>
+type Config = Record<string, unknown>
 
 interface AssessmentSectionRendererProps {
-  template: AssessmentTemplate
-  section: AssessmentTemplateSection
-  answers: Record<string, AssessmentAnswer>
-  onAnswerChange: (questionId: string, answer: AssessmentAnswer) => void
+  section: BackendAssessmentSection
+  answers: AnswerMap
+  onAnswerChange: (questionId: string, answer: AnswerValue) => void
+  facility?: BackendFacility
+  readOnly?: boolean
 }
 
-function getSourceRows(
-  template: AssessmentTemplate,
-  item: AssessmentTemplateSection['items'][number],
-): AssessmentSourceRow[] {
-  const block = template.blocks[item.source.block]
-
-  if (!block?.rows) return []
-
-  const indexes = item.source.rows ?? (
-    item.source.row === undefined ? [] : [item.source.row]
-  )
-
-  return indexes
-    .map((index) => block.rows?.[index])
-    .filter((row): row is AssessmentSourceRow => row !== undefined)
+interface Choice {
+  value: string
+  label: string
 }
 
-function getCellText(paragraphs: string[]): string {
-  return paragraphs.join(' ')
+interface ProfileGroup {
+  title: string
+  description: string
+  start: number
+  end: number
 }
 
-function isYesOption(text: string): boolean {
-  return /^\s*YES(?:\s|\[|$)/i.test(text)
+interface CompositeGroup {
+  id: string
+  title: string
+  parts: Config[]
 }
 
-function isNoOption(text: string): boolean {
-  return /^\s*NO(?:\s|\[|$)/i.test(text)
+const PROFILE_GROUPS: ProfileGroup[] = [
+  {
+    title: 'Facility classification',
+    description: 'Confirm the facility type and location details.',
+    start: 0,
+    end: 3,
+  },
+  {
+    title: 'Assessment details',
+    description: 'Record when the assessment is conducted and the period under review.',
+    start: 3,
+    end: 7,
+  },
+  {
+    title: 'Essential service information',
+    description: 'Record the availability and delivery of relevant services.',
+    start: 7,
+    end: 11,
+  },
+  {
+    title: 'Guidelines and protocols',
+    description: 'Confirm which guidelines and clinical protocols are available at the facility.',
+    start: 11,
+    end: 17,
+  },
+]
+
+function asObject(value: unknown): Config {
+  return value !== null && typeof value === 'object' && !Array.isArray(value)
+    ? value as Config
+    : {}
 }
 
-function isNumberMarker(paragraph: string): boolean {
-  return /^\s*\d+\.?\s*$/.test(paragraph)
+function asArray(value: unknown): unknown[] {
+  return Array.isArray(value) ? value : []
 }
 
-function hasQuestionText(
-  row: AssessmentSourceRow,
-  answerCellIndexes: number[],
-): boolean {
-  return row.cells.some((cell, index) => {
-    if (answerCellIndexes.includes(index)) return false
+function getChoices(value: unknown): Choice[] {
+  return asArray(value).flatMap((item): Choice[] => {
+    if (typeof item === 'string' || typeof item === 'number') {
+      return [{ value: String(item), label: String(item) }]
+    }
 
-    return cell.paragraphs.some(
-      (paragraph) =>
-        paragraph.trim().length > 0 && !isNumberMarker(paragraph),
-    )
+    const option = asObject(item)
+    const optionValue = option.value ?? option.code ?? option.id
+    const optionLabel =
+      option.label ?? option.name ?? option.title ?? optionValue
+
+    if (optionValue === undefined || optionValue === null) return []
+
+    return [{
+      value: String(optionValue),
+      label: String(optionLabel),
+    }]
   })
 }
 
-function getYesNoCells(row: AssessmentSourceRow): {
-  yesIndex: number
-  noIndex: number
-} | null {
-  const yesIndex = row.cells.findIndex((cell) =>
-    isYesOption(getCellText(cell.paragraphs)),
-  )
-
-  const noIndex = row.cells.findIndex((cell) =>
-    isNoOption(getCellText(cell.paragraphs)),
-  )
-
-  if (yesIndex === -1 || noIndex === -1) return null
-
-  return { yesIndex, noIndex }
+function getQuestionConfig(question: BackendAssessmentQuestion): Config {
+  return asObject(question.configuration)
 }
 
-function getCombinedYesNoIndexes(row: AssessmentSourceRow): number[] {
-  return row.cells.reduce<number[]>((indexes, cell, index) => {
-    const text = getCellText(cell.paragraphs)
+function getResponseType(question: BackendAssessmentQuestion): string {
+  const configuration = getQuestionConfig(question)
 
-    if (/\bYES\b/i.test(text) && /\bNO\b/i.test(text)) {
-      indexes.push(index)
+  return String(
+    configuration.responseType ?? question.type ?? '',
+  ).toUpperCase()
+}
+
+function getOptions(question: BackendAssessmentQuestion): Choice[] {
+  return getChoices(getQuestionConfig(question).options)
+}
+
+function getCompositeParts(question: BackendAssessmentQuestion): Config[] {
+  const configuration = getQuestionConfig(question)
+  const nestedConfig = asObject(configuration.config)
+
+  return asArray(nestedConfig.parts).map(asObject)
+}
+
+function getDisplayLabel(part: Config, fallback: string): string {
+  return String(part.label ?? part.title ?? part.question ?? fallback)
+}
+
+// Returns the first value that is a non-empty string, otherwise undefined.
+function readText(...values: unknown[]): string | undefined {
+  for (const value of values) {
+    if (typeof value === 'string' && value.trim() !== '') return value.trim()
+  }
+  return undefined
+}
+
+function getPartKey(part: Config, fallback: string): string {
+  return String(part.key ?? part.code ?? fallback)
+}
+
+// Looks for a group name stored on a single composite part.
+function getPartGroupLabel(part: Config): string | undefined {
+  if (part.group !== null && typeof part.group === 'object') {
+    const group = asObject(part.group)
+    return readText(group.label, group.title, group.name, group.key, group.code)
+  }
+
+  return readText(
+    part.groupLabel,
+    part.groupTitle,
+    part.groupName,
+    part.group,
+    part.groupKey,
+  )
+}
+
+// Finds the size of a block of labels that repeats through the whole list,
+// e.g. [A, B, C, A, B, C, A, B, C] -> 3. Blocks must be at least 3 long
+// so small composites (for example Day/Night pairs) are never regrouped.
+function findRepeatingBlockSize(labels: string[]): number | null {
+  const total = labels.length
+
+  for (let size = 3; size <= total / 2; size += 1) {
+    if (total % size !== 0) continue
+
+    if (labels.every((label, index) => label === labels[index % size])) {
+      return size
     }
+  }
 
-    return indexes
-  }, [])
+  return null
 }
 
-function getReasonOptions(
-  row: AssessmentSourceRow,
-  startIndex: number,
-  endIndex: number,
-): string[] {
-  return row.cells
-    .slice(startIndex, endIndex)
-    .flatMap((cell) => cell.paragraphs)
-    .filter(
-      (paragraph) =>
-        paragraph.trim().length > 0 && !isNumberMarker(paragraph),
-    )
-}
+/**
+ * Works out whether a composite question's parts belong to separate groups.
+ * It only uses information that is already in the template, in this order:
+ *   1. an explicit `config.groups` list (each group naming its part keys)
+ *   2. a group name stored on every part (label/title/name/key)
+ *   3. the part labels repeating in equal blocks (e.g. 5 labels x 3)
+ * Returns null when no grouping is found, so the question renders flat
+ * exactly as before.
+ */
+function getCompositeGroups(
+  question: BackendAssessmentQuestion,
+  parts: Config[],
+): CompositeGroup[] | null {
+  if (parts.length < 2) return null
 
-function SourceContent({
-  rows,
-  questionNumber,
-  excludedCells = [],
-}: {
-  rows: AssessmentSourceRow[]
-  questionNumber: number
-  excludedCells?: number[][]
-}) {
-  return (
-    <div className="assessment-question__source">
-      {rows.map((row, rowIndex) => {
-        const firstCell = row.cells[0]
+  const nestedConfig = asObject(getQuestionConfig(question).config)
 
-        const sourceNumber = rowIndex === 0
-          ? firstCell?.paragraphs.find(isNumberMarker)
-          : undefined
+  // 1. Explicit groups declared in the template
+  const declared = asArray(nestedConfig.groups).map(asObject)
 
-        const hasSourceNumber = Boolean(sourceNumber)
+  if (declared.length > 1) {
+    const partsByKey = new Map<string, Config>()
+    parts.forEach((part, index) => {
+      partsByKey.set(getPartKey(part, String(index)), part)
+    })
 
-        const questionCellIndex = hasSourceNumber
-          ? row.cells.findIndex(
-              (cell, index) =>
-                index > 0 &&
-                cell.paragraphs.some(
-                  (paragraph) => paragraph.trim().length > 0,
-                ),
-            )
-          : -1
+    const groups = declared.map((group, index): CompositeGroup => {
+      const keys = asArray(
+        group.parts ?? group.partKeys ?? group.fields ?? group.keys,
+      ).map((item) => {
+        if (item !== null && typeof item === 'object') {
+          const entry = asObject(item)
+          return String(entry.key ?? entry.code ?? '')
+        }
+        return String(item)
+      })
 
-        const shouldShowInlineNumber = rowIndex === 0
+      return {
+        id: `group-${index + 1}`,
+        title:
+          readText(group.label, group.title, group.name) ??
+          `Group ${index + 1}`,
+        parts: keys
+          .map((key) => partsByKey.get(key))
+          .filter((part): part is Config => part !== undefined),
+      }
+    }).filter((group) => group.parts.length > 0)
 
-        return (
-          <div
-            className={[
-              'assessment-question__source-row',
-              questionCellIndex !== -1
-                ? 'assessment-question__source-row--numbered'
-                : '',
-            ].filter(Boolean).join(' ')}
-            key={rowIndex}
-          >
-            {questionCellIndex !== -1 && (
-              <div className="assessment-question__numbered-question">
-                <span className="assessment-question__source-number">
-                  {questionNumber}.
-                </span>
+    const covered = groups.reduce((sum, group) => sum + group.parts.length, 0)
 
-                <div className="assessment-question__source-question">
-                  {row.cells[questionCellIndex].paragraphs
-                    .filter((paragraph) => paragraph.length > 0)
-                    .map((paragraph, paragraphIndex) => (
-                      <p key={paragraphIndex}>{paragraph}</p>
-                    ))}
-                </div>
-              </div>
-            )}
+    // Only trust the declared groups if every part is placed exactly once
+    if (groups.length > 1 && covered === parts.length) return groups
+  }
 
-            {row.cells.map((cell, cellIndex) => {
-              if (excludedCells[rowIndex]?.includes(cellIndex)) {
-                return null
-              }
+  // 2. A group name stored on each part
+  const partGroupLabels = parts.map(getPartGroupLabel)
 
-              if (
-                questionCellIndex !== -1 &&
-                (cellIndex === 0 || cellIndex === questionCellIndex)
-              ) {
-                return null
-              }
+  if (partGroupLabels.every((label) => label !== undefined)) {
+    const order: string[] = []
+    const buckets = new Map<string, Config[]>()
 
-              const paragraphs = cell.paragraphs.filter(
-                (paragraph) =>
-                  paragraph.length > 0 &&
-                  !(rowIndex === 0 && cellIndex === 0 && isNumberMarker(paragraph)),
-              )
+    parts.forEach((part, index) => {
+      const label = partGroupLabels[index] as string
 
-              if (paragraphs.length === 0) return null
+      if (!buckets.has(label)) {
+        buckets.set(label, [])
+        order.push(label)
+      }
+      buckets.get(label)?.push(part)
+    })
 
-              const isFirstVisibleCell =
-                rowIndex === 0 &&
-                !hasSourceNumber &&
-                shouldShowInlineNumber &&
-                cellIndex === row.cells.findIndex((candidate) =>
-                  candidate.paragraphs.some(
-                    (paragraph) => paragraph.trim().length > 0,
-                  ),
-                )
+    if (order.length > 1 && order.length < parts.length) {
+      return order.map((label, index) => ({
+        id: `group-${index + 1}`,
+        title: label,
+        parts: buckets.get(label) ?? [],
+      }))
+    }
+  }
 
-              return (
-                <div
-                  className="assessment-question__source-cell"
-                  key={cellIndex}
-                >
-                  {isFirstVisibleCell && (
-                    <span className="assessment-question__source-number">
-                      {questionNumber}.
-                    </span>
-                  )}
-
-                  {paragraphs.map((paragraph, paragraphIndex) => (
-                    <p key={paragraphIndex}>{paragraph}</p>
-                  ))}
-                </div>
-              )
-            })}
-          </div>
-        )
-      })}
-    </div>
+  // 3. Part labels that repeat in equal blocks (no group names available)
+  const labels = parts.map((part, index) =>
+    getDisplayLabel(part, getPartKey(part, String(index))).trim().toLowerCase(),
   )
+  const blockSize = findRepeatingBlockSize(labels)
+
+  if (blockSize !== null) {
+    const groupCount = parts.length / blockSize
+
+    return Array.from({ length: groupCount }, (_, index): CompositeGroup => ({
+      id: `group-${index + 1}`,
+      title: `Group ${index + 1}`,
+      parts: parts.slice(index * blockSize, (index + 1) * blockSize),
+    }))
+  }
+
+  return null
 }
 
-function EquipmentSourceContent({
-  rows,
-}: {
-  rows: AssessmentSourceRow[]
-}) {
+function isAnswered(value: unknown): boolean {
+  if (value === null || value === undefined || value === '') return false
+  if (Array.isArray(value)) return value.length > 0
+  if (typeof value === 'object') return Object.keys(value).length > 0
+  return true
+}
+
+function getInputValue(value: unknown, type: 'date' | 'time'): string {
+  if (value === null || value === undefined) return ''
+
+  const raw = String(value)
+
+  if (type === 'date') {
+    const match = raw.match(/^(\d{4}-\d{2}-\d{2})/)
+    return match?.[1] ?? raw
+  }
+
+  const match = raw.match(/(\d{2}:\d{2})/)
+  return match?.[1] ?? raw
+}
+
+function FacilityDetails({ facility }: { facility?: BackendFacility }) {
+  if (!facility) return null
+
+  const details = [
+    { label: 'Facility name', value: facility.name },
+    { label: 'MFL code', value: facility.mflCode || 'Not recorded' },
+    { label: 'Facility level', value: facility.level || 'Not recorded' },
+    { label: 'Facility type', value: facility.type || 'Not recorded' },
+    { label: 'Ownership', value: facility.ownership || 'Not recorded' },
+    { label: 'County', value: facility.subCounty?.county?.name || 'Not recorded' },
+    { label: 'Sub-county', value: facility.subCounty?.name || 'Not recorded' },
+  ]
+
   return (
-    <div className="assessment-question__equipment-source">
-      {rows.map((row, rowIndex) => {
-        const number = row.cells[0]?.paragraphs.filter(
-          (paragraph) => paragraph.length > 0,
-        ) ?? []
+    <section className="assessment-profile-details" aria-label="Selected facility details">
+      <div className="assessment-profile-details__heading">
+        <div>
+          <h3>Selected facility</h3>
+          <p>Facility details are taken from the registered facility record.</p>
+        </div>
+        <span>Facility record</span>
+      </div>
 
-        const name = row.cells[1]?.paragraphs.filter(
-          (paragraph) => paragraph.length > 0,
-        ) ?? []
-
-        const crossCheck = row.cells[8]?.paragraphs.filter(
-          (paragraph) => paragraph.length > 0,
-        ) ?? []
-
-        return (
-          <div className="assessment-question__equipment-item" key={rowIndex}>
-            <span className="assessment-question__equipment-number">
-              {number.map((paragraph, index) => (
-                <span key={index}>{paragraph}</span>
-              ))}
-            </span>
-
-            <div className="assessment-question__equipment-name">
-              {name.map((paragraph, index) => (
-                <p key={index}>{paragraph}</p>
-              ))}
-
-              {crossCheck.length > 0 && (
-                <span className="assessment-question__cross-check">
-                  <strong>Cross-check</strong>
-                  {crossCheck.map((reference, index) => (
-                    <span key={index}>{reference}</span>
-                  ))}
-                </span>
-              )}
-            </div>
+      <div className="assessment-profile-details__grid">
+        {details.map((detail) => (
+          <div className="assessment-profile-details__item" key={detail.label}>
+            <span>{detail.label}</span>
+            <strong>{detail.value}</strong>
           </div>
-        )
-      })}
-    </div>
-  )
-}
-
-function YesNoControl({
-  questionId,
-  fieldId,
-  label,
-  value,
-  onChange,
-}: {
-  questionId: string
-  fieldId: string
-  label: string
-  value: AssessmentAnswer
-  onChange: (answer: AssessmentAnswer) => void
-}) {
-  return (
-    <fieldset className="assessment-question__response">
-      <legend>{label}</legend>
-
-      <div className="assessment-question__choices">
-        {(['yes', 'no'] as const).map((option) => (
-          <label className="assessment-question__choice" key={option}>
-            <input
-              type="radio"
-              name={`answer-${questionId}-${fieldId}`}
-              value={option}
-              checked={value === option}
-              onChange={() => onChange(option)}
-            />
-            <span>{option === 'yes' ? 'Yes' : 'No'}</span>
-          </label>
         ))}
       </div>
-    </fieldset>
+    </section>
   )
 }
-
-function ReasonSelect({
-  questionId,
-  fieldId,
+function ChoiceControl({
+  id,
   label,
   options,
   value,
   onChange,
+  multiple = false,
+  readOnly = false,
 }: {
-  questionId: string
-  fieldId: string
+  id: string
   label: string
-  options: string[]
-  value: AssessmentAnswer
-  onChange: (answer: AssessmentAnswer) => void
+  options: Choice[]
+  value: unknown
+  onChange: (value: unknown) => void
+  multiple?: boolean
+  readOnly?: boolean
 }) {
-  if (options.length === 0) return null
+  if (multiple) {
+    const selected = Array.isArray(value) ? value.map(String) : []
+
+    return (
+      <fieldset className="assessment-question__response">
+        <legend>{label}</legend>
+        <div className="assessment-question__checklist">
+          {options.map((option) => (
+            <label key={option.value}>
+              <input
+                type="checkbox"
+                name={id}
+                value={option.value}
+                checked={selected.includes(option.value)}
+                disabled={readOnly}
+                onChange={(event) => {
+                  const next = event.target.checked
+                    ? [...selected, option.value]
+                    : selected.filter((item) => item !== option.value)
+
+                  onChange(next)
+                }}
+              />
+              <span>{option.label}</span>
+            </label>
+          ))}
+        </div>
+      </fieldset>
+    )
+  }
 
   return (
-    <div className="assessment-question__reason">
-      <label htmlFor={`${questionId}-${fieldId}`}>{label}</label>
-
+    <div className="assessment-question__response">
+      <label htmlFor={id}>{label}</label>
       <select
-        id={`${questionId}-${fieldId}`}
-        value={typeof value === 'string' ? value : ''}
+        id={id}
+        value={value === null || value === undefined ? '' : String(value)}
+        disabled={readOnly}
         onChange={(event) => onChange(event.target.value || null)}
       >
-        <option value="">Select a reason</option>
-
-        {options.map((option, index) => (
-          <option value={option} key={`${index}-${option}`}>
-            {option}
+        <option value="">Select an option</option>
+        {options.map((option) => (
+          <option key={option.value} value={option.value}>
+            {option.label}
           </option>
         ))}
       </select>
@@ -338,546 +385,443 @@ function ReasonSelect({
   )
 }
 
-function EquipmentResponse({
-  questionId,
-  fields,
+function YesNoControl({
+  id,
+  label,
   value,
   onChange,
+  options,
+  readOnly = false,
 }: {
-  questionId: string
-  fields: { id: string; label: string }[]
-  value: AssessmentAnswer
-  onChange: (answer: AssessmentAnswer) => void
+  id: string
+  label: string
+  value: unknown
+  onChange: (value: unknown) => void
+  options: Choice[]
+  readOnly?: boolean
 }) {
-  const current = (
-    value && typeof value === 'object' && !Array.isArray(value)
-      ? value
-      : {}
-  ) as YesNoPairAnswer
-
-  const updateField = (
-    fieldId: keyof YesNoPairAnswer,
-    answer: 'yes' | 'no',
-  ) => {
-    onChange({
-      available: current.available ?? null,
-      enoughForMonth: current.enoughForMonth ?? null,
-      [fieldId]: answer,
-    })
-  }
+  const choices = options.length > 0
+    ? options
+    : [
+        { value: 'YES', label: 'Yes' },
+        { value: 'NO', label: 'No' },
+      ]
 
   return (
-    <div className="assessment-question__paired-response">
-      {fields.map((field) => (
-        <fieldset
-          className="assessment-question__equipment-field"
-          key={field.id}
-        >
-          <legend>{field.label}</legend>
+    <fieldset className="assessment-question__response">
+      <legend>{label}</legend>
+      <div className="assessment-question__choices">
+        {choices.map((option) => {
+          const selected =
+            String(value ?? '').toUpperCase() === option.value.toUpperCase()
 
-          <div className="assessment-question__equipment-choices">
-            {(['yes', 'no'] as const).map((option) => {
-              const selected =
-                current[field.id as keyof YesNoPairAnswer] === option
+          return (
+            <label
+              className={`assessment-question__choice${selected ? ' is-selected' : ''}`}
+              key={option.value}
+            >
+              <input
+                type="radio"
+                name={id}
+                value={option.value}
+                checked={selected}
+                disabled={readOnly}
+                onChange={() => onChange(option.value)}
+              />
+              <span>{option.label}</span>
+            </label>
+          )
+        })}
+      </div>
+    </fieldset>
+  )
+}
 
-              return (
-                <label
-                  className={[
-                    'assessment-question__equipment-choice',
-                    selected ? `is-selected is-${option}` : '',
-                  ].filter(Boolean).join(' ')}
-                  key={option}
-                >
-                  <input
-                    type="radio"
-                    name={`answer-${questionId}-${field.id}`}
-                    value={option}
-                    checked={selected}
-                    onChange={() =>
-                      updateField(
-                        field.id as keyof YesNoPairAnswer,
-                        option,
-                      )
-                    }
-                  />
+function ScalarControl({
+  id,
+  label,
+  type,
+  value,
+  onChange,
+  readOnly = false,
+  helpText,
+}: {
+  id: string
+  label: string
+  type: 'text' | 'number' | 'date' | 'time'
+  value: unknown
+  onChange: (value: unknown) => void
+  readOnly?: boolean
+  helpText?: string
+}) {
+  const inputValue = type === 'date' || type === 'time'
+    ? getInputValue(value, type)
+    : value === null || value === undefined
+      ? ''
+      : String(value)
 
-                  <span>{option === 'yes' ? 'Yes' : 'No'}</span>
-                </label>
-              )
-            })}
-          </div>
-        </fieldset>
-      ))}
+  return (
+    <div className="assessment-question__response">
+      <label htmlFor={id}>{label}</label>
+      <input
+        id={id}
+        type={type}
+        value={inputValue}
+        disabled={readOnly}
+        min={type === 'number' ? 0 : undefined}
+        onChange={(event) => {
+          const raw = event.target.value
+
+          if (raw === '') {
+            onChange(null)
+          } else if (type === 'number') {
+            onChange(Number(raw))
+          } else {
+            onChange(raw)
+          }
+        }}
+      />
+      {helpText && <small>{helpText}</small>}
     </div>
   )
 }
 
-function SignalFunctionResponse({
+function CompositePart({
   questionId,
-  row,
-  fields,
+  part,
   value,
   onChange,
+  readOnly,
 }: {
   questionId: string
-  row: AssessmentSourceRow
-  fields: { id: string; label: string; type?: string }[]
-  value: AssessmentAnswer
-  onChange: (answer: AssessmentAnswer) => void
+  part: Config
+  value: unknown
+  onChange: (value: unknown) => void
+  readOnly: boolean
 }) {
-  const answerIndexes = getCombinedYesNoIndexes(row)
-  const firstAnswerIndex = answerIndexes[0]
-  const secondAnswerIndex = answerIndexes[1]
+  const key = String(part.key ?? part.code ?? '')
+  if (!key) return null
 
-  if (firstAnswerIndex === undefined || secondAnswerIndex === undefined) {
-    return null
+  const label = getDisplayLabel(part, key)
+  const type = String(part.type ?? '').toUpperCase()
+  const options = getChoices(part.options)
+  const id = `${questionId}-${key}`
+
+  if (type === 'YES_NO') {
+    return (
+      <YesNoControl
+        id={id}
+        label={label}
+        value={value}
+        options={options}
+        readOnly={readOnly}
+        onChange={onChange}
+      />
+    )
   }
 
-  const reasonIndexes = row.cells.reduce<number[]>((indexes, cell, index) => {
-    const isBetweenAnswers =
-      index > firstAnswerIndex && index < secondAnswerIndex
-
-    const isAfterSecondAnswer = index > secondAnswerIndex
-
-    const hasReasonText = cell.paragraphs.some(
-      (paragraph) =>
-        paragraph.trim().length > 0 && !isNumberMarker(paragraph),
+  if (type === 'SELECT') {
+    return (
+      <ChoiceControl
+        id={id}
+        label={label}
+        options={options}
+        value={value}
+        readOnly={readOnly}
+        onChange={onChange}
+      />
     )
+  }
 
-    if ((isBetweenAnswers || isAfterSecondAnswer) && hasReasonText) {
-      indexes.push(index)
+  if (type === 'MULTI_SELECT') {
+    return (
+      <ChoiceControl
+        id={id}
+        label={label}
+        options={options}
+        value={value}
+        multiple
+        readOnly={readOnly}
+        onChange={onChange}
+      />
+    )
+  }
+
+  if (type === 'NUMBER' || type === 'TEXT' || type === 'DATE' || type === 'TIME') {
+    return (
+      <ScalarControl
+        id={id}
+        label={label}
+        type={type.toLowerCase() as 'number' | 'text' | 'date' | 'time'}
+        value={value}
+        readOnly={readOnly}
+        onChange={onChange}
+      />
+    )
+  }
+
+  return (
+    <div className="assessment-question__response">
+      <label htmlFor={id}>{label}</label>
+      <textarea
+        id={id}
+        value={typeof value === 'string' ? value : ''}
+        disabled={readOnly}
+        onChange={(event) => onChange(event.target.value || null)}
+      />
+    </div>
+  )
+}
+
+function QuestionResponse({
+  question,
+  value,
+  onChange,
+  readOnly,
+}: {
+  question: BackendAssessmentQuestion
+  value: unknown
+  onChange: (value: unknown) => void
+  readOnly: boolean
+}) {
+  const configuration = getQuestionConfig(question)
+  const type = getResponseType(question)
+  const options = getOptions(question)
+  const helpText = typeof configuration.helpText === 'string'
+    ? configuration.helpText
+    : undefined
+
+  if (type === 'YES_NO') {
+    return (
+      <YesNoControl
+        id={question.id}
+        label="Response"
+        value={value}
+        options={options}
+        readOnly={readOnly}
+        onChange={onChange}
+      />
+    )
+  }
+
+  if (type === 'SELECT') {
+    return (
+      <ChoiceControl
+        id={question.id}
+        label="Response"
+        options={options}
+        value={value}
+        readOnly={readOnly}
+        onChange={onChange}
+      />
+    )
+  }
+
+  if (type === 'MULTI_SELECT') {
+    return (
+      <ChoiceControl
+        id={question.id}
+        label="Select all that apply"
+        options={options}
+        value={value}
+        multiple
+        readOnly={readOnly}
+        onChange={onChange}
+      />
+    )
+  }
+
+  if (
+    type === 'NUMBER' ||
+    type === 'TEXT' ||
+    type === 'DATE' ||
+    type === 'TIME'
+  ) {
+    return (
+      <ScalarControl
+        id={question.id}
+        label="Response"
+        type={type.toLowerCase() as 'number' | 'text' | 'date' | 'time'}
+        value={value}
+        readOnly={readOnly}
+        helpText={helpText}
+        onChange={onChange}
+      />
+    )
+  }
+
+  if (type === 'COMPOSITE') {
+    const parts = getCompositeParts(question)
+    const current = asObject(value)
+
+    if (parts.length === 0) {
+      return (
+        <p className="assessment-question__unsupported">
+          This question has no configured response fields.
+        </p>
+      )
     }
 
-    return indexes
-  }, [])
+    // Same rendering and same answer shape for every part, grouped or not:
+    // the answer is still { ...current, [key]: nextValue }
+    const renderPart = (part: Config, index: number) => {
+      const key = String(part.key ?? part.code ?? index)
 
-  const capacityReasonIndex = reasonIndexes.find(
-    (index) => index < secondAnswerIndex,
-  )
-
-  const performanceReasonIndex = reasonIndexes.find(
-    (index) => index > secondAnswerIndex,
-  )
-
-  const capacityOptions = capacityReasonIndex === undefined
-    ? []
-    : getReasonOptions(row, capacityReasonIndex, capacityReasonIndex + 1)
-
-  const performanceOptions = performanceReasonIndex === undefined
-    ? []
-    : getReasonOptions(row, performanceReasonIndex, performanceReasonIndex + 1)
-
-  const current = (
-    value && typeof value === 'object' && !Array.isArray(value)
-      ? value
-      : {}
-  ) as Record<string, string | number | null>
-
-  const updateFields = (changes: Record<string, string | null>) => {
-    onChange({
-      ...current,
-      ...changes,
-    })
-  }
-
-  const capacityField = fields.find((field) => field.id === 'capacity')
-  const capacityReasonField = fields.find(
-    (field) => field.id === 'capacityReason',
-  )
-  const performedField = fields.find((field) => field.id === 'performed')
-  const performanceReasonField = fields.find(
-    (field) => field.id === 'performanceReason',
-  )
-
-  return (
-    <div className="assessment-question__signal-response">
-      {capacityField && (
-        <YesNoControl
-          questionId={questionId}
-          fieldId={capacityField.id}
-          label={capacityField.label}
-          value={current.capacity ?? null}
-          onChange={(answer) => {
-            updateFields({
-              capacity: answer === 'yes' || answer === 'no' ? answer : null,
-              ...(answer === 'yes' ? { capacityReason: null } : {}),
-            })
-          }}
+      return (
+        <CompositePart
+          key={key}
+          questionId={question.id}
+          part={part}
+          value={current[key]}
+          readOnly={readOnly}
+          onChange={(nextValue) => onChange({
+            ...current,
+            [key]: nextValue,
+          })}
         />
-      )}
+      )
+    }
 
-      {current.capacity === 'no' && capacityReasonField && (
-        <ReasonSelect
-          questionId={questionId}
-          fieldId={capacityReasonField.id}
-          label={capacityReasonField.label}
-          options={capacityOptions}
-          value={current.capacityReason ?? null}
-          onChange={(answer) =>
-            updateFields({
-              capacityReason: typeof answer === 'string' ? answer : null,
-            })
-          }
-        />
-      )}
+    const groups = getCompositeGroups(question, parts)
 
-      {performedField && (
-        <YesNoControl
-          questionId={questionId}
-          fieldId={performedField.id}
-          label={performedField.label}
-          value={current.performed ?? null}
-          onChange={(answer) =>
-            updateFields({
-              performed: answer === 'yes' || answer === 'no' ? answer : null,
-              ...(answer === 'yes' ? { performanceReason: null } : {}),
-            })
-          }
-        />
-      )}
-
-      {current.performed === 'no' && performanceReasonField && (
-        <ReasonSelect
-          questionId={questionId}
-          fieldId={performanceReasonField.id}
-          label={performanceReasonField.label}
-          options={performanceOptions}
-          value={current.performanceReason ?? null}
-          onChange={(answer) =>
-            updateFields({
-              performanceReason: typeof answer === 'string' ? answer : null,
-            })
-          }
-        />
-      )}
-    </div>
-  )
-}
-
-type AnswerFields = Record<string, string | number | string[] | null>
-
-function getAnswerFields(value: AssessmentAnswer): AnswerFields {
-  return value && typeof value === 'object' && !Array.isArray(value)
-    ? value as AnswerFields
-    : {}
-}
-
-function ProfileFields({
-  rows,
-  value,
-  onChange,
-}: {
-  rows: AssessmentSourceRow[]
-  value: AssessmentAnswer
-  onChange: (answer: AssessmentAnswer) => void
-}) {
-  const current = getAnswerFields(value)
-
-  const update = (fieldId: string, answer: string) => {
-    onChange({ ...current, [fieldId]: answer })
-  }
-
-  return (
-    <div className="assessment-question__profile-fields">
-      {rows.map((row, rowIndex) => (
-        <div className="assessment-question__profile-row" key={rowIndex}>
-          {row.cells.map((cell, cellIndex) => {
-            const label = cell.paragraphs.find(
-              (paragraph) => paragraph.trim().length > 0,
-            )
-
-            if (!label) return null
-
-            const fieldId = `field-${rowIndex}-${cellIndex}`
-
-            if (label.includes('Start time:') && label.includes('End time:')) {
-              return (
-                <div className="assessment-question__profile-field" key={fieldId}>
-                  {(['startTime', 'endTime'] as const).map((field, index) => (
-                    <label key={field}>
-                      {index === 0 ? 'Start time:' : 'End time:'}
-
-                      <input
-                        type="time"
-                        value={
-                          typeof current[field] === 'string'
-                            ? current[field] as string
-                            : ''
-                        }
-                        onChange={(event) => update(field, event.target.value)}
-                      />
-                    </label>
-                  ))}
-                </div>
-              )
-            }
-
-            const optionsText = label.match(/\(([^)]+)\)/)?.[1]
-
-            const options = optionsText && (
-              label.includes('Facility level:') ||
-              label.includes('Facility ownership:')
-            )
-              ? optionsText.split(',').map((option) => option.trim())
-              : []
+    if (groups) {
+      return (
+        <div className="assessment-question__composite assessment-question__composite--grouped">
+          {groups.map((group) => {
+            const titleId = `${question.id}-${group.id}-title`
 
             return (
-              <div className="assessment-question__profile-field" key={fieldId}>
-                <label htmlFor={`${fieldId}-input`}>{label}</label>
+              <section
+                className="assessment-question__composite-group"
+                key={group.id}
+                aria-labelledby={titleId}
+              >
+                <h4
+                  className="assessment-question__composite-group-title"
+                  id={titleId}
+                >
+                  {group.title}
+                </h4>
 
-                {options.length > 0 ? (
-                  <select
-                    id={`${fieldId}-input`}
-                    value={
-                      typeof current[fieldId] === 'string'
-                        ? current[fieldId] as string
-                        : ''
-                    }
-                    onChange={(event) => update(fieldId, event.target.value)}
-                  >
-                    <option value="">Select</option>
-
-                    {options.map((option) => (
-                      <option value={option} key={option}>
-                        {option}
-                      </option>
-                    ))}
-                  </select>
-                ) : (
-                  <input
-                    id={`${fieldId}-input`}
-                    type="text"
-                    value={
-                      typeof current[fieldId] === 'string'
-                        ? current[fieldId] as string
-                        : ''
-                    }
-                    onChange={(event) => update(fieldId, event.target.value)}
-                  />
-                )}
-              </div>
+                <div className="assessment-question__composite-group-fields">
+                  {group.parts.map((part) =>
+                    renderPart(part, parts.indexOf(part)),
+                  )}
+                </div>
+              </section>
             )
           })}
         </div>
-      ))}
-    </div>
-  )
-}
-
-function ConditionalServiceResponse({
-  row,
-  value,
-  onChange,
-}: {
-  row: AssessmentSourceRow
-  value: AssessmentAnswer
-  onChange: (answer: AssessmentAnswer) => void
-}) {
-  const current = getAnswerFields(value)
-
-  const sourceText = row.cells.flatMap((cell) => cell.paragraphs)
-
-  const options = sourceText
-    .filter((paragraph) => paragraph.includes('\t'))
-    .flatMap((paragraph) => paragraph.split('\t'))
-    .map((option) => option.trim())
-    .filter(Boolean)
-
-  const selected = Array.isArray(current.serviceAreas)
-    ? current.serviceAreas
-    : []
-
-  const update = (changes: AnswerFields) => {
-    onChange({ ...current, ...changes })
-  }
-
-  return (
-    <div className="assessment-question__conditional-response">
-      <YesNoControl
-        questionId="post-abortion-care"
-        fieldId="response"
-        label="Response"
-        value={current.response ?? null}
-        onChange={(answer) => update({
-          response: answer === 'yes' || answer === 'no' ? answer : null,
-          ...(answer === 'no' ? { serviceAreas: [] } : {}),
-        })}
-      />
-
-      {current.response === 'yes' && (
-        <fieldset className="assessment-question__response">
-          <legend>
-            If yes for above, in which service area is the service provided?
-          </legend>
-
-          <div className="assessment-question__checklist">
-            {options.map((option) => (
-              <label key={option}>
-                <input
-                  type="checkbox"
-                  checked={selected.includes(option)}
-                  onChange={(event) => {
-                    const next = event.target.checked
-                      ? [...selected, option]
-                      : selected.filter((item) => item !== option)
-
-                    update({ serviceAreas: next })
-                  }}
-                />
-
-                <span>{option}</span>
-              </label>
-            ))}
-          </div>
-        </fieldset>
-      )}
-    </div>
-  )
-}
-
-function NumberResponse({
-  value,
-  onChange,
-}: {
-  value: AssessmentAnswer
-  onChange: (answer: AssessmentAnswer) => void
-}) {
-  return (
-    <div className="assessment-question__number-response">
-      <input
-        type="number"
-        min="0"
-        step="1"
-        value={value === null || value === undefined ? '' : String(value)}
-        onChange={(event) =>
-          onChange(
-            event.target.value === '' ? null : Number(event.target.value),
-          )
-        }
-      />
-    </div>
-  )
-}
-
-function NumberGroupResponse({
-  row,
-  value,
-  onChange,
-}: {
-  row: AssessmentSourceRow
-  value: AssessmentAnswer
-  onChange: (answer: AssessmentAnswer) => void
-}) {
-  const current = getAnswerFields(value)
-  const sourceCells = row.cells.slice(2)
-  const fields: { id: string; label: string }[] = []
-
-  for (let index = 0; index < sourceCells.length; index += 1) {
-    const label = sourceCells[index].paragraphs.join(' ').trim()
-
-    if (!label) continue
-
-    if (
-      label === 'New-born U' &&
-      sourceCells[index + 1]?.paragraphs.join(' ').trim() === 'nit'
-    ) {
-      fields.push({ id: 'count-1', label: 'New-born Unit' })
-      index += 1
-      continue
+      )
     }
 
-    fields.push({
-      id: `count-${index}`,
-      label,
-    })
+    return (
+      <div className="assessment-question__composite">
+        {parts.map((part, index) => renderPart(part, index))}
+      </div>
+    )
   }
 
   return (
-    <div className="assessment-question__number-group">
-      {fields.map((field) => (
-        <label key={field.id}>
-          <span>{field.label}</span>
-
-          <input
-            type="number"
-            min="0"
-            step="1"
-            value={
-              typeof current[field.id] === 'string' ||
-              typeof current[field.id] === 'number'
-                ? String(current[field.id])
-                : ''
-            }
-            onChange={(event) =>
-              onChange({
-                ...current,
-                [field.id]: event.target.value === ''
-                  ? null
-                  : Number(event.target.value),
-              })
-            }
-          />
-        </label>
-      ))}
-    </div>
+    <p className="assessment-question__unsupported">
+      This question's response type ({type || 'unspecified'}) is not yet
+      supported by the assessment interface.
+    </p>
   )
 }
 
-function DocumentChecklist({
-  row,
+function QuestionCard({
+  question,
+  index,
   value,
-  onChange,
+  onAnswerChange,
+  readOnly,
 }: {
-  row: AssessmentSourceRow
-  value: AssessmentAnswer
-  onChange: (answer: AssessmentAnswer) => void
+  question: BackendAssessmentQuestion
+  index: number
+  value: unknown
+  onAnswerChange: (questionId: string, answer: unknown) => void
+  readOnly: boolean
 }) {
-  const current = getAnswerFields(value)
-
-  const excluded = [
-    'Availability of MNH policy and guideline documents',
-    'Confirm physically if the documents listed below are available.',
-  ]
-
-  const documents = row.cells
-    .flatMap((cell) => cell.paragraphs)
-    .filter(
-      (paragraph) =>
-        paragraph.trim().length > 0 &&
-        !excluded.includes(paragraph) &&
-        !paragraph.includes('(specify)'),
-    )
-
   return (
-    <div className="assessment-question__checklist">
-      {documents.map((document, index) => {
-        const fieldId = `document-${index}`
+    <article className="assessment-question">
+      <div className="assessment-question__heading">
+        <span className="assessment-question__source-number">
+          {index + 1}.
+        </span>
+        <div>
+          <p>{question.question}</p>
+          {question.isRequired && <small>Required</small>}
+        </div>
+      </div>
+
+      <QuestionResponse
+        question={question}
+        value={value}
+        readOnly={readOnly}
+        onChange={(answer) => onAnswerChange(question.id, answer)}
+      />
+
+      {isAnswered(value) && (
+        <span className="assessment-question__answered">
+          Answer provided
+        </span>
+      )}
+    </article>
+  )
+}
+
+function FacilityProfile({
+  questions,
+  answers,
+  facility,
+  onAnswerChange,
+  readOnly,
+}: {
+  questions: BackendAssessmentQuestion[]
+  answers: AnswerMap
+  facility?: BackendFacility
+  onAnswerChange: (questionId: string, answer: unknown) => void
+  readOnly: boolean
+}) {
+  return (
+    <div className="assessment-profile">
+      <FacilityDetails facility={facility} />
+
+      {PROFILE_GROUPS.map((group) => {
+        const groupQuestions = questions.slice(group.start, group.end)
+
+        if (groupQuestions.length === 0) return null
 
         return (
-          <div className="assessment-question__document" key={fieldId}>
-            <span>{document}</span>
+          <section className="assessment-profile__group" key={group.title}>
+            <header className="assessment-profile__group-header">
+              <div>
+                <h3>{group.title}</h3>
+                <p>{group.description}</p>
+              </div>
+              <span>{groupQuestions.length} questions</span>
+            </header>
 
-            <div className="assessment-question__document-choices">
-              {(['yes', 'no'] as const).map((answer) => (
-                <label key={answer}>
-                  <input
-                    type="radio"
-                    name={`${fieldId}-availability`}
-                    value={answer}
-                    checked={current[fieldId] === answer}
-                    onChange={() =>
-                      onChange({
-                        ...current,
-                        [fieldId]: answer,
-                      })
-                    }
+            <div className="assessment-profile__questions">
+              {groupQuestions.map((question) => {
+                const index = questions.findIndex(
+                  (entry) => entry.id === question.id,
+                )
+
+                return (
+                  <QuestionCard
+                    key={question.id}
+                    question={question}
+                    index={index}
+                    value={answers[question.id]}
+                    onAnswerChange={onAnswerChange}
+                    readOnly={readOnly}
                   />
-
-                  {answer === 'yes' ? 'Yes' : 'No'}
-                </label>
-              ))}
+                )
+              })}
             </div>
-          </div>
+          </section>
         )
       })}
     </div>
@@ -885,180 +829,53 @@ function DocumentChecklist({
 }
 
 export default function AssessmentSectionRenderer({
-  template,
   section,
   answers,
   onAnswerChange,
+  facility,
+  readOnly = false,
 }: AssessmentSectionRendererProps) {
+  const questions = [...(section.questions ?? [])]
+    .filter((question) => question.isAnswerable)
+    .sort((a, b) => a.order - b.order)
+
+  const isFacilityProfile = section.title.trim().toLowerCase() === 'facility profile'
+
   return (
     <section className="assessment-questionnaire-section">
       <header className="assessment-questionnaire-section__header">
         <h2>{section.title}</h2>
-        <span>{section.items.length} items</span>
+        <span>{questions.length} items</span>
       </header>
 
-      <div className="assessment-questionnaire-section__items">
-        {section.items.map((item, itemIndex) => {
-          const rows = getSourceRows(template, item)
-          const answerCells = rows.map(getYesNoCells)
+      {section.description && (
+        <p className="assessment-questionnaire-section__description">
+          {section.description}
+        </p>
+      )}
 
-          const canAnswerYesNo =
-            item.response.type === 'yesno' &&
-            rows.length > 0 &&
-            answerCells.every(
-              (cells, index) =>
-                cells !== null &&
-                hasQuestionText(rows[index], [
-                  cells.yesIndex,
-                  cells.noIndex,
-                ]),
-            )
-
-          const isEquipmentResponse =
-            item.response.type === 'yesno-pair'
-
-          const isSignalFunctionResponse =
-            item.response.type === 'signal-function'
-
-          const excludedCells = rows.map((row, rowIndex) => {
-            if (canAnswerYesNo) {
-              const cells = answerCells[rowIndex]
-
-              return cells
-                ? [cells.yesIndex, cells.noIndex]
-                : []
-            }
-
-            if (isEquipmentResponse) {
-              return [2, 3, 4, 5, 6, 7]
-            }
-
-            if (isSignalFunctionResponse) {
-              const combinedIndexes = getCombinedYesNoIndexes(row)
-              const firstAnswer = combinedIndexes[0]
-              const secondAnswer = combinedIndexes[1]
-
-              const reasonIndexes = row.cells.reduce<number[]>(
-                (indexes, cell, index) => {
-                  const betweenAnswers =
-                    firstAnswer !== undefined &&
-                    secondAnswer !== undefined &&
-                    index > firstAnswer &&
-                    index < secondAnswer
-
-                  const afterSecondAnswer =
-                    secondAnswer !== undefined && index > secondAnswer
-
-                  const hasReasonText = cell.paragraphs.some(
-                    (paragraph) =>
-                      paragraph.trim().length > 0 &&
-                      !isNumberMarker(paragraph),
-                  )
-
-                  if ((betweenAnswers || afterSecondAnswer) && hasReasonText) {
-                    indexes.push(index)
-                  }
-
-                  return indexes
-                },
-                [],
-              )
-
-              return [...combinedIndexes, ...reasonIndexes]
-            }
-
-            return []
-          })
-
-          return (
-            <article
-              className={[
-                'assessment-question',
-                isEquipmentResponse ? 'assessment-question--equipment' : '',
-              ].filter(Boolean).join(' ')}
-              key={item.id}
-            >
-              {isEquipmentResponse ? (
-                <EquipmentSourceContent rows={rows} />
-              ) : (
-                <SourceContent
-                  rows={rows}
-                  questionNumber={itemIndex + 1}
-                  excludedCells={excludedCells}
-                />
-              )}
-
-              {canAnswerYesNo && (
-                <YesNoControl
-                  questionId={item.id}
-                  fieldId="response"
-                  label="Response"
-                  value={answers[item.id] ?? null}
-                  onChange={(answer) => onAnswerChange(item.id, answer)}
-                />
-              )}
-
-              {item.response.type === 'yesno-pair' && rows[0] && (
-                <EquipmentResponse
-                  questionId={item.id}
-                  fields={item.response.fields}
-                  value={answers[item.id] ?? null}
-                  onChange={(answer) => onAnswerChange(item.id, answer)}
-                />
-              )}
-
-              {item.response.type === 'signal-function' && rows[0] && (
-                <SignalFunctionResponse
-                  questionId={item.id}
-                  row={rows[0]}
-                  fields={item.response.fields}
-                  value={answers[item.id] ?? null}
-                  onChange={(answer) => onAnswerChange(item.id, answer)}
-                />
-              )}
-
-              {item.response.type === 'profile-fields' && (
-                <ProfileFields
-                  rows={rows}
-                  value={answers[item.id] ?? null}
-                  onChange={(answer) => onAnswerChange(item.id, answer)}
-                />
-              )}
-
-              {item.response.type === 'yesno-and-conditional-select' && rows[0] && (
-                <ConditionalServiceResponse
-                  row={rows[0]}
-                  value={answers[item.id] ?? null}
-                  onChange={(answer) => onAnswerChange(item.id, answer)}
-                />
-              )}
-
-              {item.response.type === 'number' && (
-                <NumberResponse
-                  value={answers[item.id] ?? null}
-                  onChange={(answer) => onAnswerChange(item.id, answer)}
-                />
-              )}
-
-              {item.response.type === 'number-group' && rows[0] && (
-                <NumberGroupResponse
-                  row={rows[0]}
-                  value={answers[item.id] ?? null}
-                  onChange={(answer) => onAnswerChange(item.id, answer)}
-                />
-              )}
-
-              {item.response.type === 'document-checklist' && rows[0] && (
-                <DocumentChecklist
-                  row={rows[0]}
-                  value={answers[item.id] ?? null}
-                  onChange={(answer) => onAnswerChange(item.id, answer)}
-                />
-              )}
-            </article>
-          )
-        })}
-      </div>
+      {isFacilityProfile ? (
+        <FacilityProfile
+          questions={questions}
+          answers={answers}
+          facility={facility}
+          onAnswerChange={onAnswerChange}
+          readOnly={readOnly}
+        />
+      ) : (
+        <div className="assessment-questionnaire-section__items">
+          {questions.map((question, index) => (
+            <QuestionCard
+              key={question.id}
+              question={question}
+              index={index}
+              value={answers[question.id]}
+              onAnswerChange={onAnswerChange}
+              readOnly={readOnly}
+            />
+          ))}
+        </div>
+      )}
     </section>
   )
 }

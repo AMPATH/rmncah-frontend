@@ -1,10 +1,9 @@
-
-import type { LearningResource } from '../../../../data/models/learning-resource.types.ts'
-import ResourceCard from '../../../../components/resources/ResourceCard'
+import type { MentorLearningResource } from '../../types/mentor.types'
+import ResourceCard from './ResourceCard'
 
 interface ResourceListProps {
-  resources: LearningResource[]
-  onView: (resource: LearningResource) => void
+  resources: MentorLearningResource[]
+  onView: (resource: MentorLearningResource) => void
 }
 
 export default function ResourceList({
@@ -14,10 +13,10 @@ export default function ResourceList({
   if (resources.length === 0) {
     return (
       <div className="resource-empty">
-        <h3>No resources found</h3>
+        <h3>No published learning materials found</h3>
         <p>
-          No learning materials match your search or selected filters.
-          Try changing your search criteria.
+          There are no materials matching the selected filters in the
+          published curriculum.
         </p>
       </div>
     )
@@ -27,7 +26,6 @@ export default function ResourceList({
     <div className="resource-list">
       {resources.map((resource) => (
         <ResourceCard
-          variant="mentor"
           key={resource.id}
           resource={resource}
           onView={onView}

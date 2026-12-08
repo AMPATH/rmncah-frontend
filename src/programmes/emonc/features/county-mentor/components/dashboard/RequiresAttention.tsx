@@ -12,6 +12,7 @@ import type { CountyAttentionItem } from '../../types/county-mentor.types.ts'
 interface RequiresAttentionProps {
   items: CountyAttentionItem[]
   onNavigate: (path: string) => void
+  unavailable?: boolean
 }
 
 const attentionIcons = {
@@ -21,7 +22,11 @@ const attentionIcons = {
   success: CheckmarkFilled,
 }
 
-function RequiresAttention({ items, onNavigate }: RequiresAttentionProps) {
+function RequiresAttention({
+  items,
+  onNavigate,
+  unavailable = false,
+}: RequiresAttentionProps) {
   return (
     <section className="county-overview__attention">
       <div className="county-section-heading">
@@ -32,10 +37,21 @@ function RequiresAttention({ items, onNavigate }: RequiresAttentionProps) {
         </div>
 
         <span className="county-section-heading__count">
-          {items.reduce((total, item) => total + item.count, 0)} items
+          {unavailable
+            ? 'Unavailable'
+            : `${items.reduce((total, item) => total + item.count, 0)} items`}
         </span>
       </div>
 
+      {unavailable ? (
+        <div className="county-empty">
+          <strong>Action queue unavailable</strong>
+          <span>
+            There is no connected county action-queue endpoint for this
+            dashboard panel yet.
+          </span>
+        </div>
+      ) : (
       <div className="county-attention-grid">
         {items.map((item) => {
           const Icon = attentionIcons[item.tone] ?? Document
@@ -69,6 +85,7 @@ function RequiresAttention({ items, onNavigate }: RequiresAttentionProps) {
           )
         })}
       </div>
+      )}
     </section>
   )
 }

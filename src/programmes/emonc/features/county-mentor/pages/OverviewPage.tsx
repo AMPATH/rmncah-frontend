@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react'
 
 import {
   ArrowRight,
@@ -15,7 +16,16 @@ import FacilityCoverage from '../components/dashboard/FacilityCoverage'
 import RecentActivity from '../components/dashboard/RecentActivity'
 import UpcomingActivities from '../components/dashboard/UpcomingActivities'
 
-import { countyMentorDashboardData } from '../data/countyMentorDashboardData'
+import { countyProgressApi } from '../services/county-progress.api'
+import type {
+  CountyMentorProgressSummary,
+  CountyProgressResponse,
+} from '../types/county-progress.types'
+import type {
+  CountyStatistic,
+  ProgrammePerformanceItem,
+} from '../types/county-mentor.types'
+
 import '../styles/county-mentor-dashboard.scss'
 
 interface OverviewPageProps {
@@ -23,21 +33,119 @@ interface OverviewPageProps {
   onNavigate: (path: string) => void
 }
 
-function OverviewPage({ title, onNavigate }: OverviewPageProps) {
-  const {
-    statistics,
-    attentionItems,
-    performance,
-    openFindings,
-    cohortSubmissions,
-    facilities,
-    recentActivities,
-    upcomingActivities,
-  } = countyMentorDashboardData
+function isValidPercentage(value: number): boolean {
+  return Number.isFinite(value) && value >= 0 && value <= 100
+}
 
-  const attentionCount = attentionItems.reduce(
-    (total, item) => total + item.count,
-    0,
+function getAverageRecordedProgress(
+  progress: CountyProgressResponse | null,
+): number | null {
+  if (!progress || !Array.isArray(progress.menteeProgress)) {
+    return null
+  }
+
+  const percentages = progress.menteeProgress
+    .map((item) => item.progressPercentage)
+    .filter(isValidPercentage)
+
+  if (percentages.length === 0) {
+    return null
+  }
+
+  const average =
+    percentages.reduce((total, value) => total + value, 0) /
+    percentages.length
+
+  return Math.round(average * 10) / 10
+}
+
+function mapMentorPerformance(
+  summaries: CountyMentorProgressSummary[] | undefined,
+): ProgrammePerformanceItem[] {
+  if (!Array.isArray(summaries)) {
+    return []
+  }
+
+  return summaries
+    .filter(
+      (summary) =>
+        summary.mentorId &&
+        summary.mentorName &&
+        isValidPercentage(summary.averageProgress),
+    )
+    .map((summary) => ({
+      id: summary.mentorId,
+      label: summary.mentorName,
+      value: summary.averageProgress,
+      detail: `${summary.totalCohorts} cohorts · ${summary.totalMentees} mentees`,
+    }))
+}
+
+function OverviewPage({ title, onNavigate }: OverviewPageProps) {
+  const [progress, setProgress] = useState<CountyProgressResponse | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState(false)
+  const [refreshKey, setRefreshKey] = useState(0)
+
+  useEffect(() => {
+    let cancelled = false
+
+    async function loadCountyProgress() {
+      setLoading(true)
+      setLoadError(false)
+
+      try {
+        const response = await countyProgressApi.getCountyProgress()
+
+        if (!cancelled) {
+          setProgress(response)
+        }
+      } catch {
+        if (!cancelled) {
+          setProgress(null)
+          setLoadError(true)
+        }
+      } finally {
+        if (!cancelled) {
+          setLoading(false)
+        }
+      }
+    }
+
+    void loadCountyProgress()
+
+    return () => {
+      cancelled = true
+    }
+  }, [refreshKey])
+
+  const averageProgress = getAverageRecordedProgress(progress)
+
+  const statistics: CountyStatistic[] = [
+    {
+      id: 'mentors',
+      label: 'Mentors',
+      value: progress?.totalMentors ?? null,
+      description: 'Total mentors reported by the county progress service.',
+    },
+    {
+      id: 'mentees',
+      label: 'Mentees',
+      value: progress?.totalMentees ?? null,
+      description: 'Total mentees reported by the county progress service.',
+    },
+    {
+      id: 'average-progress',
+      label: 'Average recorded progress',
+      value: averageProgress,
+      suffix: averageProgress === null ? undefined : '%',
+      description:
+        'Mean of the available mentee progress records across assignments.',
+    },
+  ]
+
+  const mentorPerformance = mapMentorPerformance(
+    progress?.mentorSummaries,
   )
 
   return (
@@ -91,7 +199,34 @@ function OverviewPage({ title, onNavigate }: OverviewPageProps) {
         <p>Current mentorship network and participation</p>
       </section>
 
-      <CountyStatistics statistics={statistics} />
+      {loading && (
+        <div className="county-empty" role="status">
+          <span>Loading county progress from the backend...</span>
+        </div>
+      )}
+
+      {loadError && (
+        <div className="county-empty" role="alert">
+          <strong>County progress could not be loaded</strong>
+          <span>
+            The dashboard could not retrieve the county progress data.
+            Please try again.
+          </span>
+          <Button
+            kind="ghost"
+            size="sm"
+            onClick={() => setRefreshKey((current) => current + 1)}
+          >
+            Retry
+          </Button>
+        </div>
+      )}
+
+      <CountyStatistics
+        statistics={statistics}
+        loading={loading}
+        unavailable={loadError}
+      />
 
       <section className="county-overview__attention-section">
         <div className="county-overview__section-heading">
@@ -106,12 +241,13 @@ function OverviewPage({ title, onNavigate }: OverviewPageProps) {
           </div>
 
           <span className="county-overview__total">
-            {attentionCount} outstanding items
+            Not available
           </span>
         </div>
 
         <RequiresAttention
-          items={attentionItems}
+          items={[]}
+          unavailable
           onNavigate={onNavigate}
         />
       </section>
@@ -130,10 +266,14 @@ function OverviewPage({ title, onNavigate }: OverviewPageProps) {
         </div>
 
         <div className="county-overview__primary-grid">
-          <ProgrammePerformance performance={performance} />
+          <ProgrammePerformance
+            performance={mentorPerformance}
+            unavailable={loadError}
+          />
 
           <AssessmentFollowUp
-            openFindings={openFindings}
+            openFindings={null}
+            unavailable
             onNavigate={onNavigate}
           />
         </div>
@@ -153,7 +293,8 @@ function OverviewPage({ title, onNavigate }: OverviewPageProps) {
         </div>
 
         <CohortSubmissions
-          submissions={cohortSubmissions}
+          submissions={[]}
+          unavailable
           onNavigate={onNavigate}
         />
       </section>
@@ -174,13 +315,14 @@ function OverviewPage({ title, onNavigate }: OverviewPageProps) {
 
         <div className="county-overview__secondary-grid">
           <FacilityCoverage
-            facilities={facilities}
+            facilities={[]}
+            unavailable
             onNavigate={onNavigate}
           />
 
           <div className="county-overview__activity-column">
-            <RecentActivity activities={recentActivities} />
-            <UpcomingActivities activities={upcomingActivities} />
+            <RecentActivity activities={[]} unavailable />
+            <UpcomingActivities activities={[]} unavailable />
           </div>
         </div>
       </section>

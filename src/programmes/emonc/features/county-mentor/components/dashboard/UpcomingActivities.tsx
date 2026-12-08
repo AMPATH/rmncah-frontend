@@ -4,9 +4,13 @@ import type { UpcomingCountyActivity } from '../../types/county-mentor.types.ts'
 
 interface UpcomingActivitiesProps {
   activities: UpcomingCountyActivity[]
+  unavailable?: boolean
 }
 
-function UpcomingActivities({ activities }: UpcomingActivitiesProps) {
+function UpcomingActivities({
+  activities,
+  unavailable = false,
+}: UpcomingActivitiesProps) {
   return (
     <section className="county-panel county-upcoming">
       <div className="county-panel__heading">
@@ -20,9 +24,13 @@ function UpcomingActivities({ activities }: UpcomingActivitiesProps) {
         </span>
       </div>
 
-      {activities.length === 0 ? (
+      {unavailable ? (
         <div className="county-empty">
-          <span>No upcoming county activities.</span>
+          <span>Upcoming county activities are not available from the connected API.</span>
+        </div>
+      ) : activities.length === 0 ? (
+        <div className="county-empty">
+          <span>No upcoming county activities were returned.</span>
         </div>
       ) : (
         <div className="county-upcoming__list">

@@ -9,6 +9,7 @@ import type { CountyActivity } from '../../types/county-mentor.types.ts'
 
 interface RecentActivityProps {
   activities: CountyActivity[]
+  unavailable?: boolean
 }
 
 const activityIcons = {
@@ -17,7 +18,10 @@ const activityIcons = {
   mentorship: UserMultiple,
 }
 
-function RecentActivity({ activities }: RecentActivityProps) {
+function RecentActivity({
+  activities,
+  unavailable = false,
+}: RecentActivityProps) {
   return (
     <section className="county-panel county-activity">
       <div className="county-panel__heading">
@@ -31,9 +35,13 @@ function RecentActivity({ activities }: RecentActivityProps) {
         </span>
       </div>
 
-      {activities.length === 0 ? (
+      {unavailable ? (
         <div className="county-empty">
-          <span>No recent programme activities.</span>
+          <span>Activity history is not available from the connected API.</span>
+        </div>
+      ) : activities.length === 0 ? (
+        <div className="county-empty">
+          <span>No recent programme activities were returned.</span>
         </div>
       ) : (
         <div className="county-activity__list">

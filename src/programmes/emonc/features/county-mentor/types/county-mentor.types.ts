@@ -1,8 +1,9 @@
 export interface CountyStatistic {
   id: string
   label: string
-  value: number
+  value: number | null
   description: string
+  suffix?: string
 }
 
 export interface CountyAttentionItem {
