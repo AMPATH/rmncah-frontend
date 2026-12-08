@@ -1,3 +1,4 @@
+
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Button } from "@carbon/react";
 
@@ -259,6 +260,12 @@ export default function FacilityAssessmentsPage({
 
   const [answersBySection, setAnswersBySection] = useState<AnswersBySection>(
     {},
+  );
+
+  // Tracks edited sections independently of whether they contain answers.
+  // This allows an explicitly empty response array to clear saved answers.
+  const [dirtySectionIds, setDirtySectionIds] = useState<Set<string>>(
+    new Set(),
   );
 
   const [selectedSectionIndex, setSelectedSectionIndex] = useState(0);
@@ -536,6 +543,7 @@ export default function FacilityAssessmentsPage({
     setSaving(true);
     setError("");
     setSubmissionIssues([]);
+    setDirtySectionIds(new Set());
 
     try {
       const created = await createBackendAssessment(facilityId, assignmentId);
@@ -557,6 +565,7 @@ export default function FacilityAssessmentsPage({
     setLoadingAssessment(true);
     setError("");
     setSubmissionIssues([]);
+    setDirtySectionIds(new Set());
 
     try {
       const assignmentId = getMentorAssignmentForFacility(
@@ -611,6 +620,9 @@ export default function FacilityAssessmentsPage({
 
       setAnswersBySection(Object.fromEntries(responseEntries));
 
+      // Responses loaded from the backend are already persisted.
+      setDirtySectionIds(new Set());
+
       setSelectedAssessment(detailedAssessment);
       setSelectedSectionIndex(0);
       setWorkspaceView("assessment");
@@ -632,13 +644,22 @@ export default function FacilityAssessmentsPage({
 
     if (!currentSection) return;
 
+    const sectionId = currentSection.id;
+
     setAnswersBySection((current) => ({
       ...current,
-      [currentSection.id]: {
-        ...(current[currentSection.id] ?? {}),
+      [sectionId]: {
+        ...(current[sectionId] ?? {}),
         [questionId]: answer,
       },
     }));
+
+    // Mark the section dirty even when the answer is cleared.
+    setDirtySectionIds((current) => {
+      const next = new Set(current);
+      next.add(sectionId);
+      return next;
+    });
   }
 
   async function saveDraft() {
@@ -658,19 +679,18 @@ export default function FacilityAssessmentsPage({
       return;
     }
 
+    // Capture the sections being saved for this request.
+    const sectionsToSave = sections.filter((section) =>
+      dirtySectionIds.has(section.id),
+    );
+
     setSaving(true);
     setError("");
     setSubmissionIssues([]);
 
     try {
-      const sectionsWithAnswers = sections.filter((section) => {
-        const answers = answersBySection[section.id] ?? {};
-
-        return Object.values(answers).some(hasValue);
-      });
-
       await Promise.all(
-        sectionsWithAnswers.map((section) => {
+        sectionsToSave.map((section) => {
           const answers = answersBySection[section.id] ?? {};
 
           const responses = Object.entries(answers)
@@ -697,8 +717,17 @@ export default function FacilityAssessmentsPage({
       );
 
       setSelectedAssessment(updated);
+
+      // Clear dirty state only after all section saves and refresh succeed.
+      setDirtySectionIds((current) => {
+        const next = new Set(current);
+        sectionsToSave.forEach((section) => next.delete(section.id));
+        return next;
+      });
+
       await refreshHistory();
     } catch (saveError) {
+      // Keep dirty sections so the user can retry the save.
       setError(
         saveError instanceof Error
           ? saveError.message
@@ -726,19 +755,19 @@ export default function FacilityAssessmentsPage({
       return;
     }
 
+    const sectionsToSave = sections.filter((section) =>
+      dirtySectionIds.has(section.id),
+    );
+
     setSaving(true);
     setError("");
     setSubmissionIssues([]);
 
     try {
-      const sectionsWithAnswers = sections.filter((section) => {
-        const answers = answersBySection[section.id] ?? {};
-
-        return Object.values(answers).some(hasValue);
-      });
-
+      // Persist all edited sections before attempting submission.
+      // An empty responses array intentionally clears the section.
       await Promise.all(
-        sectionsWithAnswers.map((section) => {
+        sectionsToSave.map((section) => {
           const answers = answersBySection[section.id] ?? {};
 
           const responses = Object.entries(answers)
@@ -770,8 +799,11 @@ export default function FacilityAssessmentsPage({
       );
 
       setSelectedAssessment(updated);
+      setDirtySectionIds(new Set());
+
       await refreshHistory();
     } catch (submitError) {
+      // Do not discard dirty state if saving or submission fails.
       const issues = getSubmissionIssues(submitError);
 
       setSubmissionIssues(issues);
@@ -790,6 +822,7 @@ export default function FacilityAssessmentsPage({
     setWorkspaceView("assessment");
     setSelectedAssessment(null);
     setAnswersBySection({});
+    setDirtySectionIds(new Set());
     setSelectedSectionIndex(0);
     setError("");
     setSubmissionIssues([]);
