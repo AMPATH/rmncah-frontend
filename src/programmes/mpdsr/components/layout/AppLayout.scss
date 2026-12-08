@@ -10,6 +10,12 @@
   @media (min-width: 66rem) {
     .app-content {
       margin-inline-start: 16rem;
+      transition: margin-inline-start 0.2s ease;
+    }
+
+    // The side menu is closed: the page uses the full width.
+    &.mpdsr-app--menu-closed .app-content {
+      margin-inline-start: 0;
     }
   }
 
