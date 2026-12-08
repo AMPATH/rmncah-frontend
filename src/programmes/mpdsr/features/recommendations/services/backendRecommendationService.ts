@@ -90,6 +90,8 @@ export interface BackendLink {
   holderName?: string;
   // With the PCN coordinator, to reassign or action.
   escalated?: boolean;
+  // What has happened to it so far, from the data already loaded; pages that count actions use it.
+  events?: RecommendationEvent[];
 }
 
 const CLASSIFICATION: Record<BackendAssignment['classification'], Classification> = {
@@ -159,9 +161,10 @@ export function toStoredRecommendation(
   const assignment = currentAssignment(history);
   const factorId = row.caseContributingFactor?.contributingFactorId;
   const pending = submissions.find((entry) => entry.status === 'PENDING');
+  const code = recommendationCode(item.caseNumber, index);
   return {
     id: row.id,
-    code: recommendationCode(item.caseNumber, index),
+    code,
     issueId: item.id,
     issueCode: item.caseNumber,
     text: row.recommendation,
@@ -181,6 +184,7 @@ export function toStoredRecommendation(
       pendingSubmissionId: pending?.id,
       holderName: nameOfPerson(assignment?.responsibleUser),
       escalated: assignment?.status === 'ESCALATED',
+      events: eventsOf(code, history, submissions),
     },
   };
 }
@@ -227,6 +231,14 @@ export async function getBackendRecommendations(): Promise<StoredRecommendation[
 async function caseByNumber(caseNumber: string): Promise<CaseResponse | undefined> {
   const found = await server.getAll<CaseResponse>('/cases', { search: caseNumber });
   return found.find((item) => item.caseNumber === caseNumber && item.status !== 'DRAFT');
+}
+
+// The recommendations of one case, found by its number. Pages about one case use this rather
+// than loading every case's recommendations.
+export async function getBackendRecommendationsOfCase(caseNumber: string): Promise<StoredRecommendation[]> {
+  const item = await caseByNumber(caseNumber);
+  if (!item) return [];
+  return caseRecommendations(item, await caseLookups());
 }
 
 export async function getBackendRecommendationByCode(code: string) {

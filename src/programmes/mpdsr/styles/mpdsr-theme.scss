@@ -16,6 +16,13 @@
   --cds-icon-interactive: #{$primary};
 }
 
+// Body text at 16px across MPDSR, so it is easy to read on any screen. Labels and hints keep Carbon's smaller size.
+.mpdsr-app {
+  --cds-body-01-font-size: 1rem;
+  --cds-body-compact-01-font-size: 1rem;
+  --cds-body-compact-01-line-height: 1.375;
+}
+
 .mpdsr-app {
   .page h1 {
     font-size: 1.75rem;

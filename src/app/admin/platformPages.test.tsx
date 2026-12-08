@@ -123,7 +123,8 @@ describe('users list', () => {
 
     fireEvent.change(screen.getByPlaceholderText('Name, email or phone'), { target: { value: 'reporter' } });
     expect(screen.getByText('Showing 1 of 2 users')).toBeTruthy();
-    expect(screen.queryByText('Test Admin')).toBeNull();
+    // The signed-in admin's name stays in the side menu; the list itself no longer shows them.
+    expect(within(screen.getByRole('main')).queryByText('Test Admin')).toBeNull();
   });
 
   it('shows 20 users a page', async () => {

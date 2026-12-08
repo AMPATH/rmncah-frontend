@@ -33,6 +33,8 @@ import { useAuth } from '../../auth/hooks/useAuth';
 import PlacePicker from '../components/PlacePicker';
 import StatusTag from '../components/StatusTag';
 import AdminBackButton from '../components/AdminBackButton';
+import UserPermissions from '../components/UserPermissions';
+import { hasPlatformPermission } from '../../auth/utils/programmeAccess';
 
 interface Loaded {
   user: BackendUser | null;
@@ -54,7 +56,11 @@ function PlatformUserPage() {
   const { id = '' } = useParams();
   const location = useLocation();
   const { state: auth } = useAuth();
-  const myId = auth.status === 'signedIn' ? auth.user.id : '';
+  const me = auth.status === 'signedIn' ? auth.user : null;
+  const myId = me?.id ?? '';
+  // Individual permissions show to admins who may read them; giving and revoking needs manage.
+  const canReadPermissions = hasPlatformPermission(me, 'platform.permissions.read') || hasPlatformPermission(me, 'platform.permissions.manage');
+  const canManagePermissions = hasPlatformPermission(me, 'platform.permissions.manage');
   const { data, loading, error, reload } = useAsync(() => load(id), { user: null, roles: [], held: [] });
 
   const [notice, setNotice] = useState<string>((location.state as { notice?: string } | null)?.notice ?? '');
@@ -300,6 +306,17 @@ function PlatformUserPage() {
           </div>
         </Stack>
       </div>
+
+      {canReadPermissions && (
+        <UserPermissions
+          key={user.id}
+          userId={user.id}
+          userName={fullName(user)}
+          roles={data.held.map((held) => held.role)}
+          canManage={canManagePermissions}
+          isMe={isMe}
+        />
+      )}
 
       <Modal
         open={removing !== null}

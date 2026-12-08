@@ -1,35 +1,44 @@
+import type { ComponentType, ReactNode } from 'react';
 import { Navigate, type RouteObject } from 'react-router';
-import PlatformLayout from './components/PlatformLayout';
-import PlatformUsersPage from './pages/PlatformUsersPage';
-import NewPlatformUserPage from './pages/NewPlatformUserPage';
-import PlatformUserPage from './pages/PlatformUserPage';
-import RolesPage from './pages/RolesPage';
-import RoleEditPage from './pages/RoleEditPage';
-import OverviewPage from './pages/OverviewPage';
-import ActivityPage from './pages/ActivityPage';
-import EscalationMatrixPage from './pages/EscalationMatrixPage';
+import type { ModuleCode } from './services/platformApi';
 
 // Platform administration: accounts and roles for MPDSR and EmONC together.
+// Each page loads when it is first opened, so people who never open administration don't download it.
+
+// A lazily loaded page, shown with the given props.
+function page<P extends object>(load: () => Promise<{ default: ComponentType<P> }>, render: (Page: ComponentType<P>) => ReactNode) {
+  return async () => {
+    const { default: Page } = await load();
+    return { element: render(Page) };
+  };
+}
+
+const usersPage = () => import('./pages/PlatformUsersPage');
+const rolesPage = () => import('./pages/RolesPage');
+const roleEditPage = () => import('./pages/RoleEditPage');
+
+const users = (module?: ModuleCode) => page(usersPage, (Page) => <Page key={module ?? 'ALL'} module={module} />);
+const roles = (module?: ModuleCode) => page(rolesPage, (Page) => <Page key={module ?? 'ALL'} module={module} />);
+
 export const platformRoutes: RouteObject[] = [
   {
     path: '/platform',
-    element: <PlatformLayout />,
+    lazy: page(() => import('./components/PlatformLayout'), (Layout) => <Layout />),
     children: [
       { index: true, element: <Navigate to="overview" replace /> },
-      { path: 'overview', element: <OverviewPage /> },
-      { path: 'mpdsr/users', element: <PlatformUsersPage key="MPDSR" module="MPDSR" /> },
-      { path: 'emonc/users', element: <PlatformUsersPage key="EMONC" module="EMONC" /> },
-      { path: 'admins', element: <PlatformUsersPage key="PLATFORM" module="PLATFORM" /> },
-      { path: 'mpdsr/roles', element: <RolesPage key="MPDSR" module="MPDSR" /> },
-      { path: 'emonc/roles', element: <RolesPage key="EMONC" module="EMONC" /> },
-      { path: 'mpdsr/escalation', element: <EscalationMatrixPage /> },
-      { path: 'activity', element: <ActivityPage /> },
-      { path: 'users', element: <PlatformUsersPage key="ALL" /> },
-      { path: 'users/new', element: <NewPlatformUserPage /> },
-      { path: 'users/:id', element: <PlatformUserPage /> },
-      { path: 'roles', element: <RolesPage key="ALL" /> },
-      { path: 'roles/new', element: <RoleEditPage /> },
-      { path: 'roles/:id', element: <RoleEditPage /> },
+      { path: 'overview', lazy: page(() => import('./pages/OverviewPage'), (Page) => <Page />) },
+      { path: 'mpdsr/users', lazy: users('MPDSR') },
+      { path: 'emonc/users', lazy: users('EMONC') },
+      { path: 'admins', lazy: users('PLATFORM') },
+      { path: 'mpdsr/roles', lazy: roles('MPDSR') },
+      { path: 'emonc/roles', lazy: roles('EMONC') },
+      { path: 'activity', lazy: page(() => import('./pages/ActivityPage'), (Page) => <Page />) },
+      { path: 'users', lazy: users() },
+      { path: 'users/new', lazy: page(() => import('./pages/NewPlatformUserPage'), (Page) => <Page />) },
+      { path: 'users/:id', lazy: page(() => import('./pages/PlatformUserPage'), (Page) => <Page />) },
+      { path: 'roles', lazy: roles() },
+      { path: 'roles/new', lazy: page(roleEditPage, (Page) => <Page />) },
+      { path: 'roles/:id', lazy: page(roleEditPage, (Page) => <Page />) },
     ],
   },
 ];

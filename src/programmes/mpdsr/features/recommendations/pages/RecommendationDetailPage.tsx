@@ -21,7 +21,7 @@ const classificationLabels: Record<string, string> = {
 function RecommendationDetailPage() {
   const { code = '' } = useParams();
   const { currentUser, users } = useCurrentUser();
-  const { recommendation, issue, events, evidence, loading, failed } = useRecommendation(code);
+  const { recommendation, issue, events, evidence, loading, failed, error } = useRecommendation(code);
 
   const holder = users.find((user) => user.id === recommendation?.responsiblePersonId);
 
@@ -34,7 +34,7 @@ function RecommendationDetailPage() {
         </div>
       </div>
 
-      {failed && <ApiErrorNotice />}
+      {failed && <ApiErrorNotice error={error} />}
 
       {loading ? (
         <DataTableSkeleton columnCount={2} rowCount={6} showHeader={false} showToolbar={false} />

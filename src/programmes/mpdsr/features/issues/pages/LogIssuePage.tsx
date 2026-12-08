@@ -36,6 +36,7 @@ import { causeOptionsFor, getCausesOfDeath } from '../services/causeService';
 import { emptyDelayLevels, getDelayLevels } from '../services/contributingFactorService';
 import type { CauseOfDeath } from '../services/causeService';
 import './LogIssuePage.scss';
+import { reasonOf } from '../../../utils/problems';
 
 const MAX_PERINATAL_AGE_DAYS = 42;
 
@@ -349,8 +350,8 @@ function LogIssuePage() {
       showToast(`Issue logged. It goes to the facility MPDSR chair for review before the recommendations are sent out.`);
       resetForm();
       navigate('/mpdsr');
-    } catch {
-      showToast("Couldn't save the issue. Is the server running (npm run api)?", 'error');
+    } catch (error) {
+      showToast(`Couldn't save the issue. ${reasonOf(error)}`, 'error');
     } finally {
       setSaving(false);
     }

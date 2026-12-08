@@ -1,6 +1,6 @@
 
 import { describe, expect, it } from 'vitest';
-import { canOpenProgramme, isSystemAdmin } from './programmeAccess';
+import { canOpenProgramme, hasPlatformPermission, isSystemAdmin } from './programmeAccess';
 import type { AuthUser } from '../services/authApi';
 
 const base: AuthUser = {
@@ -60,5 +60,15 @@ describe('isSystemAdmin', () => {
   it('keeps out someone whose access is not known yet', () => {
     expect(isSystemAdmin(base)).toBe(false);
     expect(isSystemAdmin(null)).toBe(false);
+  });
+});
+
+describe('hasPlatformPermission', () => {
+  it('checks the platform permissions, and says no when they are unknown', () => {
+    const admin = { ...base, platformPermissions: ['platform.audit_logs.read'] };
+    expect(hasPlatformPermission(admin, 'platform.audit_logs.read')).toBe(true);
+    expect(hasPlatformPermission(admin, 'platform.users.create')).toBe(false);
+    expect(hasPlatformPermission(base, 'platform.audit_logs.read')).toBe(false);
+    expect(hasPlatformPermission(null, 'platform.audit_logs.read')).toBe(false);
   });
 });

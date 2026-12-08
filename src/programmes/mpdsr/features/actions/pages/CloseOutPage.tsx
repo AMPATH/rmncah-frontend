@@ -5,7 +5,6 @@ import { DataTableSkeleton, InlineNotification } from '@carbon/react';
 import { useCurrentUser } from '../../../context/currentUserContext';
 import ApiErrorNotice from '../../../components/shared/ApiErrorNotice';
 import { showToast } from '../../../components/shared/toast/toast';
-import { ApiError } from '../../../api/apiClient';
 import { useRecommendation } from '../../recommendations/hooks/useRecommendation';
 import { whyBlocked } from '../../recommendations/utils/recommendationRules';
 import { decideRecommendation, markRecommendationDone } from '../../recommendations/services/recommendationService';
@@ -17,12 +16,13 @@ import { evidenceProblem } from '../../recommendations/services/evidenceService'
 import ChairDecisionForm from '../components/close-out/ChairDecisionForm';
 import MarkDoneForm from '../components/close-out/MarkDoneForm';
 import type { Decision } from '../types/action.types';
+import { reasonOf } from '../../../utils/problems';
 
 function CloseOutPage() {
   const { id: code = '' } = useParams();
   const navigate = useNavigate();
   const { currentUser } = useCurrentUser();
-  const { recommendation, events, evidence, loading, failed } = useRecommendation(code);
+  const { recommendation, events, evidence, loading, failed, error } = useRecommendation(code);
 
   const [remarks, setRemarks] = useState('');
   const [evidenceFile, setEvidenceFile] = useState<File | null>(null);
@@ -50,9 +50,8 @@ function CloseOutPage() {
       showToast(message, kind);
       navigate(`/recommendations/${code}`);
     } catch (error) {
-      // Say what went wrong when the backend or the form explains it; otherwise it couldn't be reached.
-      const reachable = !(error instanceof ApiError) || (error.status > 0 && error.status < 500);
-      showToast(reachable && error instanceof Error ? error.message : "Couldn't save. Is the server running?", 'error');
+      // Say what went wrong when the backend or the form explains it.
+      showToast(`Couldn't save. ${reasonOf(error)}`, 'error');
       setBusy(false);
     }
   }
@@ -64,7 +63,7 @@ function CloseOutPage() {
   if (!recommendation || !currentUser) {
     return (
       <div className="page">
-        {failed && <ApiErrorNotice />}
+        {failed && <ApiErrorNotice error={error} />}
         <RecommendationNotFound />
       </div>
     );

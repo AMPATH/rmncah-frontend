@@ -28,6 +28,7 @@ import { delaysMissing } from '../utils/delayRecommendations';
 import { causeOptionsFor, getCausesOfDeath } from '../services/causeService';
 import { emptyDelayLevels, getDelayLevels } from '../services/contributingFactorService';
 import type { CauseOfDeath } from '../services/causeService';
+import { reasonOf } from '../../../utils/problems';
 
 const MAX_PERINATAL_AGE_DAYS = 42;
 
@@ -88,7 +89,7 @@ function IssueEditPage() {
   if (!issue || !currentUser) {
     return (
       <div className="page">
-        {issuesData.failed && <ApiErrorNotice />}
+        {issuesData.failed && <ApiErrorNotice error={issuesData.error} />}
         <InlineNotification
           kind="warning"
           lowContrast
@@ -149,8 +150,8 @@ function IssueEditPage() {
       await save();
       showToast(message);
       navigate(`/issues/${issue!.code}`);
-    } catch {
-      showToast("Couldn't save. Is the server running?", 'error');
+    } catch (error) {
+      showToast(`Couldn't save. ${reasonOf(error)}`, 'error');
       setBusy(false);
     }
   }

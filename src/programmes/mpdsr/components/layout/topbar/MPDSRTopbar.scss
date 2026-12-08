@@ -17,25 +17,32 @@
     background-color: $primary;
     border-inline-end: 1px solid rgba(255, 255, 255, 0.16);
 
+    display: flex;
+    flex-direction: column;
+
     .cds--side-nav__items {
-      padding-block-start: 12px;
+      flex: 1 1 auto;
+      padding-block: 12px;
     }
 
     .cds--side-nav__item .cds--side-nav__link {
-      min-block-size: 44px;
-      margin: 2px 12px;
-      border-radius: 6px;
+      min-block-size: 48px;
+      margin: 4px 12px;
+      border-radius: 10px;
       inline-size: auto;
       background-color: transparent;
       transition: background-color 0.2s ease;
 
       .cds--side-nav__link-text {
-        color: #ffffff;
-        font-size: 13px;
+        color: #eef3ff;
+        font-size: 16px;
+        // Long labels wrap rather than being cut off.
+        white-space: normal;
+        line-height: 1.25;
       }
 
       .cds--side-nav__icon svg {
-        fill: #ffffff;
+        fill: #eef3ff;
       }
 
       &:hover {
@@ -50,29 +57,103 @@
 
     .cds--side-nav__item .cds--side-nav__link.cds--side-nav__link--current,
     .cds--side-nav__item a.cds--side-nav__link[aria-current='page'] {
-      background-color: rgba(255, 255, 255, 0.18);
+      // The current page is a white pill, so it stands out on the blue.
+      background-color: #ffffff;
+      box-shadow: 0 6px 18px rgba(8, 24, 84, 0.35);
 
       .cds--side-nav__link-text {
-        color: #ffffff;
+        color: $primary;
         font-weight: 600;
       }
 
       .cds--side-nav__icon svg {
-        fill: #ffffff;
+        fill: $primary;
       }
+
+      &:focus {
+        outline-color: #0b2a8a;
+      }
+    }
+
+    .side-nav__intro {
+      padding: 24px 24px 4px;
+      border-block-start: 1px solid rgba(255, 255, 255, 0.2);
+    }
+
+    .side-nav__label {
+      margin: 0;
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: #dbe4ff;
+    }
+
+    .side-nav__blurb {
+      margin: 8px 0 0;
+      font-size: 14px;
+      line-height: 1.5;
+      color: #eef3ff;
+    }
+
+    .side-nav__footer {
+      margin-block-start: auto;
+      padding: 12px 12px 0;
+      border-block-start: 1px solid rgba(255, 255, 255, 0.2);
+    }
+
+    .side-nav__action {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+      inline-size: 100%;
+      min-block-size: 44px;
+      padding: 0 16px;
+      border: 0;
+      border-radius: 10px;
+      background: transparent;
+      color: #eef3ff;
+      font: inherit;
+      font-size: 16px;
+      text-align: start;
+      cursor: pointer;
+
+      svg {
+        fill: currentColor;
+      }
+
+      &:hover {
+        background-color: rgba(255, 255, 255, 0.1);
+      }
+
+      &:focus-visible {
+        outline: 2px solid #ffffff;
+        outline-offset: -2px;
+      }
+    }
+
+    .side-nav__person {
+      margin-block-start: 12px;
+      padding: 16px 16px 24px;
+      border-block-start: 1px solid rgba(255, 255, 255, 0.2);
+    }
+
+    .side-nav__person-name {
+      margin: 0;
+      font-size: 15px;
+      font-weight: 600;
+      color: #ffffff;
+    }
+
+    .side-nav__person-role {
+      margin: 4px 0 0;
+      font-size: 13px;
+      line-height: 1.4;
+      color: #dbe4ff;
     }
 
     .cds--side-nav__link--current::before {
       display: none;
-    }
-
-    .cds--side-nav__divider {
-      margin: 8px 24px;
-
-      hr {
-        border-color: rgba(255, 255, 255, 0.16);
-        background-color: rgba(255, 255, 255, 0.16);
-      }
     }
   }
 

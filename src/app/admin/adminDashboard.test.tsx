@@ -58,7 +58,7 @@ const assignment = (id: string, userId: string, roleId: string): RoleAssignment 
 const roles = [role('rep', 'Facility Reporter', 'MPDSR'), role('men', 'Mentor', 'EMONC')];
 
 const auth = {
-  state: { status: 'signedIn', user: { ...user('me', 'Admin'), sessionId: 's1', platformPermissions: ['platform.users.read'] } },
+  state: { status: 'signedIn', user: { ...user('me', 'Admin'), sessionId: 's1', platformPermissions: ['platform.users.read', 'platform.audit_logs.read'] } },
   signIn: vi.fn(),
   signOut: vi.fn(),
   endSession: vi.fn(),
@@ -105,7 +105,7 @@ afterEach(cleanup);
 describe('admin dashboard', () => {
   it('opens on the overview, with each programme and the latest changes', async () => {
     const router = renderAt('/platform');
-    expect(await screen.findByRole('heading', { name: 'Overview' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: /^Good (morning|afternoon|evening), Test Admin$/ })).toBeTruthy();
     expect(router.state.location.pathname).toBe('/platform/overview');
     expect(screen.getByText('People on the platform')).toBeTruthy();
     const mpdsr = screen.getByRole('region', { name: 'MPDSR' });
@@ -118,6 +118,24 @@ describe('admin dashboard', () => {
     renderAt('/platform/overview');
     expect(await screen.findByText("The activity log isn't available on this server yet.")).toBeTruthy();
     expect(screen.getByText('People on the platform')).toBeTruthy();
+  });
+
+  it('hides the activity log from an administrator whose role does not include it', async () => {
+    const withoutLog = {
+      ...auth,
+      state: { status: 'signedIn', user: { ...user('me', 'Admin'), sessionId: 's1', platformPermissions: ['platform.users.read'] } },
+    } as unknown as AuthContextValue;
+    render(
+      <AuthContext.Provider value={withoutLog}>
+        <RouterProvider router={createMemoryRouter(platformRoutes, { initialEntries: ['/platform/overview'] })} />
+      </AuthContext.Provider>,
+    );
+    expect(await screen.findByText('People on the platform')).toBeTruthy();
+    expect(screen.queryByRole('region', { name: 'Recent activity' })).toBeNull();
+    expect(mocked.listAuditLogs).not.toHaveBeenCalled();
+    const sidebar = screen.getByRole('navigation', { name: 'Platform administration' });
+    fireEvent.click(within(sidebar).getByRole('button', { name: 'Platform' }));
+    expect(within(sidebar).queryByRole('link', { name: 'Activity log' })).toBeNull();
   });
 
   it("goes from the sidebar to a programme's users, showing only that programme's people", async () => {

@@ -1,6 +1,5 @@
-import { DatePicker, DatePickerInput } from '@carbon/react';
 import AutoLabel from '../../../../components/shared/AutoLabel';
-import { toIsoDate } from '../../../../utils/dates';
+import DateField from '../../../../components/shared/DateField';
 
 interface DateFieldsProps {
   isDeath: boolean;
@@ -27,48 +26,31 @@ function DateFields({
   return (
     <div className="form-row">
       {isDeath && (
-        <DatePicker
-          datePickerType="single"
-          dateFormat="Y-m-d"
-          minDate={dateOfBirth || undefined}
+        <DateField
+          id="dateOfDeath"
+          label="Date of death"
+          minDate={dateOfBirth}
           maxDate={today}
           value={dateOfDeath}
-          onChange={(dates) => onDateOfDeathChange(toIsoDate(dates[0]))}
-        >
-          <DatePickerInput
-            id="dateOfDeath"
-            labelText="Date of death"
-            placeholder="yyyy-mm-dd"
-          pattern="\d{4}-\d{2}-\d{2}"
-            invalid={showErrors && dateOfDeath === ''}
-            invalidText="Enter the date of death"
-          />
-        </DatePicker>
+          onChange={onDateOfDeathChange}
+          invalid={showErrors && dateOfDeath === ''}
+          invalidText="Enter the date of death"
+        />
       )}
 
-      <DatePicker
-        datePickerType="single"
-        dateFormat="Y-m-d"
-        minDate={dateOfDeath || undefined}
+      <DateField
+        id="dateOfNotification"
+        label="Date of notification"
+        minDate={dateOfDeath}
         maxDate={today}
         value={dateOfNotification}
-        onChange={(dates) => onDateOfNotificationChange(toIsoDate(dates[0]))}
-      >
-        <DatePickerInput
-          id="dateOfNotification"
-          labelText="Date of notification"
-          placeholder="yyyy-mm-dd"
-          pattern="\d{4}-\d{2}-\d{2}"
-          invalid={showErrors && dateOfNotification === ''}
-          invalidText="Enter the date of notification"
-        />
-      </DatePicker>
+        onChange={onDateOfNotificationChange}
+        invalid={showErrors && dateOfNotification === ''}
+        invalidText="Enter the date of notification"
+      />
 
       {isDeath && (
-        <DatePicker datePickerType="single" dateFormat="Y-m-d" value={today} readOnly>
-          <DatePickerInput id="dateOfAudit" labelText={<AutoLabel text="Date of audit" />} placeholder="yyyy-mm-dd"
-          pattern="\d{4}-\d{2}-\d{2}" />
-        </DatePicker>
+        <DateField id="dateOfAudit" label={<AutoLabel text="Date of audit" />} value={today} readOnly />
       )}
     </div>
   );

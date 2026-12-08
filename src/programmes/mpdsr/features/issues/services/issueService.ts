@@ -2,7 +2,11 @@ import type { IssueReview } from '../utils/caseReview';
 import type { DraftRecommendation, IssueType, Recommendation, RecommendationStatus, Setting } from '../types/issue.types';
 import type { BirthOutcome, NearMissInfo } from '../types/nearMiss.types';
 import { createBackendCase, getBackendCase, getBackendCases } from './backendCaseService';
-import { getBackendRecommendations, type BackendLink } from '../../recommendations/services/backendRecommendationService';
+import {
+  getBackendRecommendations,
+  getBackendRecommendationsOfCase,
+  type BackendLink,
+} from '../../recommendations/services/backendRecommendationService';
 
 export interface NewIssue {
   setting: Setting | '';
@@ -68,6 +72,11 @@ export function getIssue(id: string): Promise<StoredIssue> {
 
 export function getStoredRecommendations(): Promise<StoredRecommendation[]> {
   return getBackendRecommendations();
+}
+
+// Only the recommendations of the issue with this code.
+export function getRecommendationsOfIssue(code: string): Promise<StoredRecommendation[]> {
+  return getBackendRecommendationsOfCase(code);
 }
 
 // The backend gives the case its number and saves each factor's recommendation wording with it.

@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const backendRequest = vi.fn();
 vi.mock('../auth/services/authApi', () => ({ backendRequest: (path: string, init?: RequestInit) => backendRequest(path, init) }));
 
-import { assignRole, currentEntry, listRoles, saveEscalation, setRoleActive, updateRole, type BackendRole, type EscalationEntry, type OrgAssignment, type RoleAssignment } from './services/platformApi';
+import { assignRole, listRoles, setRoleActive, updateRole, type BackendRole, type OrgAssignment, type RoleAssignment } from './services/platformApi';
 import { describeHeld, heldRoles, levelOfRole } from './utils/roleRules';
 import { filterRows, noFilters, type UserRow } from './utils/userFilters';
 
@@ -48,6 +48,12 @@ describe('heldRoles', () => {
       new Date('2026-03-01'),
     );
     expect(held).toHaveLength(1);
+    expect(describeHeld(held[0])).toBe('Facility Reporter at Huruma SCH');
+  });
+
+  it('names the place from their places when the role assignment carries it without a name', () => {
+    const unnamed = org({ facility: undefined });
+    const held = heldRoles([roleAssignment({ organizationAssignment: unnamed })], [reporter], [org()]);
     expect(describeHeld(held[0])).toBe('Facility Reporter at Huruma SCH');
   });
 
@@ -151,33 +157,5 @@ describe('saving roles', () => {
       'PATCH /roles/NURSE/deactivate',
       'PATCH /roles/NURSE/activate',
     ]);
-  });
-});
-
-describe('escalation matrix', () => {
-  const entry = (id: string, facilityId: string, activeTo: string | null): EscalationEntry => ({
-    id,
-    facilityId,
-    escalateToUserId: 'pcn1',
-    acceptanceDays: 3,
-    activeFrom: '2026-12-01',
-    activeTo,
-  });
-
-  it('finds the entry in force for a facility, not an ended one', () => {
-    const entries = [entry('old', 'f1', '2026-11-30'), entry('now', 'f1', null), entry('other', 'f2', null)];
-    expect(currentEntry(entries, 'f1')?.id).toBe('now');
-    expect(currentEntry(entries, 'f3')).toBeUndefined();
-  });
-
-  it('adds a facility that has no entry, and changes one that has', async () => {
-    backendRequest.mockResolvedValue({ data: {} });
-    await saveEscalation(undefined, { facilityId: 'f1', escalateToUserId: 'pcn1', acceptanceDays: 5 });
-    await saveEscalation(entry('now', 'f1', null), { facilityId: 'f1', escalateToUserId: 'pcn2', acceptanceDays: 4 });
-    const [[createPath, create], [updatePath, update]] = backendRequest.mock.calls;
-    expect(`${create.method} ${createPath}`).toBe('POST /escalation-matrix');
-    expect(JSON.parse(create.body)).toEqual({ facilityId: 'f1', escalateToUserId: 'pcn1', acceptanceDays: 5 });
-    expect(`${update.method} ${updatePath}`).toBe('PATCH /escalation-matrix/now');
-    expect(JSON.parse(update.body)).toEqual({ escalateToUserId: 'pcn2', acceptanceDays: 4 });
   });
 });

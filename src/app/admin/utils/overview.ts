@@ -203,6 +203,8 @@ export function describeLog(log: AuditLog, users: BackendUser[], roles: BackendR
     PERMISSIONS_REVOKED: `Removed a permission from ${roleName}`,
     ROLE_ASSIGNED: `Gave ${personName} the role ${roleName}`,
     ROLE_REVOKED: `Removed the role ${roleName} from ${personName}`,
+    USER_PERMISSION_GRANTED: `Gave ${personName} an individual permission`,
+    USER_PERMISSION_REVOKED: `Revoked an individual permission from ${personName}`,
   };
   const module = role?.module ?? (text(details.module) as ModuleCode | '');
   return {
@@ -212,4 +214,30 @@ export function describeLog(log: AuditLog, users: BackendUser[], roles: BackendR
     text: sentences[log.action] ?? log.action.toLowerCase().replace(/_/g, ' '),
     programme: module ? moduleLabels[module] : '',
   };
+}
+
+// "Good morning" until noon, "Good afternoon" until 5 pm, then "Good evening".
+export function greetingFor(now: Date) {
+  const hour = now.getHours();
+  if (hour < 12) return 'Good morning';
+  if (hour < 17) return 'Good afternoon';
+  return 'Good evening';
+}
+
+// Up to two letters for a name's circle: "Test Admin" → "TA".
+export function initialsOf(name: string) {
+  const letters = name
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((part) => part[0]?.toUpperCase() ?? '');
+  return (letters.length > 1 ? letters[0] + letters[letters.length - 1] : letters[0] ?? '?').slice(0, 2);
+}
+
+// The button on each "Needs your attention" card.
+export function attentionAction(item: Attention) {
+  if (item.key === 'stale-invitations') return 'Resend';
+  if (item.key === 'no-role') return 'Give roles';
+  if (item.key.startsWith('empty-')) return 'Add permissions';
+  if (item.key.startsWith('unused-')) return 'Give it';
+  return 'Open';
 }

@@ -140,7 +140,9 @@ function IssuesPage() {
         <DownloadMenu build={buildReport} disabled={rows.length === 0} />
       </div>
 
-      {(issuesData.failed || recommendationsData.failed) && <ApiErrorNotice />}
+      {(issuesData.failed || recommendationsData.failed) && (
+        <ApiErrorNotice error={issuesData.error ?? recommendationsData.error} />
+      )}
 
       <div className="issue-filters">
         <Search

@@ -4,8 +4,6 @@ import { Link, useNavigate, useParams } from 'react-router';
 import {
   Button,
   DataTableSkeleton,
-  DatePicker,
-  DatePickerInput,
   InlineNotification,
   ProgressIndicator,
   ProgressStep,
@@ -24,12 +22,13 @@ import { useApiData } from '../../../hooks/useApiData';
 import ApiErrorNotice from '../../../components/shared/ApiErrorNotice';
 import InfoList from '../../../components/shared/InfoList';
 import StatusTag from '../../../components/shared/StatusTag';
+import DateField from '../../../components/shared/DateField';
 import { showToast } from '../../../components/shared/toast/toast';
-import { formatDateTime, getToday, toIsoDate } from '../../../utils/dates';
+import { formatDateTime, getToday } from '../../../utils/dates';
 import CauseFields from '../components/log-issue/CauseFields';
 import ContributingFactors from '../components/log-issue/ContributingFactors';
 import { delayLevels } from '../constants/delayFactors';
-import { getIssueByCode, getStoredRecommendations } from '../services/issueService';
+import { getIssueByCode, getRecommendationsOfIssue } from '../services/issueService';
 import type { StoredIssue, StoredRecommendation } from '../services/issueService';
 import { causeOptionsFor, getCausesOfDeath } from '../services/causeService';
 import { emptyDelayLevels, getDelayLevels } from '../services/contributingFactorService';
@@ -45,7 +44,7 @@ import type { Classification, DraftRecommendation, Level } from '../types/issue.
 import './LogIssuePage.scss';
 import './ReviewCasePage.scss';
 import { levelLabels, levelsFor } from '../../recommendations/utils/levels';
-import { ApiError } from '../../../api/apiClient';
+import { reasonOf } from '../../../utils/problems';
 
 const steps = ['Case summary', 'Final cause', 'Contributing factors', 'Recommendations', 'Check and complete'];
 const lastStep = steps.length - 1;
@@ -71,7 +70,7 @@ function ReviewCasePage() {
   const { code = '' } = useParams();
   const { currentUser, users, locations, scope } = useCurrentUser();
   const issuesData = useApiData<StoredIssue[]>(() => getIssueByCode(code), [], [code]);
-  const recommendationsData = useApiData<StoredRecommendation[]>(getStoredRecommendations, []);
+  const recommendationsData = useApiData<StoredRecommendation[]>(() => getRecommendationsOfIssue(code), [], [code]);
   const causesData = useApiData<CauseOfDeath[]>(getCausesOfDeath, []);
 
   const issue = issuesInScope(issuesData.data, scope).find((item) => item.code === code);
@@ -86,7 +85,9 @@ function ReviewCasePage() {
   if (!issue) {
     return (
       <div className="page">
-        {(issuesData.failed || recommendationsData.failed) && <ApiErrorNotice />}
+        {(issuesData.failed || recommendationsData.failed) && (
+          <ApiErrorNotice error={issuesData.error ?? recommendationsData.error} />
+        )}
         <InlineNotification
           kind="warning"
           lowContrast
@@ -386,8 +387,7 @@ function ReviewForm({ issue, recommendations, causeOptions, causesLoading, cause
       navigate(`/issues/${issue.code}`);
     } catch (error) {
       // The backend explains what it refused (for example a factor it doesn't know).
-      const refused = error instanceof ApiError && error.status >= 400 && error.status < 500;
-      showToast(refused ? error.message : "Couldn't save. Is the server running?", 'error');
+      showToast(`Couldn't save the review. ${reasonOf(error)}`, 'error');
       setSaving(false);
     }
   }
@@ -445,21 +445,15 @@ function ReviewForm({ issue, recommendations, causeOptions, causesLoading, cause
 
               <h3 className="review-case__subtitle">Review</h3>
               <div className="form-row form-row--two">
-                <DatePicker
-                  datePickerType="single"
-                  dateFormat="Y-m-d"
+                <DateField
+                  id="reviewDate"
+                  label="Review date"
                   maxDate={today}
                   value={reviewDate}
-                  onChange={(dates) => setReviewDate(toIsoDate(dates[0]))}
-                >
-                  <DatePickerInput
-                    id="reviewDate"
-                    labelText="Review date"
-                    placeholder="yyyy-mm-dd"
-                    invalid={showErrors && (reviewDate === '' || reviewDate > today)}
-                    invalidText="Choose the review date (not in the future)"
-                  />
-                </DatePicker>
+                  onChange={setReviewDate}
+                  invalid={showErrors && (reviewDate === '' || reviewDate > today)}
+                  invalidText="Choose the review date (not in the future)"
+                />
               </div>
             </>
           )}

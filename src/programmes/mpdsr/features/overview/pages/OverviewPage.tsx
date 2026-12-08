@@ -13,8 +13,6 @@ import { issuesInScope, recommendationsInScope } from '../../../auth/scope';
 import { placesWithin } from '../../../auth/locations';
 import { getIssues, getStoredRecommendations, toTableRow } from '../../issues/services/issueService';
 import type { StoredIssue, StoredRecommendation } from '../../issues/services/issueService';
-import { getAllRecommendationEvents } from '../../recommendations/services/recommendationService';
-import type { RecommendationEvent } from '../../recommendations/services/recommendationService';
 import { getToday } from '../../../utils/dates';
 import { useApiData } from '../../../hooks/useApiData';
 import ApiErrorNotice from '../../../components/shared/ApiErrorNotice';
@@ -45,7 +43,6 @@ function OverviewPage() {
   const { currentUser, users, locations, scope, ready } = useCurrentUser();
   const issuesData = useApiData<StoredIssue[]>(getIssues, []);
   const recommendationsData = useApiData<StoredRecommendation[]>(getStoredRecommendations, []);
-  const eventsData = useApiData<RecommendationEvent[]>(getAllRecommendationEvents, []);
   const [place, setPlace] = useState('');
   // Counts go by the date each issue was logged.
   const dateField: DateField = 'dateLogged';
@@ -67,8 +64,10 @@ function OverviewPage() {
     );
   }
 
-  const loading = !ready || issuesData.loading || recommendationsData.loading || eventsData.loading;
-  const failed = issuesData.failed || recommendationsData.failed || eventsData.failed;
+  const loading = !ready || issuesData.loading || recommendationsData.loading;
+  const failed = issuesData.failed || recommendationsData.failed;
+  // Each recommendation brings its own history, so sent-back, escalated and on-time counts work.
+  const events = recommendationsData.data.flatMap((recommendation) => recommendation.backend?.events ?? []);
   const places = currentUser?.assignedLocations.join(', ') ?? '';
   const today = getToday();
 
@@ -102,9 +101,9 @@ function OverviewPage() {
   ).filter((issue) => issue.cancelled !== true && inPlace(issue));
   const shownIssueIds = new Set(shownIssues.map((issue) => issue.id));
   const shown = mine.filter((recommendation) => shownIssueIds.has(recommendation.issueId));
-  const figures = overviewFigures(shownIssues, shown, eventsData.data, today);
+  const figures = overviewFigures(shownIssues, shown, events, today);
   const inTable =
-    focus === '' ? shown : shown.filter((recommendation) => needsAction(focus, recommendation, eventsData.data, today));
+    focus === '' ? shown : shown.filter((recommendation) => needsAction(focus, recommendation, events, today));
 
   const periods = periodsFor(today);
   const facilityPeriod = periods.find((period) => period.key === tablePeriod) ?? periods[1];
@@ -169,7 +168,7 @@ function OverviewPage() {
         </Select>
       </div>
 
-      {failed && <ApiErrorNotice />}
+      {failed && <ApiErrorNotice error={issuesData.error ?? recommendationsData.error} />}
 
       {loading ? (
         <LoadingCards count={4} />

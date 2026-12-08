@@ -48,11 +48,6 @@ export function getRecommendationEvents(code: string): Promise<RecommendationEve
   return getBackendRecommendationEvents(code);
 }
 
-// The backend keeps history per recommendation only, so there is none across recommendations.
-export function getAllRecommendationEvents(): Promise<RecommendationEvent[]> {
-  return Promise.resolve([]);
-}
-
 function assignmentOf(recommendation: StoredRecommendation): string {
   const assignmentId = recommendation.backend?.assignmentId;
   if (!assignmentId) throw new Error('This recommendation has no assignment.');

@@ -9,6 +9,7 @@ import { showToast } from '../../../components/shared/toast/toast';
 import { useCurrentUser } from '../../../context/currentUserContext';
 import type { AppNotification, NotificationCategory } from '../types/notification.types';
 import './NotificationsPage.scss';
+import { reasonOf } from '../../../utils/problems';
 
 interface NotificationTab {
   label: string;
@@ -37,6 +38,7 @@ function NotificationsPage() {
     data: notifications,
     loading,
     failed,
+    error,
     reload,
   } = useApiData<AppNotification[]>(() => getNotifications(userId), [], [userId]);
 
@@ -47,8 +49,8 @@ function NotificationsPage() {
     try {
       await markAllAsRead(notifications);
       reload();
-    } catch {
-      showToast("Couldn't update the notifications.", 'error');
+    } catch (error) {
+      showToast(`Couldn't update the notifications. ${reasonOf(error)}`, 'error');
     }
   }
 
@@ -77,7 +79,7 @@ function NotificationsPage() {
         </Button>
       </div>
 
-      {failed && <ApiErrorNotice />}
+      {failed && <ApiErrorNotice error={error} onRetry={reload} />}
 
       <Tabs selectedIndex={selectedTab} onChange={({ selectedIndex }) => setSelectedTab(selectedIndex)}>
         <TabList aria-label="Filter notifications" className="notifications__tabs">
