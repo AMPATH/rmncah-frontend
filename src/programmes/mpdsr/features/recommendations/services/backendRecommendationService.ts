@@ -233,6 +233,14 @@ async function caseByNumber(caseNumber: string): Promise<CaseResponse | undefine
   return found.find((item) => item.caseNumber === caseNumber && item.status !== 'DRAFT');
 }
 
+// The recommendations of one case, found by its number. Pages about one case use this rather
+// than loading every case's recommendations.
+export async function getBackendRecommendationsOfCase(caseNumber: string): Promise<StoredRecommendation[]> {
+  const item = await caseByNumber(caseNumber);
+  if (!item) return [];
+  return caseRecommendations(item, await caseLookups());
+}
+
 export async function getBackendRecommendationByCode(code: string) {
   const item = await caseByNumber(caseNumberOfCode(code));
   if (!item) return null;
