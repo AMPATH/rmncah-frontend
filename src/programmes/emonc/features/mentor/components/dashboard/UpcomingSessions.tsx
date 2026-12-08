@@ -1,10 +1,14 @@
-import type { UpcomingSession } from '../../types/mentor.types.ts'
+import type { MentorDashboardSession } from '../../services/mentor-dashboard.service.ts'
 
 interface UpcomingSessionsProps {
-  sessions: UpcomingSession[]
+  sessions: MentorDashboardSession[]
+  available: boolean
 }
 
-function UpcomingSessions({ sessions }: UpcomingSessionsProps) {
+function UpcomingSessions({
+  sessions,
+  available,
+}: UpcomingSessionsProps) {
   return (
     <section className="mentor-panel mentor-upcoming">
       <div className="mentor-panel__heading">
@@ -14,11 +18,15 @@ function UpcomingSessions({ sessions }: UpcomingSessionsProps) {
         </div>
 
         <span className="mentor-panel__count">
-          {sessions.length} scheduled
+          {available ? `${sessions.length} scheduled` : 'Unavailable'}
         </span>
       </div>
 
-      {sessions.length === 0 ? (
+      {!available ? (
+        <div className="mentor-empty" role="status">
+          Session information is currently unavailable.
+        </div>
+      ) : sessions.length === 0 ? (
         <div className="mentor-empty">
           No upcoming training sessions.
         </div>
@@ -35,7 +43,7 @@ function UpcomingSessions({ sessions }: UpcomingSessionsProps) {
                 <h3>{session.title}</h3>
 
                 <p>
-                  {session.cohort} · {session.facility}
+                  {session.cohort} · {session.facility ?? 'Facility not available'}
                 </p>
 
                 <div className="mentor-session__meta">
@@ -43,7 +51,7 @@ function UpcomingSessions({ sessions }: UpcomingSessionsProps) {
                     {session.sessionType}
                   </span>
 
-                  <span>{session.location}</span>
+                  <span>{session.location ?? 'Venue not provided'}</span>
                 </div>
               </div>
             </article>

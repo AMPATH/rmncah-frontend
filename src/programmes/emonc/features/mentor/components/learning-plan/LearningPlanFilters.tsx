@@ -16,8 +16,9 @@ const statusOptions = [
   'All statuses',
   'Not Started',
   'In Progress',
+  'Paused',
   'Completed',
-  'Needs Attention',
+  'Cancelled',
 ]
 
 function LearningPlanFilters({
@@ -30,8 +31,13 @@ function LearningPlanFilters({
   onStatusChange,
   onClear,
 }: LearningPlanFiltersProps) {
+  const cohortItems = ['All cohorts', ...cohortOptions]
+
   return (
-    <section className="learning-plan-filters">
+    <section
+      className="learning-plan-filters"
+      aria-label="Filter learning plans"
+    >
       <div className="learning-plan-filters__search">
         <Search
           id="learning-plan-search"
@@ -47,7 +53,7 @@ function LearningPlanFilters({
           id="learning-plan-cohort-filter"
           titleText="Cohort"
           label="All cohorts"
-          items={['All cohorts', ...cohortOptions]}
+          items={cohortItems}
           selectedItem={selectedCohort}
           itemToString={(item) => item ?? ''}
           onChange={({ selectedItem }) =>
@@ -63,6 +69,7 @@ function LearningPlanFilters({
           label="All statuses"
           items={statusOptions}
           selectedItem={selectedStatus}
+          itemToString={(item) => item ?? ''}
           onChange={({ selectedItem }) =>
             onStatusChange(selectedItem ?? 'All statuses')
           }
@@ -74,6 +81,11 @@ function LearningPlanFilters({
           kind="ghost"
           size="md"
           onClick={onClear}
+          disabled={
+            searchTerm === '' &&
+            selectedCohort === 'All cohorts' &&
+            selectedStatus === 'All statuses'
+          }
         >
           Clear filters
         </Button>

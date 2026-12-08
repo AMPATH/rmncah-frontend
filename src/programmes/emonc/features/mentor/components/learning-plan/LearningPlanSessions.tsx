@@ -1,23 +1,25 @@
 
 import { Tag } from '@carbon/react'
-import type { LearningPlanSession } from '../../types/mentor.types.ts'
+
+import type { MentorApiLearningPlanSession } from '../../types/mentor.types.ts'
 
 interface LearningPlanSessionsProps {
-  sessions: LearningPlanSession[]
+  sessions: MentorApiLearningPlanSession[]
+  available: boolean
 }
 
 function getSessionTagType(
-  status: LearningPlanSession['status'],
+  status: MentorApiLearningPlanSession['status'],
 ): 'gray' | 'blue' | 'green' | 'red' {
   switch (status) {
     case 'Scheduled':
+    case 'In Progress':
       return 'blue'
     case 'Completed':
       return 'green'
-    case 'Rescheduled':
-      return 'gray'
     case 'Cancelled':
       return 'red'
+    case 'Postponed':
     default:
       return 'gray'
   }
@@ -25,25 +27,27 @@ function getSessionTagType(
 
 function LearningPlanSessions({
   sessions,
+  available,
 }: LearningPlanSessionsProps) {
   return (
     <div className="learning-plan-sessions">
       <div className="learning-plan-sessions__header">
-        <h4>Scheduled sessions</h4>
-        <span>{sessions.length} sessions</span>
+        <h4>Training sessions</h4>
+        <span>{available ? `${sessions.length} sessions` : 'Unavailable'}</span>
       </div>
 
-      {sessions.length === 0 ? (
+      {!available ? (
         <p className="learning-plan-sessions__empty">
-          No sessions have been scheduled for this learning plan.
+          Training sessions could not be retrieved from the backend.
+        </p>
+      ) : sessions.length === 0 ? (
+        <p className="learning-plan-sessions__empty">
+          No training sessions have been scheduled for this cohort.
         </p>
       ) : (
         <div className="learning-plan-sessions__list">
           {sessions.map((session) => (
-            <article
-              className="learning-plan-session"
-              key={session.id}
-            >
+            <article className="learning-plan-session" key={session.id}>
               <div className="learning-plan-session__date">
                 <strong>{session.scheduledDate}</strong>
                 <span>
@@ -56,7 +60,7 @@ function LearningPlanSessions({
                 <span>
                   {session.moduleTitle} · {session.sessionType}
                 </span>
-                <span>{session.location}</span>
+                <span>{session.location ?? 'Venue not specified'}</span>
               </div>
 
               <Tag type={getSessionTagType(session.status)}>

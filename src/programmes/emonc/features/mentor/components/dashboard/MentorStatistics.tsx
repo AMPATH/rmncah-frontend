@@ -1,7 +1,7 @@
-import type { MentorStatistic } from '../../types/mentor.types.ts'
+import type { MentorDashboardStatistic } from '../../services/mentor-dashboard.service.ts'
 
 interface MentorStatisticsProps {
-  statistics: MentorStatistic[]
+  statistics: MentorDashboardStatistic[]
 }
 
 function MentorStatistics({ statistics }: MentorStatisticsProps) {
@@ -20,7 +20,11 @@ function MentorStatistics({ statistics }: MentorStatisticsProps) {
           </span>
 
           <strong className="mentor-statistics__value">
-            {statistic.value}
+            {statistic.value === null
+              ? '—'
+              : statistic.id === 'learning-progress'
+                ? `${statistic.value}%`
+                : statistic.value}
           </strong>
 
           <span className="mentor-statistics__description">

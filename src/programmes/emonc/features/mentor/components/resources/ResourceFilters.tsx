@@ -1,4 +1,3 @@
-
 import { Button, Search } from '@carbon/react'
 
 interface ResourceFiltersProps {
@@ -40,17 +39,13 @@ export default function ResourceFilters({
       </div>
 
       <div className="resource-filters__field">
-        <label htmlFor="resource-module-filter">
-          Training module
-        </label>
-
+        <label htmlFor="resource-module-filter">Training module</label>
         <select
           id="resource-module-filter"
           value={selectedModule}
           onChange={(event) => onModuleChange(event.target.value)}
         >
           <option value="All modules">All modules</option>
-
           {moduleOptions.map((module) => (
             <option value={module} key={module}>
               {module}
@@ -60,10 +55,7 @@ export default function ResourceFilters({
       </div>
 
       <div className="resource-filters__field">
-        <label htmlFor="resource-type-filter">
-          Resource type
-        </label>
-
+        <label htmlFor="resource-type-filter">Resource type</label>
         <select
           id="resource-type-filter"
           value={selectedType}
