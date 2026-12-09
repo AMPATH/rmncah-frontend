@@ -37,6 +37,7 @@ import { emptyDelayLevels, getDelayLevels } from '../services/contributingFactor
 import type { CauseOfDeath } from '../services/causeService';
 import './LogIssuePage.scss';
 import { reasonOf } from '../../../utils/problems';
+import BusyButton from '../../../../../app/components/BusyButton';
 
 const MAX_PERINATAL_AGE_DAYS = 42;
 
@@ -558,7 +559,7 @@ function LogIssuePage() {
             <Button kind="ghost" onClick={resetForm}>
               Clear form
             </Button>
-            <Button type="submit" disabled={saving}>{saving ? 'Saving…' : step === lastStep ? 'Submit issue' : 'Continue'}</Button>
+            <BusyButton busy={saving} busyText="Saving…" type="submit" disabled={saving}>{step === lastStep ? 'Submit issue' : 'Continue'}</BusyButton>
           </div>
         </div>
       </form>
