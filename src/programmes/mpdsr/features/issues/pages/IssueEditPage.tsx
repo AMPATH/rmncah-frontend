@@ -24,7 +24,7 @@ import { editIssue, issueDifferences } from '../services/issueEditService';
 import type { IssueChanges } from '../services/issueEditService';
 import { addDays, daysBetween, getToday, yearsBetween } from '../../../utils/dates';
 import { whyIssueBlocked } from '../utils/issueRules';
-import { delaysMissing } from '../utils/delayRecommendations';
+import { delayGaps, withNotApplicable } from '../utils/delayRecommendations';
 import { causeOptionsFor, getCausesOfDeath } from '../services/causeService';
 import { emptyDelayLevels, getDelayLevels } from '../services/contributingFactorService';
 import type { CauseOfDeath } from '../services/causeService';
@@ -133,8 +133,10 @@ function IssueEditPage() {
 
   function toggleFactor(factor: string) {
     const ticked = values.contributingFactors.includes(factor);
-    // Each level of delay has its own recommendation, so it must keep at least one factor.
-    if (ticked && delaysMissing(values.contributingFactors.filter((item) => item !== factor)).length > 0) {
+    // Each level of delay with factors has its own recommendation, so it must keep at least one factor.
+    // Not applicable is changed at the review, not here.
+    const delay = delayGaps(values.contributingFactors).find((gap) => factor.startsWith(`${gap.delay} delay: `));
+    if (ticked && delay && delay.factors.length === 1) {
       setKeptFactor(factor);
       return;
     }
@@ -270,9 +272,10 @@ function IssueEditPage() {
             delayLevels={delayData.data}
             loading={delayData.loading}
             loadFailed={delayData.failed}
-            selectedFactors={values.contributingFactors}
+            selectedFactors={withNotApplicable(values.contributingFactors)}
             showErrors={false}
             onToggleFactor={toggleFactor}
+            lockNotApplicable
           />
           <CommentsField comments={values.comments} onCommentsChange={(value) => set('comments', value)} />
 

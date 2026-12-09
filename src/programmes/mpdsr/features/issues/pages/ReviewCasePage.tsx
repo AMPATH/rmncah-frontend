@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import {
@@ -37,9 +37,19 @@ import { completeCaseReview, reviewDifferences } from '../services/reviewService
 import type { ReviewedRecommendation } from '../services/reviewService';
 import { isReviewed } from '../utils/caseReview';
 import { latestCompletionDate } from '../utils/classification';
-import { delayGaps, delayOfGap, delaysMissing } from '../utils/delayRecommendations';
+import {
+  allNotApplicable,
+  delayGaps,
+  delayOfGap,
+  delaysMissing,
+  delaysWithFactors,
+  realFactors,
+  toggleDelayChoice,
+  withNotApplicable,
+} from '../utils/delayRecommendations';
 import { countyOfPlace } from '../utils/responsiblePeople';
 import { eligiblePeople, type PersonOption } from '../services/backendAssignmentService';
+import { clearReviewDraft, loadReviewDraft, mergeDraftItems, reviewDraftKey, saveReviewDraft, type ReviewDraft } from '../utils/reviewDraft';
 import type { Classification, DraftRecommendation, Level } from '../types/issue.types';
 import './LogIssuePage.scss';
 import './ReviewCasePage.scss';
@@ -184,6 +194,51 @@ interface ReviewItem extends ReviewedRecommendation {
   startText: string;
 }
 
+// The recommendations a review starts with: the logged ones it can still change, and one for each
+// level of delay with factors that has none yet.
+function startItemsOf(issue: StoredIssue, recommendations: StoredRecommendation[]): ReviewItem[] {
+  const locked = recommendations.filter((recommendation) => !editableStatuses.includes(recommendation.status));
+  const startGaps = delayGaps(issue.contributingFactors ?? []);
+  const logged: ReviewItem[] = recommendations
+    .filter((recommendation) => editableStatuses.includes(recommendation.status))
+    .map((recommendation) => {
+      const delay = delayOfGap(recommendation.gap);
+      // The gap follows the issue's factors, in case they were edited after logging.
+      const gap = startGaps.find((entry) => entry.delay === delay)?.gap || recommendation.gap;
+      return {
+        key: recommendation.code,
+        code: recommendation.code,
+        delay,
+        startGap: gap,
+        startText: recommendation.text,
+        text: recommendation.text,
+        gap,
+        classification: recommendation.classification,
+        dueDate: recommendation.dueDate,
+        responsiblePersonId: recommendation.responsiblePersonId,
+        level: recommendation.level,
+      };
+    });
+  const covered = [...logged.map((item) => item.delay), ...locked.map((recommendation) => delayOfGap(recommendation.gap))];
+  const missing: ReviewItem[] = startGaps
+    .filter((gap) => !covered.includes(gap.delay))
+    .map((gap) => ({
+      key: `new-${gap.delay}`,
+      code: '',
+      delay: gap.delay,
+      startGap: gap.gap,
+      // On the backend the reporter's wording is saved with the case.
+      startText: issue.recommendationTexts?.[gap.delay] ?? '',
+      text: issue.recommendationTexts?.[gap.delay] ?? '',
+      gap: gap.gap,
+      classification: '',
+      dueDate: '',
+      responsiblePersonId: '',
+      level: '',
+    }));
+  return [...logged, ...missing];
+}
+
 interface ReviewFormProps {
   issue: StoredIssue;
   recommendations: StoredRecommendation[];
@@ -209,61 +264,55 @@ function ReviewForm({ issue, recommendations, causeOptions, causesLoading, cause
   const nameOf = (id: string) =>
     users.find((user) => user.id === id)?.fullName ?? everyone.find((person) => person.id === id)?.fullName ?? '—';
 
-  const [step, setStep] = useState(0);
-  const [furthestStep, setFurthestStep] = useState(0);
+  // A review left half way (a refresh, or the chair stepped away) carries on where it was.
+  const draftKey = reviewDraftKey(userId, issue.code);
+  const [draft] = useState<ReviewDraft | null>(() => loadReviewDraft(draftKey));
+  const [step, setStep] = useState(draft?.step ?? 0);
+  const [furthestStep, setFurthestStep] = useState(draft?.furthestStep ?? 0);
   const [showErrors, setShowErrors] = useState(false);
   const [saving, setSaving] = useState(false);
 
   const loggedCause = issue.causeOfDeath ?? '';
-  const [reviewDate, setReviewDate] = useState(today);
-  const [changeCause, setChangeCause] = useState<'' | 'no' | 'yes'>('');
-  const [finalCause, setFinalCause] = useState(loggedCause);
-  const [factors, setFactors] = useState<string[]>(issue.contributingFactors ?? []);
+  const [reviewDate, setReviewDate] = useState(draft?.reviewDate ?? today);
+  const [changeCause, setChangeCause] = useState<'' | 'no' | 'yes'>(draft?.changeCause ?? '');
+  const [finalCause, setFinalCause] = useState(draft?.finalCause ?? loggedCause);
+  // A level the case has no factors for was marked Not applicable when it was logged.
+  const [factors, setFactors] = useState<string[]>(() => draft?.factors ?? withNotApplicable(issue.contributingFactors ?? []));
 
   const locked = recommendations.filter((recommendation) => !editableStatuses.includes(recommendation.status));
   const [items, setItems] = useState<ReviewItem[]>(() => {
-    const startGaps = delayGaps(issue.contributingFactors ?? []);
-    const logged: ReviewItem[] = recommendations
-      .filter((recommendation) => editableStatuses.includes(recommendation.status))
-      .map((recommendation) => {
-        const delay = delayOfGap(recommendation.gap);
-        // The gap follows the issue's factors, in case they were edited after logging.
-        const gap = startGaps.find((entry) => entry.delay === delay)?.gap || recommendation.gap;
-        return {
-          key: recommendation.code,
-          code: recommendation.code,
-          delay,
-          startGap: gap,
-          startText: recommendation.text,
-          text: recommendation.text,
-          gap,
-          classification: recommendation.classification,
-          dueDate: recommendation.dueDate,
-          responsiblePersonId: recommendation.responsiblePersonId,
-          level: recommendation.level,
-        };
-      });
-    const covered = [...logged.map((item) => item.delay), ...locked.map((recommendation) => delayOfGap(recommendation.gap))];
-    const missing: ReviewItem[] = startGaps
-      .filter((gap) => !covered.includes(gap.delay))
-      .map((gap) => ({
-        key: `new-${gap.delay}`,
-        code: '',
-        delay: gap.delay,
-        startGap: gap.gap,
-        // On the backend the reporter's wording is saved with the case.
-        startText: issue.recommendationTexts?.[gap.delay] ?? '',
-        text: issue.recommendationTexts?.[gap.delay] ?? '',
-        gap: gap.gap,
-        classification: '',
-        dueDate: '',
-        responsiblePersonId: '',
-        level: '',
-      }));
-    return [...logged, ...missing];
+    const start = startItemsOf(issue, recommendations);
+    // The saved work goes over the recommendations as they are now: one that can no longer be
+    // changed is left out, and one added since is kept.
+    return draft ? (mergeDraftItems(start, draft.items) as ReviewItem[]) : start;
   });
 
-  const edited: ReviewedRecommendation[] = items
+
+  // Nothing is kept until the chair types or clicks in the review, so opening it never replaces
+  // work saved earlier.
+  const [touched, setTouched] = useState(false);
+  const markTouched = () => {
+    if (!touched) setTouched(true);
+  };
+  const snapshot = JSON.stringify({ step, furthestStep, reviewDate, changeCause, finalCause, factors, items });
+  useEffect(() => {
+    if (!touched) return;
+    saveReviewDraft(draftKey, { savedAt: new Date().toISOString(), ...(JSON.parse(snapshot) as Omit<ReviewDraft, 'savedAt'>) });
+  }, [touched, draftKey, snapshot]);
+
+  function startOver() {
+    clearReviewDraft(draftKey);
+    window.location.reload();
+  }
+
+  // Only levels with factors have a recommendation. A level that stays Not applicable has none, so
+  // it gets no responsible person; one changed to factors needs its recommendation written.
+  const withFactors = new Set(delaysWithFactors(factors).map((gap) => gap.delay));
+  const activeItems = items.filter((item) => item.delay === '' || withFactors.has(item.delay));
+  const notApplicableLevels = delayGaps(factors).filter((gap) => gap.notApplicable);
+  const savedFactors = realFactors(factors);
+
+  const edited: ReviewedRecommendation[] = activeItems
     .filter((item) => item.code !== '')
     .map(({ code, text, gap, classification, dueDate, responsiblePersonId, level }) => ({
       code,
@@ -274,7 +323,7 @@ function ReviewForm({ issue, recommendations, causeOptions, causesLoading, cause
       responsiblePersonId,
       level,
     }));
-  const added: DraftRecommendation[] = items
+  const added: DraftRecommendation[] = activeItems
     .filter((item) => item.code === '')
     .map(({ text, gap, classification, dueDate, responsiblePersonId, level }) => ({
       text,
@@ -288,7 +337,7 @@ function ReviewForm({ issue, recommendations, causeOptions, causesLoading, cause
   const differences = reviewDifferences({
     issue,
     review,
-    contributingFactors: factors,
+    contributingFactors: savedFactors,
     existing: recommendations,
     edited,
     added,
@@ -309,7 +358,7 @@ function ReviewForm({ issue, recommendations, causeOptions, causesLoading, cause
   // When the factors of a delay change, the recommendation written for the old factors no longer
   // fits, so it is cleared. Ticking the factors back brings the logged text back.
   function toggleFactor(factor: string) {
-    const next = factors.includes(factor) ? factors.filter((item) => item !== factor) : [...factors, factor];
+    const next = toggleDelayChoice(factors, factor);
     const gaps = delayGaps(next);
     setFactors(next);
     setItems((current) =>
@@ -342,10 +391,10 @@ function ReviewForm({ issue, recommendations, causeOptions, causesLoading, cause
       );
     }
     if (index === 2) {
-      return delaysMissing(factors).length === 0;
+      return delaysMissing(factors).length === 0 && !allNotApplicable(factors);
     }
     if (index === 3) {
-      return items.length + locked.length > 0 && items.every((item) => itemProblem(item) === '');
+      return activeItems.length + locked.length > 0 && activeItems.every((item) => itemProblem(item) === '');
     }
     return true;
   }
@@ -378,12 +427,13 @@ function ReviewForm({ issue, recommendations, causeOptions, causesLoading, cause
         issue,
         byUserId: userId,
         review,
-        contributingFactors: factors,
+        contributingFactors: savedFactors,
         existing: recommendations,
         edited,
         added,
         users,
       });
+      clearReviewDraft(draftKey);
       showToast(`Review of ${issue.code} completed`);
       navigate(`/issues/${issue.code}`);
     } catch (error) {
@@ -401,10 +451,10 @@ function ReviewForm({ issue, recommendations, causeOptions, causesLoading, cause
     const position = delayLevels.findIndex((level) => level.id === delay);
     return position === -1 ? delayLevels.length : position;
   };
-  const sorted = [...items].sort((a, b) => rankOf(a.delay) - rankOf(b.delay));
+  const sorted = [...activeItems].sort((a, b) => rankOf(a.delay) - rankOf(b.delay));
 
   return (
-    <div className="page">
+    <div className="page" onClickCapture={markTouched} onChangeCapture={markTouched} onInputCapture={markTouched}>
       <div className="page-header">
         <div>
           <h1>Review case · {issue.code}</h1>
@@ -414,6 +464,23 @@ function ReviewForm({ issue, recommendations, causeOptions, causesLoading, cause
           </p>
         </div>
       </div>
+
+      {draft && (
+        // The button sits beside the note: a note can't hold a button, and the kind that can
+        // keeps pulling the keyboard focus to itself, which stops typing in the review.
+        <div className="review-resumed">
+          <InlineNotification
+            kind="info"
+            lowContrast
+            hideCloseButton
+            title="Carrying on where you left off"
+            subtitle={`Your review from ${new Date(draft.savedAt).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })} was kept.`}
+          />
+          <Button kind="ghost" size="sm" onClick={startOver}>
+            Start over
+          </Button>
+        </div>
+      )}
 
       <ProgressIndicator className="log-issue__steps" currentIndex={step} onChange={goToStep} spaceEqually>
         {steps.map((label, index) => (
@@ -539,9 +606,17 @@ function ReviewForm({ issue, recommendations, causeOptions, causesLoading, cause
                 subtitle="When you complete the review, each recommendation goes to its responsible person."
               />
               <p className="form-note">
-                There is one recommendation for each level of delay. For each one, choose the classification (it
-                sets the date of completion), the level of implementation and the responsible person.
+                There is one recommendation for each level of delay with factors. For each one, choose the
+                classification (it sets the date of completion), the level of implementation and the responsible
+                person.
               </p>
+              {notApplicableLevels.length > 0 && (
+                <p className="form-note">
+                  Not applicable, so no recommendation and no responsible person:{' '}
+                  {notApplicableLevels.map((gap) => titleOf(gap.delay)).join(', ')}. To add one, go back and tick
+                  its factors.
+                </p>
+              )}
 
               {sorted.map((item) => {
                 const original = originalOf(item);
@@ -674,7 +749,7 @@ function ReviewForm({ issue, recommendations, causeOptions, causesLoading, cause
                 </div>
               ))}
 
-              {showErrors && items.some((item) => itemProblem(item) !== '') && (
+              {showErrors && activeItems.some((item) => itemProblem(item) !== '') && (
                 <InlineNotification
                   kind="error"
                   lowContrast
@@ -693,8 +768,11 @@ function ReviewForm({ issue, recommendations, causeOptions, causesLoading, cause
                   { label: 'Review date', value: reviewDate },
                   { label: 'Reviewed by', value: nameOf(userId) },
                   { label: 'Final cause of death', value: isDeath ? orDash(finalCause) : 'Not a death' },
-                  { label: 'Contributing factors', value: `${factors.length} selected` },
-                  { label: 'Recommendations', value: String(items.length + locked.length) },
+                  { label: 'Contributing factors', value: `${savedFactors.length} selected` },
+                  ...(notApplicableLevels.length > 0
+                    ? [{ label: 'Not applicable', value: notApplicableLevels.map((gap) => titleOf(gap.delay)).join(', ') }]
+                    : []),
+                  { label: 'Recommendations', value: String(activeItems.length + locked.length) },
                 ]}
               />
 

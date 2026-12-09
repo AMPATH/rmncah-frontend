@@ -14,6 +14,7 @@ interface RecommendationsStepProps {
 // level and responsible person are set by the facility MPDSR chair at the case review.
 function RecommendationsStep({ selectedFactors, texts, showErrors, onTextChange }: RecommendationsStepProps) {
   const gaps = delayGaps(selectedFactors);
+  const notApplicable = gaps.filter((item) => item.notApplicable);
 
   return (
     <>
@@ -25,7 +26,14 @@ function RecommendationsStep({ selectedFactors, texts, showErrors, onTextChange 
         subtitle="The facility MPDSR chair sets the classification, date of completion and responsible person at the case review."
       />
 
-      {gaps.map((item) => (
+      {notApplicable.length > 0 && (
+        <p className="field-hint">
+          Not applicable, so no recommendation:{' '}
+          {notApplicable.map((item) => `${item.delay} delay · ${item.title}`).join(', ')}.
+        </p>
+      )}
+
+      {gaps.filter((item) => item.factors.length > 0).map((item) => (
         <div key={item.delay} className="recommendations-step__delay">
           <h3 className="recommendations-step__title">
             {item.delay} delay · {item.title}
