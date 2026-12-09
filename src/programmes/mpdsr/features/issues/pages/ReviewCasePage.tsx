@@ -45,6 +45,7 @@ import './LogIssuePage.scss';
 import './ReviewCasePage.scss';
 import { levelLabels, levelsFor } from '../../recommendations/utils/levels';
 import { reasonOf } from '../../../utils/problems';
+import BusyButton from '../../../../../app/components/BusyButton';
 
 const steps = ['Case summary', 'Final cause', 'Contributing factors', 'Recommendations', 'Check and complete'];
 const lastStep = steps.length - 1;
@@ -728,9 +729,9 @@ function ReviewForm({ issue, recommendations, causeOptions, causesLoading, cause
           <Button kind="ghost" onClick={() => (step === 0 ? navigate(`/issues/${issue.code}`) : goToStep(step - 1))}>
             {step === 0 ? 'Back to the issue' : 'Previous step'}
           </Button>
-          <Button type="submit" disabled={saving}>
-            {saving ? 'Saving…' : step === lastStep ? 'Complete review' : 'Continue'}
-          </Button>
+          <BusyButton busy={saving} busyText="Saving…" type="submit" disabled={saving}>
+            {step === lastStep ? 'Complete review' : 'Continue'}
+          </BusyButton>
         </div>
       </form>
     </div>
