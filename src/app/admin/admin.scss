@@ -141,18 +141,40 @@
   }
 }
 
-.platform-permission-list {
-  margin: 0;
-  padding: 0;
-  list-style: none;
+.platform-permission-ends {
+  max-width: 320px;
+  margin-bottom: 16px;
+}
 
-  li {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: space-between;
-    gap: 4px 16px;
-    padding: 6px 0;
-    border-bottom: 1px solid $border;
+.platform-permission-scope {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+}
+
+.platform-permission-checks {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 4px 24px;
+  margin: 8px 0 0;
+  padding: 0;
+  border: 0;
+}
+
+.platform-permission-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 6px;
+
+  &--removed {
+    background: #fff1f1;
+  }
+
+  &--added {
+    background: #f6f2ff;
   }
 }
 
