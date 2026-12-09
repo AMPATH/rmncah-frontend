@@ -47,7 +47,31 @@ export interface MpdsrPlace {
   permissions: string[];
 }
 
-// Every place where the person holds any MPDSR role.
+// Stands for MPDSR roles held without a place (e.g. PCN Coordinator). Requests made while
+// working this way carry no place: the backend answers from the person's own assignments.
+export const WITHOUT_PLACE_ID = 'without-place';
+
+// The place ID to send to the backend: none when working without a place.
+export function backendPlaceId(place: MpdsrPlace | null): string {
+  if (!place || place.organizationAssignmentId === WITHOUT_PLACE_ID) return '';
+  return place.organizationAssignmentId;
+}
+
+function withoutPlaceOf(user: AuthUser): MpdsrPlace | null {
+  const held = (user.withoutPlace?.roles ?? []).filter((role) => role.module === 'MPDSR');
+  if (held.length === 0) return null;
+  const known = held.map((role) => mpdsrRoleOf(role.code)).find((role) => role !== null);
+  return {
+    organizationAssignmentId: WITHOUT_PLACE_ID,
+    placeName: 'Assigned facilities',
+    level: 'sub-county',
+    role: known ?? 'PCN_COORDINATOR',
+    roleName: held.map((role) => role.name ?? role.code).join(' · '),
+    permissions: user.withoutPlace?.permissions ?? [],
+  };
+}
+
+// Every place where the person holds any MPDSR role, then any MPDSR role held without a place.
 export function mpdsrPlaces(user: AuthUser): MpdsrPlace[] {
   const places: MpdsrPlace[] = [];
   for (const place of user.places ?? []) {
@@ -63,6 +87,8 @@ export function mpdsrPlaces(user: AuthUser): MpdsrPlace[] {
       permissions: place.permissions ?? [],
     });
   }
+  const withoutPlace = withoutPlaceOf(user);
+  if (withoutPlace) places.push(withoutPlace);
   return places;
 }
 

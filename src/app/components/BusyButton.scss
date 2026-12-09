@@ -1,0 +1,6 @@
+// The spinner sits where the button was, at the same height, so nothing jumps.
+.busy-button.cds--inline-loading {
+  width: auto;
+  min-height: 48px;
+  padding-inline: 16px;
+}

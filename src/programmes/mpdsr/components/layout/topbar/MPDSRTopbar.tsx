@@ -176,7 +176,8 @@ function HeaderContent({ isSideNavExpanded, onClickSideNavExpand, wideMenuOpen, 
       </HeaderGlobalBar>
 
       <HeaderPanel expanded={profileOpen} className="profile-panel">
-        {}
+        {/* A light panel, like the rest of MPDSR, inside the dark header. */}
+        <Theme theme="white" className="profile-panel__body">
         <div inert={profileOpen === false}>
         <div className="profile-panel__user">
           <span className="profile-panel__avatar" aria-hidden="true">
@@ -278,6 +279,7 @@ function HeaderContent({ isSideNavExpanded, onClickSideNavExpand, wideMenuOpen, 
           Log out
         </Button>
         </div>
+        </Theme>
       </HeaderPanel>
 
       {}

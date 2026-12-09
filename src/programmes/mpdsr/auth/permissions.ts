@@ -27,6 +27,8 @@ export type Permission =
   | 'recommendation.markDone'
   | 'recommendation.approve'
   | 'recommendation.reassign'
+  | 'escalation.read'
+  | 'escalation.claim'
   | 'reports.view'
   | 'reports.export';
 
@@ -43,6 +45,9 @@ export const backendPermissionFor: Record<Permission, string> = {
   'recommendation.markDone': 'mpdsr.recommendations.mark_done',
   'recommendation.approve': 'mpdsr.recommendations.approve',
   'recommendation.reassign': 'mpdsr.recommendations.reassign',
+  // Work escalated to PCN Coordinators, which they see and claim without a place.
+  'escalation.read': 'mpdsr.recommendation_escalations.read',
+  'escalation.claim': 'mpdsr.recommendation_escalations.claim',
   'reports.view': 'mpdsr.reports.read',
   'reports.export': 'mpdsr.reports.export',
 };

@@ -11,6 +11,7 @@ import { permissionsForPath } from '../../auth/pageAccess';
 import NoAccess from './NoAccess';
 import ApiErrorNotice from '../shared/ApiErrorNotice';
 import { useDesktopViewport } from '../../hooks/useDesktopViewport';
+import { saveMenuOpen, savedMenuOpen } from '../../utils/menuMemory';
 import './AppLayout.scss';
 
 const pagesWithOwnBackButton = ['/issues/new', '/mpdsr'];
@@ -45,13 +46,19 @@ function AppLayout() {
   const { pathname } = useLocation();
   // On a phone, show the same layout as on a computer, scaled to fit.
   useDesktopViewport();
-  // On a wide screen the side menu starts open; the menu button closes it to give the page more room.
-  const [wideMenuOpen, setWideMenuOpen] = useState(true);
+  // On a wide screen the side menu starts as it was last left; the menu button opens or closes it.
+  const [wideMenuOpen, setWideMenuOpen] = useState(savedMenuOpen);
+
+  function toggleWideMenu() {
+    const next = !wideMenuOpen;
+    saveMenuOpen(next);
+    setWideMenuOpen(next);
+  }
 
   return (
     <CurrentUserProvider>
       <div className={wideMenuOpen ? 'mpdsr-app' : 'mpdsr-app mpdsr-app--menu-closed'}>
-        <MPDSRTopbar wideMenuOpen={wideMenuOpen} onToggleWideMenu={() => setWideMenuOpen((open) => !open)} />
+        <MPDSRTopbar wideMenuOpen={wideMenuOpen} onToggleWideMenu={toggleWideMenu} />
         <Theme as={Content} theme="g10" className="app-content">
           <GuardedPage />
           {!pagesWithOwnBackButton.includes(pathname) && <BackButton />}

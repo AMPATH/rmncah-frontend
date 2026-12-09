@@ -29,6 +29,7 @@ import { causeOptionsFor, getCausesOfDeath } from '../services/causeService';
 import { emptyDelayLevels, getDelayLevels } from '../services/contributingFactorService';
 import type { CauseOfDeath } from '../services/causeService';
 import { reasonOf } from '../../../utils/problems';
+import BusyButton from '../../../../../app/components/BusyButton';
 
 const MAX_PERINATAL_AGE_DAYS = 42;
 
@@ -289,9 +290,9 @@ function IssueEditPage() {
             <Button kind="secondary" onClick={() => navigate(`/issues/${issue.code}`)}>
               Back to the issue
             </Button>
-            <Button type="submit" disabled={editBlocked !== '' || busy || differences.length === 0}>
-              {busy ? 'Saving…' : 'Save changes'}
-            </Button>
+            <BusyButton busy={busy} busyText="Saving…" type="submit" disabled={editBlocked !== '' || busy || differences.length === 0}>
+              Save changes
+            </BusyButton>
           </div>
         </fieldset>
       </form>

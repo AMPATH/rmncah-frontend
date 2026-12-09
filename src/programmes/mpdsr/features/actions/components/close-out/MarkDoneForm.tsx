@@ -1,6 +1,7 @@
-import { Button, FileUploader, InlineNotification, TextArea } from '@carbon/react';
+import { FileUploader, InlineNotification, TextArea } from '@carbon/react';
 import type { FormEvent } from 'react';
 import { MAX_EVIDENCE_MB } from '../../../recommendations/services/evidenceService';
+import BusyButton from '../../../../../../app/components/BusyButton';
 
 interface MarkDoneFormProps {
   remarks: string;
@@ -54,9 +55,9 @@ function MarkDoneForm({
       )}
 
       <div className="form-actions">
-        <Button type="submit" disabled={disabled || busy || evidenceError !== ''}>
-          {busy ? 'Saving…' : 'Mark as done'}
-        </Button>
+        <BusyButton busy={busy} busyText="Saving…" type="submit" disabled={disabled || busy || evidenceError !== ''}>
+          Mark as done
+        </BusyButton>
       </div>
       {blockedBecause && <p className="field-hint">{blockedBecause}</p>}
     </form>

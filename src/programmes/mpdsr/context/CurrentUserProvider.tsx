@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { useApiData } from '../hooks/useApiData';
 import { placesWithin } from '../auth/locations';
 import { getBackendPlaceTree } from '../auth/backendLocations';
-import { chosenPlace, mpdsrPlaces, userAt } from '../auth/backendIdentity';
+import { backendPlaceId, chosenPlace, mpdsrPlaces, userAt } from '../auth/backendIdentity';
 import { setWorkingPlaceId } from '../api/workingPlace';
 import { useAuth } from '../../../app/auth/hooks/useAuth';
 import { CurrentUserContext } from './currentUserContext';
@@ -45,7 +45,7 @@ export function CurrentUserProvider({ children }: { children: ReactNode }) {
 
   // Set while rendering, not in an effect: the pages below load their data in their own
   // effects, which run before this component's, and each request must carry the place.
-  setWorkingPlaceId(chosen?.organizationAssignmentId ?? '');
+  setWorkingPlaceId(backendPlaceId(chosen));
 
   function choose(id: string) {
     setChosenId(id);

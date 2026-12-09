@@ -158,16 +158,25 @@
   }
 
   .profile-panel {
-    padding: 16px 0;
+    padding: 0;
+    background: $card;
+    border-inline-start: 1px solid $border;
+    box-shadow: -8px 0 24px rgba(16, 24, 40, 0.12);
+
+    &__body {
+      min-block-size: 100%;
+      padding: 16px 0;
+      background: $card;
+    }
 
     &__user {
       display: flex;
       gap: 12px;
       align-items: center;
-      padding: 0 16px 16px;
+      padding: 8px 20px 20px;
       margin-bottom: 8px;
-      border-bottom: 1px solid #393939;
-      color: #f4f4f4;
+      border-bottom: 1px solid $border;
+      color: $text;
     }
 
     &__avatar {
@@ -175,41 +184,60 @@
       flex-shrink: 0;
       align-items: center;
       justify-content: center;
-      width: 40px;
-      height: 40px;
+      width: 44px;
+      height: 44px;
       border-radius: 50%;
-      background: #0f62fe;
+      background: $primary;
       color: #ffffff;
       font-weight: 600;
     }
 
     &__name {
       margin: 0;
+      font-size: 16px;
       font-weight: 600;
+      color: $text;
     }
 
     &__role {
       margin: 2px 0 0;
-      font-size: 0.75rem;
-      color: #c6c6c6;
+      font-size: 0.8125rem;
+      line-height: 1.4;
+      color: $muted;
     }
 
     &__button {
-      width: 100%;
+      width: calc(100% - 24px);
       max-width: none;
+      min-block-size: 48px;
+      margin: 2px 12px;
+      border-radius: 10px;
     }
 
     &__button.cds--btn--ghost {
-      color: #f4f4f4;
+      color: $text;
 
       svg {
-        fill: #f4f4f4;
+        fill: $text;
       }
+
+      &:hover {
+        background-color: #eef3ff;
+        color: $primary;
+
+        svg {
+          fill: $primary;
+        }
+      }
+    }
+
+    &__button.cds--btn--danger--ghost {
+      margin-block-start: 8px;
     }
   }
 
   .profile-panel__acting-as {
-    padding: 0 16px 12px;
+    padding: 8px 20px 12px;
   }
 }
 

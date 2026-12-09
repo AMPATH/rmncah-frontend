@@ -1,6 +1,7 @@
-import { Button, Select, SelectItem, TextArea } from '@carbon/react';
+import { Select, SelectItem, TextArea } from '@carbon/react';
 import type { FormEvent } from 'react';
 import type { Decision } from '../../types/action.types';
+import BusyButton from '../../../../../../app/components/BusyButton';
 
 interface ChairDecisionFormProps {
   decision: Decision | '';
@@ -53,9 +54,9 @@ function ChairDecisionForm({
       )}
 
       <div>
-        <Button type="submit" disabled={disabled || busy}>
-          {busy ? 'Saving…' : 'Submit decision'}
-        </Button>
+        <BusyButton busy={busy} busyText="Saving…" type="submit" disabled={disabled || busy}>
+          Submit decision
+        </BusyButton>
       </div>
       {blockedBecause && <p className="field-hint">{blockedBecause}</p>}
 

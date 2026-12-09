@@ -2,15 +2,13 @@ import { useState } from 'react';
 import { useLocation, useParams } from 'react-router';
 import {
   Button,
-  InlineLoading,
   InlineNotification,
   Modal,
   Select,
   SelectItem,
   SkeletonText,
   Stack,
-  TextInput,
-} from '@carbon/react';
+  TextInput } from '@carbon/react';
 import {
   assignRole,
   deactivateUser,
@@ -35,6 +33,7 @@ import StatusTag from '../components/StatusTag';
 import AdminBackButton from '../components/AdminBackButton';
 import UserPermissions from '../components/UserPermissions';
 import { hasPlatformPermission } from '../../auth/utils/programmeAccess';
+import BusyButton from '../../components/BusyButton';
 
 interface Loaded {
   user: BackendUser | null;
@@ -286,7 +285,7 @@ function PlatformUserPage() {
             </p>
           )}
           <div>
-            <Button
+            <BusyButton busy={busy === 'give'} busyText="Giving role..."
               size="md"
               disabled={!canGive || busy === 'give'}
               onClick={() =>
@@ -301,8 +300,8 @@ function PlatformUserPage() {
                 )
               }
             >
-              {busy === 'give' ? <InlineLoading description="Giving role..." /> : 'Give role'}
-            </Button>
+              Give role
+            </BusyButton>
           </div>
         </Stack>
       </div>
@@ -312,7 +311,7 @@ function PlatformUserPage() {
           key={user.id}
           userId={user.id}
           userName={fullName(user)}
-          roles={data.held.map((held) => held.role)}
+          held={data.held}
           canManage={canManagePermissions}
           isMe={isMe}
         />

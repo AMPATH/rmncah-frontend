@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { useNavigate } from 'react-router';
+import { Navigate, useNavigate } from 'react-router';
 import {
   Button,
   DataTableSkeleton,
@@ -15,6 +15,7 @@ import { getIssues, getStoredRecommendations, toTableRow } from '../../issues/se
 import type { StoredIssue, StoredRecommendation } from '../../issues/services/issueService';
 import { getToday } from '../../../utils/dates';
 import { useApiData } from '../../../hooks/useApiData';
+import { WITHOUT_PLACE_ID } from '../../../auth/backendIdentity';
 import ApiErrorNotice from '../../../components/shared/ApiErrorNotice';
 import DownloadMenu from '../../../components/shared/DownloadMenu';
 import LoadingCards from '../../../components/shared/LoadingCards';
@@ -38,7 +39,14 @@ const decisionsByRole: Partial<Record<string, { status: string; text: string }>>
 const generalRoles = ['FACILITY_CHAIR', 'PCN_COORDINATOR', 'SUBCOUNTY_COORDINATOR', 'COUNTY_SURVEILLANCE_LEAD'];
 
 
+// A PCN Coordinator has no place to give an overview of: their work is the escalations.
 function OverviewPage() {
+  const { placeChoice } = useCurrentUser();
+  if (placeChoice.chosen?.organizationAssignmentId === WITHOUT_PLACE_ID) return <Navigate to="/actions/overdue" replace />;
+  return <PlaceOverviewPage />;
+}
+
+function PlaceOverviewPage() {
   const navigate = useNavigate();
   const { currentUser, users, locations, scope, ready } = useCurrentUser();
   const issuesData = useApiData<StoredIssue[]>(getIssues, []);

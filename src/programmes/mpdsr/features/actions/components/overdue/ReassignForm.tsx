@@ -1,8 +1,9 @@
-import { Button, Select, SelectItem, TextArea } from '@carbon/react';
+import { Select, SelectItem, TextArea } from '@carbon/react';
 import DateField from '../../../../components/shared/DateField';
 import type { FormEvent } from 'react';
 import type { Level } from '../../../issues/types/issue.types';
 import { levelLabels } from '../../../recommendations/utils/levels';
+import BusyButton from '../../../../../../app/components/BusyButton';
 
 export interface PersonChoice {
   id: string;
@@ -121,9 +122,9 @@ function ReassignForm({
       />
 
       <div>
-        <Button type="submit" disabled={disabled || busy}>
-          {busy ? 'Saving…' : 'Reassign'}
-        </Button>
+        <BusyButton busy={busy} busyText="Saving…" type="submit" disabled={disabled || busy}>
+          Reassign
+        </BusyButton>
       </div>
       {blockedBecause && <p className="field-hint">{blockedBecause}</p>}
     </form>

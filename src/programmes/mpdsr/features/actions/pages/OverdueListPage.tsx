@@ -6,8 +6,31 @@ import ApiErrorNotice from '../../../components/shared/ApiErrorNotice';
 import { getIssues, getStoredRecommendations, toTableRow } from '../../issues/services/issueService';
 import type { StoredIssue, StoredRecommendation } from '../../issues/services/issueService';
 import RecommendationsTable from '../../overview/components/RecommendationsTable';
+import CoordinatorOverdue from '../components/overdue/CoordinatorOverdue';
+import { can } from '../../../auth/permissions';
+import { WITHOUT_PLACE_ID } from '../../../auth/backendIdentity';
 
 function OverdueListPage() {
+  const { currentUser, placeChoice } = useCurrentUser();
+  // A PCN Coordinator works from escalations, without a place.
+  if (placeChoice.chosen?.organizationAssignmentId === WITHOUT_PLACE_ID) {
+    return (
+      <div className="page">
+        <div className="page-header">
+          <h1>Overdue and reassign</h1>
+        </div>
+        <p className="form-note">
+          Work that went overdue, wasn't accepted in time or was declined comes here. Claim it, then reassign it to a new
+          person with a new due date.
+        </p>
+        <CoordinatorOverdue canClaim={can(currentUser, 'escalation.claim')} />
+      </div>
+    );
+  }
+  return <PlaceOverdueList />;
+}
+
+function PlaceOverdueList() {
   const { currentUser, scope } = useCurrentUser();
   const issuesData = useApiData<StoredIssue[]>(getIssues, []);
   const recommendationsData = useApiData<StoredRecommendation[]>(getStoredRecommendations, []);
