@@ -14,6 +14,7 @@ import {
 } from '@carbon/react';
 import { formatDateTime } from '../../../utils/dates';
 import type { AppNotification } from '../types/notification.types';
+import { notificationLink } from '../utils/notificationLink';
 
 const headers = [
   { key: 'when', header: 'When' },
@@ -26,9 +27,11 @@ const headers = [
 interface NotificationsTableProps {
   notifications: AppNotification[];
   onOpen: (notification: AppNotification) => void;
+  // A PCN Coordinator: every notification opens Overdue and reassign.
+  coordinator?: boolean;
 }
 
-function NotificationsTable({ notifications, onOpen }: NotificationsTableProps) {
+function NotificationsTable({ notifications, onOpen, coordinator = false }: NotificationsTableProps) {
   const pager = usePager();
   const rows = notifications.map((notification) => ({
     ...notification,
@@ -78,13 +81,7 @@ function NotificationsTable({ notifications, onOpen }: NotificationsTableProps) 
                             ) : cell.info.header === 'recommendationId' ? (
                               <Link
                                 className="cds--link"
-                                to={
-                                  notification.category === 'review-needed'
-                                    ? `/issues/${cell.value}/review`
-                                    : notification.category === 'reviewed' || !/-R\d+$/.test(String(cell.value))
-                                      ? `/issues/${cell.value}`
-                                      : `/recommendations/${cell.value}`
-                                }
+                                to={notificationLink(notification, coordinator)}
                                 onClick={() => onOpen(notification)}
                               >
                                 {cell.value}
