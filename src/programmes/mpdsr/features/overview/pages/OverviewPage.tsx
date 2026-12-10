@@ -1,30 +1,21 @@
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { Navigate, useNavigate } from 'react-router';
-import {
-  Button,
-  DataTableSkeleton,
-  InlineNotification,
-  Select,
-  SelectItem,
-} from '@carbon/react';
+import { Button, ComboBox, InlineNotification } from '@carbon/react';
 import { can } from '../../../auth/permissions';
 import { useCurrentUser } from '../../../context/currentUserContext';
 import { issuesInScope, recommendationsInScope } from '../../../auth/scope';
 import { placesWithin } from '../../../auth/locations';
-import { getIssues, getStoredRecommendations, toTableRow } from '../../issues/services/issueService';
+import { getIssues, getStoredRecommendations } from '../../issues/services/issueService';
 import type { StoredIssue, StoredRecommendation } from '../../issues/services/issueService';
 import { getToday } from '../../../utils/dates';
 import { useApiData } from '../../../hooks/useApiData';
 import { WITHOUT_PLACE_ID } from '../../../auth/backendIdentity';
 import ApiErrorNotice from '../../../components/shared/ApiErrorNotice';
-import DownloadMenu from '../../../components/shared/DownloadMenu';
 import LoadingCards from '../../../components/shared/LoadingCards';
-import RecommendationsTable from '../components/RecommendationsTable';
-import ActionList from '../components/ActionList';
-import TrackerRow from '../components/TrackerRow';
+import SummaryCard from '../components/SummaryCard';
+import { MonthlyBars, PlaceBars, StatusDonut, TypeDonut } from '../components/OverviewCharts';
+import { monthlyCounts, statusSplit, topPlaces, typeSplit } from '../utils/chartFigures';
 import FacilityTable from '../components/FacilityTable';
-import { actionLabels, needsAction, overviewFigures } from '../utils/overviewFigures';
-import type { ActionKey } from '../utils/overviewFigures';
 import { countIn, facilityRows, periodsFor, trackedTypes } from '../utils/trackerFigures';
 import type { DateField, PeriodKey } from '../utils/trackerFigures';
 import './OverviewPage.scss';
@@ -39,6 +30,12 @@ const decisionsByRole: Partial<Record<string, { status: string; text: string }>>
 const generalRoles = ['FACILITY_CHAIR', 'PCN_COORDINATOR', 'SUBCOUNTY_COORDINATOR', 'COUNTY_SURVEILLANCE_LEAD'];
 
 
+interface PlaceItem {
+  name: string;
+  label: string;
+  detail: string;
+}
+
 // A PCN Coordinator has no place to give an overview of: their work is the escalations.
 function OverviewPage() {
   const { placeChoice } = useCurrentUser();
@@ -48,15 +45,13 @@ function OverviewPage() {
 
 function PlaceOverviewPage() {
   const navigate = useNavigate();
-  const { currentUser, users, locations, scope, ready } = useCurrentUser();
+  const { currentUser, locations, scope, ready } = useCurrentUser();
   const issuesData = useApiData<StoredIssue[]>(getIssues, []);
   const recommendationsData = useApiData<StoredRecommendation[]>(getStoredRecommendations, []);
   const [place, setPlace] = useState('');
   // Counts go by the date each issue was logged.
   const dateField: DateField = 'dateLogged';
   const [tablePeriod, setTablePeriod] = useState<PeriodKey>('this-week');
-  const [focus, setFocus] = useState<ActionKey | ''>('');
-  const tableRef = useRef<HTMLDivElement>(null);
 
   if (ready && !currentUser) {
     return (
@@ -74,8 +69,6 @@ function PlaceOverviewPage() {
 
   const loading = !ready || issuesData.loading || recommendationsData.loading;
   const failed = issuesData.failed || recommendationsData.failed;
-  // Each recommendation brings its own history, so sent-back, escalated and on-time counts work.
-  const events = recommendationsData.data.flatMap((recommendation) => recommendation.backend?.events ?? []);
   const places = currentUser?.assignedLocations.join(', ') ?? '';
   const today = getToday();
 
@@ -88,6 +81,18 @@ function PlaceOverviewPage() {
       (a, b) =>
         placeTypeOrder.indexOf(a.type) - placeTypeOrder.indexOf(b.type) || a.name.localeCompare(b.name)
     );
+  // The place search: each place with its type and the place above it, so "Turbo" the sub-county and
+  // "Turbo Sub-County Hospital" can be told apart.
+  const allPlaces: PlaceItem = { name: '', label: general ? 'All my places' : 'All', detail: '' };
+  const placeItems: PlaceItem[] = [
+    allPlaces,
+    ...placeOptions.map((location) => ({
+      name: location.name,
+      label: location.name,
+      detail: [placeTypeLabels[location.type] ?? location.type, location.parent].filter(Boolean).join(' · '),
+    })),
+  ];
+  const chosenItem = placeItems.find((item) => item.name === place) ?? allPlaces;
   const chosenPlaces = place ? placesWithin([place], locations) : null;
   const inPlace = (issue: StoredIssue) => chosenPlaces === null || chosenPlaces.has(issue.loggedAt);
 
@@ -107,47 +112,14 @@ function PlaceOverviewPage() {
       ? issuesInScope(issuesData.data, scope)
       : issuesData.data.filter((issue) => issue.loggedById === currentUser?.id || myIssueIds.has(issue.id))
   ).filter((issue) => issue.cancelled !== true && inPlace(issue));
-  const shownIssueIds = new Set(shownIssues.map((issue) => issue.id));
-  const shown = mine.filter((recommendation) => shownIssueIds.has(recommendation.issueId));
-  const figures = overviewFigures(shownIssues, shown, events, today);
-  const inTable =
-    focus === '' ? shown : shown.filter((recommendation) => needsAction(focus, recommendation, events, today));
 
   const periods = periodsFor(today);
   const facilityPeriod = periods.find((period) => period.key === tablePeriod) ?? periods[1];
   const facilities = facilityRows(shownIssues, dateField, facilityPeriod, locations);
-
-  function buildActionPlan(extension: 'xlsx' | 'pdf') {
-    const nameOf = (id: string) => users.find((user) => user.id === id)?.fullName ?? '—';
-    return {
-      fileName: `mpdsr-action-plan-${today}.${extension}`,
-      title: 'MPDSR action plan',
-      details: [
-        `Generated ${today}${currentUser ? ` by ${currentUser.fullName}` : ''}`,
-        [place ? `Place: ${place}` : 'All places', focus ? `Showing: ${actionLabels[focus]}` : ''].filter(Boolean).join(' · '),
-      ],
-      sections: [
-        {
-          title: `${inTable.length} recommendation(s)`,
-          head: ['ID', 'Issue', 'Recommendation', 'Level', 'Responsible person', 'Due', 'Status'],
-          rows: inTable.map((recommendation) => [
-            recommendation.code,
-            recommendation.issueCode,
-            recommendation.text,
-            recommendation.level || '—',
-            nameOf(recommendation.responsiblePersonId),
-            recommendation.dueDate,
-            recommendation.status,
-          ]),
-        },
-      ],
-    };
-  }
-
-  function openList(key: ActionKey) {
-    setFocus(key);
-    tableRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  }
+  const thisMonth = periods.find((period) => period.key === 'this-month') ?? periods[periods.length - 1];
+  // The recommendations behind the issues shown, so the place filter applies to them too.
+  const shownIssueIds = new Set(shownIssues.map((issue) => issue.id));
+  const shownRecommendations = mine.filter((recommendation) => shownIssueIds.has(recommendation.issueId));
 
   return (
     <div className="page">
@@ -163,17 +135,28 @@ function PlaceOverviewPage() {
         {can(currentUser, 'issue.log') && <Button onClick={() => navigate('/issues/new')}>Log issue</Button>}
       </div>
 
-      <div className="overview-filters">
-        <Select id="overviewPlace" labelText="Place" value={place} onChange={(event) => setPlace(event.target.value)}>
-          <SelectItem value="" text={general ? 'All my places' : 'All'} />
-          {placeOptions.map((location) => (
-            <SelectItem
-              key={location.id}
-              value={location.name}
-              text={`${location.name} (${placeTypeLabels[location.type] ?? location.type})`}
-            />
-          ))}
-        </Select>
+      <div className="overview-filters overview-filters--sticky">
+        <ComboBox<PlaceItem>
+          id="overviewPlace"
+          titleText="Place"
+          placeholder="Type to find a place"
+          items={placeItems}
+          selectedItem={chosenItem}
+          itemToString={(item) => item?.label ?? ''}
+          itemToElement={(item) => (
+            <span className="place-option">
+              <span>{item.label}</span>
+              {item.detail && <span className="place-option__detail">{item.detail}</span>}
+            </span>
+          )}
+          shouldFilterItem={({ item, inputValue }) => {
+            const typed = (inputValue ?? '').trim().toLowerCase();
+            // Opening the list with a place already chosen shows the whole list again.
+            if (!typed || typed === chosenItem.label.toLowerCase()) return true;
+            return `${item.label} ${item.detail}`.toLowerCase().includes(typed);
+          }}
+          onChange={({ selectedItem }) => setPlace(selectedItem?.name ?? '')}
+        />
       </div>
 
       {failed && <ApiErrorNotice error={issuesData.error ?? recommendationsData.error} />}
@@ -182,14 +165,29 @@ function PlaceOverviewPage() {
         <LoadingCards count={4} />
       ) : (
         <>
-          {trackedTypes.map(({ type, label }) => (
-            <TrackerRow
-              key={type}
-              title={label}
-              type={type}
-              cells={periods.map((period) => ({ period, count: countIn(shownIssues, type, dateField, period) }))}
+          <div className="summary-cards">
+            {trackedTypes.map(({ type, label }) => (
+              <SummaryCard
+                key={type}
+                title={label}
+                type={type}
+                cells={periods.map((period) => ({ period, count: countIn(shownIssues, type, dateField, period) }))}
+              />
+            ))}
+          </div>
+
+          <div className="overview-charts overview-charts--halves">
+            <TypeDonut points={typeSplit(shownIssues, thisMonth)} note={thisMonth.label} />
+            <StatusDonut
+              points={statusSplit(shownRecommendations)}
+              note={general ? 'All recommendations in your places' : 'Your recommendations'}
             />
-          ))}
+          </div>
+
+          <div className="overview-charts overview-charts--wide-left">
+            <MonthlyBars points={monthlyCounts(shownIssues, today)} note="Last 6 months, by date logged" />
+            <PlaceBars points={topPlaces(facilities)} note={`${facilityPeriod.label}, top 5`} />
+          </div>
 
           <FacilityTable
             rows={facilities}
@@ -197,44 +195,8 @@ function PlaceOverviewPage() {
             period={facilityPeriod}
             onPeriodChange={setTablePeriod}
           />
-
-          <h2 className="overview-section-title">Recommendations</h2>
-          <section className="overview-actions">
-            <h3 className="overview-filters__label">Items needing action</h3>
-            <ActionList rows={figures.actions} selected={focus} onOpen={openList} />
-          </section>
         </>
       )}
-
-      <div ref={tableRef}>
-        {focus !== '' && (
-          <div className="overview-table-focus">
-            <span>Showing: {actionLabels[focus]}</span>
-            <Button kind="ghost" size="sm" onClick={() => setFocus('')}>
-              Show all
-            </Button>
-          </div>
-        )}
-        {loading ? (
-          <DataTableSkeleton
-            headers={[{ header: 'ID' }, { header: 'Recommendation' }, { header: 'Level' }, { header: 'Due' }, { header: 'Status' }]}
-            columnCount={5}
-            rowCount={4}
-            showToolbar={false}
-          />
-        ) : (
-          <RecommendationsTable
-            recommendations={inTable.map(toTableRow)}
-            description={
-              general
-                ? 'All recommendations in your places'
-                : `Recommendations assigned to you${decisions ? `, ${decisions.text}` : ''}`
-            }
-            emptyText={general ? 'No recommendations in your places yet.' : 'Nothing assigned to you right now.'}
-            actions={<DownloadMenu size="sm" build={buildActionPlan} disabled={inTable.length === 0} />}
-          />
-        )}
-      </div>
     </div>
   );
 }
