@@ -9,44 +9,68 @@
       font-weight: 600;
       letter-spacing: 0.02em;
     }
+
+    // The AMPATH logo, a thin line, then the programme's name, in one row.
+    // Carbon wraps the name in a span, so the row is set on that span.
+    .cds--header__name.topbar__brand > span {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      white-space: nowrap;
+    }
+
+    .topbar__divider {
+      inline-size: 1px;
+      block-size: 22px;
+      background-color: rgba(255, 255, 255, 0.5);
+    }
   }
 
-  // Same blue sidebar as EmONC and platform administration.
+  // The blue side menu, laid out like Gmail's: the current page in a white pill rounded on the right. Closed on a computer it becomes a narrow strip of icons; the
+  // menu button (☰) opens and closes it.
   .side-nav,
   .side-nav.cds--side-nav__navigation {
-    background-color: $primary;
-    border-inline-end: 1px solid rgba(255, 255, 255, 0.16);
-
     display: flex;
     flex-direction: column;
+    background-color: $primary;
+    border-inline-end: 0;
+    box-shadow: none;
+    transition: inline-size 0.2s ease, box-shadow 0.2s ease;
 
     .cds--side-nav__items {
       flex: 1 1 auto;
-      padding-block: 12px;
+      padding-block: 4px;
     }
 
     .cds--side-nav__item .cds--side-nav__link {
-      min-block-size: 48px;
-      margin: 4px 12px;
-      border-radius: 10px;
+      min-block-size: 40px;
+      block-size: auto;
+      margin: 0 16px 2px 0;
+      padding-inline-start: 26px;
+      border-radius: 0 20px 20px 0;
       inline-size: auto;
       background-color: transparent;
-      transition: background-color 0.2s ease;
+      transition: background-color 0.15s ease;
 
       .cds--side-nav__link-text {
         color: #eef3ff;
-        font-size: 16px;
-        // Long labels wrap rather than being cut off.
+        font-size: 15px;
         white-space: normal;
         line-height: 1.25;
       }
 
+      .cds--side-nav__icon {
+        margin-inline-end: 18px;
+      }
+
       .cds--side-nav__icon svg {
+        inline-size: 20px;
+        block-size: 20px;
         fill: #eef3ff;
       }
 
       &:hover {
-        background-color: rgba(255, 255, 255, 0.1);
+        background-color: rgba(255, 255, 255, 0.12);
       }
 
       &:focus {
@@ -57,73 +81,69 @@
 
     .cds--side-nav__item .cds--side-nav__link.cds--side-nav__link--current,
     .cds--side-nav__item a.cds--side-nav__link[aria-current='page'] {
-      // The current page is a white pill, so it stands out on the blue.
       background-color: #ffffff;
-      box-shadow: 0 6px 18px rgba(8, 24, 84, 0.35);
 
       .cds--side-nav__link-text {
         color: $primary;
-        font-weight: 600;
+        font-weight: 700;
       }
 
       .cds--side-nav__icon svg {
         fill: $primary;
       }
+    }
 
-      &:focus {
-        outline-color: #0b2a8a;
-      }
+    .cds--side-nav__link--current::before {
+      display: none;
     }
 
     .side-nav__intro {
-      padding: 24px 24px 4px;
-      border-block-start: 1px solid rgba(255, 255, 255, 0.2);
+      padding: 20px 26px 8px;
     }
 
     .side-nav__label {
       margin: 0;
       font-size: 12px;
       font-weight: 600;
-      letter-spacing: 0.12em;
+      letter-spacing: 0.08em;
       text-transform: uppercase;
       color: #dbe4ff;
     }
 
     .side-nav__blurb {
-      margin: 8px 0 0;
-      font-size: 14px;
-      line-height: 1.5;
-      color: #eef3ff;
+      display: none;
     }
 
     .side-nav__footer {
       margin-block-start: auto;
-      padding: 12px 12px 0;
+      padding: 8px 0 0;
       border-block-start: 1px solid rgba(255, 255, 255, 0.2);
     }
 
     .side-nav__action {
       display: flex;
-      gap: 12px;
+      gap: 18px;
       align-items: center;
-      inline-size: 100%;
-      min-block-size: 44px;
-      padding: 0 16px;
+      inline-size: calc(100% - 16px);
+      min-block-size: 40px;
+      padding: 0 0 0 26px;
       border: 0;
-      border-radius: 10px;
+      border-radius: 0 20px 20px 0;
       background: transparent;
       color: #eef3ff;
       font: inherit;
-      font-size: 16px;
+      font-size: 15px;
       text-align: start;
+      white-space: nowrap;
       cursor: pointer;
 
       svg {
-        fill: currentColor;
+        flex-shrink: 0;
+        fill: #eef3ff;
       }
 
       &:hover {
-        background-color: rgba(255, 255, 255, 0.1);
+        background-color: rgba(255, 255, 255, 0.12);
       }
 
       &:focus-visible {
@@ -133,14 +153,14 @@
     }
 
     .side-nav__person {
-      margin-block-start: 12px;
-      padding: 16px 16px 24px;
+      margin-block-start: 8px;
+      padding: 12px 26px 20px;
       border-block-start: 1px solid rgba(255, 255, 255, 0.2);
     }
 
     .side-nav__person-name {
       margin: 0;
-      font-size: 15px;
+      font-size: 14px;
       font-weight: 600;
       color: #ffffff;
     }
@@ -151,9 +171,47 @@
       line-height: 1.4;
       color: #dbe4ff;
     }
+  }
 
-    .cds--side-nav__link--current::before {
-      display: none;
+  // Closed on a computer: a strip of icons, the current one in a small pill.
+  @media (min-width: 66rem) {
+    .side-nav.side-nav--rail {
+      inline-size: 80px;
+      overflow: hidden;
+
+      .cds--side-nav__item .cds--side-nav__link {
+        justify-content: center;
+        inline-size: 56px;
+        min-block-size: 32px;
+        margin: 4px 12px 14px;
+        padding: 0;
+        border-radius: 16px;
+
+        .cds--side-nav__icon {
+          margin: 0;
+        }
+
+        .cds--side-nav__link-text {
+          display: none;
+        }
+      }
+
+      .side-nav__intro,
+      .side-nav__person {
+        display: none;
+      }
+
+      .side-nav__action {
+        justify-content: center;
+        inline-size: 56px;
+        margin-inline-start: 12px;
+        padding: 0;
+        border-radius: 16px;
+
+        span {
+          display: none;
+        }
+      }
     }
   }
 
@@ -231,8 +289,18 @@
       }
     }
 
-    &__button.cds--btn--danger--ghost {
-      margin-block-start: 8px;
+    // The pages under "Manage account", set in a little.
+    &__button--sub.cds--btn--ghost {
+      min-block-size: 40px;
+      padding-inline-start: 32px;
+      color: $muted;
+    }
+
+    // Log out sits last, below a line, so it is not clicked by mistake.
+    &__divider {
+      margin: 8px 12px;
+      border: 0;
+      border-top: 1px solid $border;
     }
   }
 
