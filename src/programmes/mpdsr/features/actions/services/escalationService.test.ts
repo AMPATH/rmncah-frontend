@@ -44,4 +44,14 @@ describe('escalated work for PCN Coordinators', () => {
       reason: 'Was overdue',
     });
   });
+
+  it('leaves the completion date out when the work is not overdue', async () => {
+    await reassignEscalated('a2', { level: 'facility', place: { facilityId: 'f1' }, personId: 'u7', reason: 'Not accepted in time' });
+    expect(mocked.post).toHaveBeenCalledWith('/recommendations/assignments/a2/reassign', {
+      targetLevel: 'FACILITY',
+      facilityId: 'f1',
+      responsibleUserId: 'u7',
+      reason: 'Not accepted in time',
+    });
+  });
 });
