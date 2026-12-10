@@ -25,6 +25,36 @@
     }
   }
 
+  // The AMPATH shield in a white circle, the white AMPATH name under it, then one line.
+  &__brand {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 20px;
+    text-align: center;
+  }
+
+  &__mark {
+    display: grid;
+    place-items: center;
+    width: clamp(120px, 14vw, 168px);
+    height: clamp(120px, 14vw, 168px);
+    border-radius: 50%;
+    background: #ffffff;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.2);
+
+    img {
+      display: block;
+      height: clamp(85px, 10vw, 120px);
+      width: auto;
+    }
+  }
+
+  &__wordmark {
+    height: 40px;
+    width: auto;
+  }
+
   &__eyebrow {
     margin: 0;
     font-size: 0.75rem;

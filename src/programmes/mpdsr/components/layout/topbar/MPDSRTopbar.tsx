@@ -20,10 +20,13 @@ import {
 import type { CarbonIconType } from '@carbon/icons-react';
 import {
   ArrowLeft,
+  ChevronDown,
+  ChevronUp,
   Devices,
   DocumentAdd,
   Edit,
   Home,
+  ListChecked,
   Logout,
   Notification,
   Password,
@@ -42,6 +45,7 @@ import { LARGE_SCREEN_QUERY, useMediaQuery } from '../../../hooks/useMediaQuery'
 import { NOTIFICATIONS_CHANGED_EVENT, getUnreadCount } from '../../../features/notifications/services/notificationService';
 import { showToast } from '../../shared/toast/toast';
 import { initialsOf } from '../../../features/profile/utils/profileFigures';
+import AmpathLogo from '../../../../../app/components/AmpathLogo';
 import './MPDSRTopbar.scss';
 
 interface NavItem {
@@ -54,6 +58,7 @@ const navItems: NavItem[] = [
   { path: '/mpdsr', label: 'Overview', icon: Home },
   { path: '/issues/new', label: 'Log issue', icon: DocumentAdd },
   { path: '/issues', label: 'Issues', icon: Edit },
+  { path: '/recommendations', label: 'Recommendations', icon: ListChecked },
   { path: '/actions/overdue', label: 'Overdue and reassign', icon: Time },
   { path: '/reports', label: 'Reports', icon: Report },
 ];
@@ -71,6 +76,7 @@ interface HeaderContentProps extends MenuProps {
 
 function HeaderContent({ isSideNavExpanded, onClickSideNavExpand, wideMenuOpen, onToggleWideMenu }: HeaderContentProps) {
   const [profileOpen, setProfileOpen] = useState(false);
+  const [managingAccount, setManagingAccount] = useState(false);
   const [confirmingLogout, setConfirmingLogout] = useState(false);
   
   const isLargeScreen = useMediaQuery(LARGE_SCREEN_QUERY);
@@ -88,6 +94,8 @@ function HeaderContent({ isSideNavExpanded, onClickSideNavExpand, wideMenuOpen, 
 
   
   const visibleItems = navItems.filter((item) => canAny(currentUser, permissionsForPath(item.path)));
+  // Closed on a computer, the menu stays as a strip of icons.
+  const rail = isLargeScreen && !wideMenuOpen;
   // Shown under their name at the foot of the side menu.
   const accountRole = currentUser
     ? [currentUser.roleName, currentUser.assignedLocations.join(', ')].filter(Boolean).join(' · ')
@@ -148,8 +156,10 @@ function HeaderContent({ isSideNavExpanded, onClickSideNavExpand, wideMenuOpen, 
         onClick={toggleMenu}
       />
 
-      <HeaderName as={Link} to="/mpdsr" prefix="">
-        MPDSR
+      <HeaderName as={Link} to="/mpdsr" prefix="" className="topbar__brand">
+        <AmpathLogo />
+        <span className="topbar__divider" aria-hidden="true" />
+        <span>MPDSR</span>
       </HeaderName>
 
       <HeaderGlobalBar>
@@ -197,43 +207,56 @@ function HeaderContent({ isSideNavExpanded, onClickSideNavExpand, wideMenuOpen, 
           </div>
         </div>
 
-        {currentUser && (
-          <Button
-            className="profile-panel__button"
-            kind="ghost"
-            renderIcon={UserProfile}
-            onClick={() => {
-              setProfileOpen(false);
-              navigate('/profile');
-            }}
-          >
-            View my profile
-          </Button>
+        {/* The account pages sit under one "Manage account" line, opened with a click. */}
+        <Button
+          className="profile-panel__button"
+          kind="ghost"
+          renderIcon={managingAccount ? ChevronUp : ChevronDown}
+          aria-expanded={managingAccount}
+          aria-controls="profile-panel-account"
+          onClick={() => setManagingAccount(!managingAccount)}
+        >
+          Manage account
+        </Button>
+        {managingAccount && (
+          <div id="profile-panel-account" className="profile-panel__sub">
+            {currentUser && (
+              <Button
+                className="profile-panel__button profile-panel__button--sub"
+                kind="ghost"
+                renderIcon={UserProfile}
+                onClick={() => {
+                  setProfileOpen(false);
+                  navigate('/profile');
+                }}
+              >
+                View my profile
+              </Button>
+            )}
+            <Button
+              className="profile-panel__button profile-panel__button--sub"
+              kind="ghost"
+              renderIcon={Password}
+              onClick={() => {
+                setProfileOpen(false);
+                navigate('/change-password', { state: { from: location.pathname } });
+              }}
+            >
+              Change password
+            </Button>
+            <Button
+              className="profile-panel__button profile-panel__button--sub"
+              kind="ghost"
+              renderIcon={Devices}
+              onClick={() => {
+                setProfileOpen(false);
+                navigate('/sessions', { state: { from: location.pathname } });
+              }}
+            >
+              Signed-in devices
+            </Button>
+          </div>
         )}
-
-        <Button
-          className="profile-panel__button"
-          kind="ghost"
-          renderIcon={Password}
-          onClick={() => {
-            setProfileOpen(false);
-            navigate('/change-password', { state: { from: location.pathname } });
-          }}
-        >
-          Change password
-        </Button>
-
-        <Button
-          className="profile-panel__button"
-          kind="ghost"
-          renderIcon={Devices}
-          onClick={() => {
-            setProfileOpen(false);
-            navigate('/sessions', { state: { from: location.pathname } });
-          }}
-        >
-          Signed-in devices
-        </Button>
 
         {placeChoice.places.length > 1 && (
           <div className="profile-panel__acting-as">
@@ -270,6 +293,7 @@ function HeaderContent({ isSideNavExpanded, onClickSideNavExpand, wideMenuOpen, 
           </Button>
         )}
 
+        <hr className="profile-panel__divider" />
         <Button
           className="profile-panel__button"
           kind="danger--ghost"
@@ -286,10 +310,10 @@ function HeaderContent({ isSideNavExpanded, onClickSideNavExpand, wideMenuOpen, 
       <Theme theme="white">
         <SideNav
           aria-label="MPDSR navigation"
-          expanded={menuOpen}
+          expanded={isLargeScreen ? true : menuOpen}
           isPersistent={false}
           onSideNavBlur={isLargeScreen ? undefined : onClickSideNavExpand}
-          className="side-nav"
+          className={rail ? 'side-nav side-nav--rail' : 'side-nav'}
         >
           <div className="side-nav__intro">
             <p className="side-nav__label">Maternal and perinatal</p>
@@ -304,6 +328,7 @@ function HeaderContent({ isSideNavExpanded, onClickSideNavExpand, wideMenuOpen, 
                 to={item.path}
                 renderIcon={item.icon}
                 isActive={location.pathname === item.path}
+                title={item.label}
               >
                 {item.label}
               </SideNavLink>
@@ -312,15 +337,11 @@ function HeaderContent({ isSideNavExpanded, onClickSideNavExpand, wideMenuOpen, 
 
           <div className="side-nav__footer">
             {canSwitchProgramme && (
-              <button type="button" className="side-nav__action" onClick={() => navigate('/')}>
+              <button type="button" className="side-nav__action" onClick={() => navigate('/')} title="Back to programmes">
                 <ArrowLeft size={20} aria-hidden="true" />
                 <span>Back to programmes</span>
               </button>
             )}
-            <button type="button" className="side-nav__action" onClick={handleLogout}>
-              <Logout size={20} aria-hidden="true" />
-              <span>Log out</span>
-            </button>
             <div className="side-nav__person">
               <p className="side-nav__person-name">{accountName}</p>
               <p className="side-nav__person-role">{accountRole}</p>

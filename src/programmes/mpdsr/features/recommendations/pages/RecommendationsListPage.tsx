@@ -1,0 +1,215 @@
+import { useRef, useState } from 'react';
+import { Navigate, useNavigate } from 'react-router';
+import {
+  Button,
+  DataTableSkeleton,
+  InlineNotification,
+  Select,
+  SelectItem,
+} from '@carbon/react';
+import { can } from '../../../auth/permissions';
+import { useCurrentUser } from '../../../context/currentUserContext';
+import { issuesInScope, recommendationsInScope } from '../../../auth/scope';
+import { placesWithin } from '../../../auth/locations';
+import { getIssues, getStoredRecommendations, toTableRow } from '../../issues/services/issueService';
+import type { StoredIssue, StoredRecommendation } from '../../issues/services/issueService';
+import { getToday } from '../../../utils/dates';
+import { useApiData } from '../../../hooks/useApiData';
+import { WITHOUT_PLACE_ID } from '../../../auth/backendIdentity';
+import ApiErrorNotice from '../../../components/shared/ApiErrorNotice';
+import DownloadMenu from '../../../components/shared/DownloadMenu';
+import LoadingCards from '../../../components/shared/LoadingCards';
+import RecommendationsTable from '../../overview/components/RecommendationsTable';
+import ActionList from '../../overview/components/ActionList';
+import { actionLabels, needsAction, overviewFigures } from '../../overview/utils/overviewFigures';
+import type { ActionKey } from '../../overview/utils/overviewFigures';
+import '../../overview/pages/OverviewPage.scss';
+import { placeTypeLabels, placeTypeOrder } from '../../../auth/locations';
+
+const decisionsByRole: Partial<Record<string, { status: string; text: string }>> = {
+  FACILITY_CHAIR: { status: 'Pending approval', text: 'plus work waiting for your approval' },
+  PCN_COORDINATOR: { status: 'Overdue', text: 'plus overdue work for you to reassign' },
+};
+
+const generalRoles = ['FACILITY_CHAIR', 'PCN_COORDINATOR', 'SUBCOUNTY_COORDINATOR', 'COUNTY_SURVEILLANCE_LEAD'];
+
+
+// The recommendations in the person's places (or assigned to them), with the items needing action.
+// A PCN Coordinator works from escalations instead, on Overdue and reassign.
+function RecommendationsListPage() {
+  const { placeChoice } = useCurrentUser();
+  if (placeChoice.chosen?.organizationAssignmentId === WITHOUT_PLACE_ID) return <Navigate to="/actions/overdue" replace />;
+  return <PlaceRecommendations />;
+}
+
+function PlaceRecommendations() {
+  const navigate = useNavigate();
+  const { currentUser, users, locations, scope, ready } = useCurrentUser();
+  const issuesData = useApiData<StoredIssue[]>(getIssues, []);
+  const recommendationsData = useApiData<StoredRecommendation[]>(getStoredRecommendations, []);
+  const [place, setPlace] = useState('');
+  const [focus, setFocus] = useState<ActionKey | ''>('');
+  const tableRef = useRef<HTMLDivElement>(null);
+
+  if (ready && !currentUser) {
+    return (
+      <div className="page">
+        <InlineNotification
+          kind="info"
+          lowContrast
+          hideCloseButton
+          title="Choose a user"
+          subtitle='Open the profile icon (top right) and pick a user under "Acting as" to see their recommendations.'
+        />
+      </div>
+    );
+  }
+
+  const loading = !ready || issuesData.loading || recommendationsData.loading;
+  const failed = issuesData.failed || recommendationsData.failed;
+  // Each recommendation brings its own history, so sent-back, escalated and on-time counts work.
+  const events = recommendationsData.data.flatMap((recommendation) => recommendation.backend?.events ?? []);
+  const places = currentUser?.assignedLocations.join(', ') ?? '';
+  const today = getToday();
+
+  const general = currentUser !== null && generalRoles.includes(currentUser.role);
+  const decisions = currentUser && !general ? decisionsByRole[currentUser.role] : undefined;
+
+  const placeOptions = locations
+    .filter((location) => scope.has(location.name))
+    .sort(
+      (a, b) =>
+        placeTypeOrder.indexOf(a.type) - placeTypeOrder.indexOf(b.type) || a.name.localeCompare(b.name)
+    );
+  const chosenPlaces = place ? placesWithin([place], locations) : null;
+  const inPlace = (issue: StoredIssue) => chosenPlaces === null || chosenPlaces.has(issue.loggedAt);
+
+  const inScope = recommendationsInScope(recommendationsData.data, issuesData.data, scope, currentUser).filter(
+    (recommendation) => recommendation.status !== 'Cancelled'
+  );
+  const mine = general
+    ? inScope
+    : inScope.filter(
+        (recommendation) =>
+          recommendation.status !== 'Pending review' &&
+          (recommendation.responsiblePersonId === currentUser?.id || recommendation.status === decisions?.status)
+      );
+  const myIssueIds = new Set(mine.map((recommendation) => recommendation.issueId));
+  const shownIssues = (
+    general
+      ? issuesInScope(issuesData.data, scope)
+      : issuesData.data.filter((issue) => issue.loggedById === currentUser?.id || myIssueIds.has(issue.id))
+  ).filter((issue) => issue.cancelled !== true && inPlace(issue));
+  const shownIssueIds = new Set(shownIssues.map((issue) => issue.id));
+  const shown = mine.filter((recommendation) => shownIssueIds.has(recommendation.issueId));
+  const figures = overviewFigures(shownIssues, shown, events, today);
+  const inTable =
+    focus === '' ? shown : shown.filter((recommendation) => needsAction(focus, recommendation, events, today));
+
+
+  function buildActionPlan(extension: 'xlsx' | 'pdf') {
+    const nameOf = (id: string) => users.find((user) => user.id === id)?.fullName ?? '—';
+    return {
+      fileName: `mpdsr-action-plan-${today}.${extension}`,
+      title: 'MPDSR action plan',
+      details: [
+        `Generated ${today}${currentUser ? ` by ${currentUser.fullName}` : ''}`,
+        [place ? `Place: ${place}` : 'All places', focus ? `Showing: ${actionLabels[focus]}` : ''].filter(Boolean).join(' · '),
+      ],
+      sections: [
+        {
+          title: `${inTable.length} recommendation(s)`,
+          head: ['ID', 'Issue', 'Recommendation', 'Level', 'Responsible person', 'Due', 'Status'],
+          rows: inTable.map((recommendation) => [
+            recommendation.code,
+            recommendation.issueCode,
+            recommendation.text,
+            recommendation.level || '—',
+            nameOf(recommendation.responsiblePersonId),
+            recommendation.dueDate,
+            recommendation.status,
+          ]),
+        },
+      ],
+    };
+  }
+
+  function openList(key: ActionKey) {
+    setFocus(key);
+    tableRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  return (
+    <div className="page">
+      <div className="overview-header">
+        <div>
+          <h1>Recommendations</h1>
+          {currentUser && (
+            <p className="page-subtitle">
+              {general ? `All work in ${places} and the places under it` : `Your work · ${currentUser.level} · ${places}`}
+            </p>
+          )}
+        </div>
+        {can(currentUser, 'issue.log') && <Button onClick={() => navigate('/issues/new')}>Log issue</Button>}
+      </div>
+
+      <div className="overview-filters">
+        <Select id="overviewPlace" labelText="Place" value={place} onChange={(event) => setPlace(event.target.value)}>
+          <SelectItem value="" text={general ? 'All my places' : 'All'} />
+          {placeOptions.map((location) => (
+            <SelectItem
+              key={location.id}
+              value={location.name}
+              text={`${location.name} (${placeTypeLabels[location.type] ?? location.type})`}
+            />
+          ))}
+        </Select>
+      </div>
+
+      {failed && <ApiErrorNotice error={issuesData.error ?? recommendationsData.error} />}
+
+      {loading ? (
+        <LoadingCards count={2} />
+      ) : (
+        <>
+          <section className="overview-actions">
+            <h3 className="overview-filters__label">Items needing action</h3>
+            <ActionList rows={figures.actions} selected={focus} onOpen={openList} />
+          </section>
+        </>
+      )}
+
+      <div ref={tableRef}>
+        {focus !== '' && (
+          <div className="overview-table-focus">
+            <span>Showing: {actionLabels[focus]}</span>
+            <Button kind="ghost" size="sm" onClick={() => setFocus('')}>
+              Show all
+            </Button>
+          </div>
+        )}
+        {loading ? (
+          <DataTableSkeleton
+            headers={[{ header: 'ID' }, { header: 'Recommendation' }, { header: 'Level' }, { header: 'Due' }, { header: 'Status' }]}
+            columnCount={5}
+            rowCount={4}
+            showToolbar={false}
+          />
+        ) : (
+          <RecommendationsTable
+            recommendations={inTable.map(toTableRow)}
+            description={
+              general
+                ? 'All recommendations in your places'
+                : `Recommendations assigned to you${decisions ? `, ${decisions.text}` : ''}`
+            }
+            emptyText={general ? 'No recommendations in your places yet.' : 'Nothing assigned to you right now.'}
+            actions={<DownloadMenu size="sm" build={buildActionPlan} disabled={inTable.length === 0} />}
+          />
+        )}
+      </div>
+    </div>
+  );
+}
+
+export default RecommendationsListPage;

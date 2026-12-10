@@ -29,6 +29,18 @@ vi.mock('./services/platformApi', () => ({
 import * as api from './services/platformApi';
 import { platformRoutes } from './routes';
 
+// Page numbers (PaginationNav) watch the screen width, which jsdom can't report.
+window.matchMedia ??= ((query: string) => ({
+  matches: false,
+  media: query,
+  onchange: null,
+  addListener: () => {},
+  removeListener: () => {},
+  addEventListener: () => {},
+  removeEventListener: () => {},
+  dispatchEvent: () => false,
+})) as typeof window.matchMedia;
+
 const mocked = vi.mocked(api);
 
 const user = (id: string, firstName: string, lastName: string, extra: Partial<BackendUser> = {}): BackendUser => ({
@@ -135,7 +147,7 @@ describe('users list', () => {
 
     expect(await screen.findByText('Test User 01')).toBeTruthy();
     expect(screen.queryByText('Test User 21')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Next page' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Page ?2$/ }));
     expect(screen.getByText('Test User 21')).toBeTruthy();
   });
 
@@ -258,7 +270,7 @@ describe('user page', () => {
 });
 
 describe('platform header', () => {
-  it('offers only Sign out to an administrator with no programme', async () => {
+  it('logs out from the account menu, after asking, for an administrator with no programme', async () => {
     mocked.listUsers.mockResolvedValue([admin]);
     mocked.listRoleAssignments.mockResolvedValue([]);
     const adminOnly: AuthContextValue = {
@@ -267,9 +279,12 @@ describe('platform header', () => {
     };
     renderAt('/platform/users', adminOnly);
 
-    expect(await screen.findByText('Test Admin')).toBeTruthy();
+    expect((await screen.findAllByText('Test Admin')).length).toBeGreaterThan(0);
     expect(screen.queryByRole('link', { name: 'Programmes' })).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Sign out' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Account menu' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Log out' }));
+    expect(auth.signOut).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Log out' }));
     expect(auth.signOut).toHaveBeenCalledWith('You are signed out.');
   });
 
@@ -286,6 +301,6 @@ describe('platform header', () => {
     renderAt('/platform/users', withProgramme);
 
     expect(await screen.findByRole('link', { name: 'Programmes' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Sign out' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Account menu' })).toBeTruthy();
   });
 });

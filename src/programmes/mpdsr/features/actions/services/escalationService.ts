@@ -65,7 +65,8 @@ export interface Reassignment {
   level: Level;
   place: Record<string, string>;
   personId: string;
-  dueDate: string;
+  // Only for overdue work; otherwise the completion date stays as it is.
+  dueDate?: string;
   reason: string;
 }
 
@@ -74,7 +75,7 @@ export function reassignEscalated(assignmentId: string, change: Reassignment) {
     targetLevel: TARGET_LEVEL[change.level],
     ...change.place,
     responsibleUserId: change.personId,
-    dueDate: change.dueDate,
+    ...(change.dueDate ? { dueDate: change.dueDate } : {}),
     reason: change.reason,
   });
 }
