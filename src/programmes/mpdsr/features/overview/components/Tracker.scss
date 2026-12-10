@@ -28,69 +28,145 @@
     }
   }
 
-  .tracker {
-    --tracker-colour: #{$primary};
-    margin-bottom: 20px;
+  // The overview's place filter: a small dropdown that stays under the top bar while the page scrolls.
+  .overview-filters--sticky {
+    position: sticky;
+    top: 3rem;
+    z-index: 5;
+    margin: 0 -8px 16px;
+    padding: 8px;
+    border: 0;
+    border-radius: 0;
+    background: $background;
+
+    .cds--form-item,
+    .cds--select,
+    .cds--list-box__wrapper {
+      flex: 0 0 auto;
+      width: 20rem;
+      min-width: 0;
+      max-width: 100%;
+    }
+
+    .cds--select-input,
+    .cds--list-box {
+      background: $card;
+    }
+  }
+
+  // A place in the search list, with its type and the place above it underneath.
+  .place-option {
+    display: flex;
+    flex-direction: column;
+    line-height: 1.3;
+
+    &__detail {
+      color: $muted;
+      font-size: 0.75rem;
+    }
+  }
+
+  .overview-filters--sticky .cds--list-box__menu-item {
+    height: auto;
+    min-height: 2.5rem;
+  }
+
+  .overview-filters--sticky .cds--list-box__menu-item__option {
+    height: auto;
+    padding-top: 6px;
+    padding-bottom: 6px;
+  }
+
+  .summary-cards {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 16px;
+    margin-bottom: 16px;
+  }
+
+  .summary-card {
+    --summary-colour: #{$primary};
+    @include box;
+    padding: 20px;
+    border-top: 4px solid var(--summary-colour);
 
     &--maternal {
-      --tracker-colour: #c0392b;
+      --summary-colour: #c0392b;
     }
 
     &--perinatal {
-      --tracker-colour: #6929c4;
+      --summary-colour: #6929c4;
     }
 
     &--near-miss {
-      --tracker-colour: #b35900;
+      --summary-colour: #b35900;
     }
 
     &__title {
-      margin: 0 0 10px;
-      padding-left: 10px;
-      border-left: 3px solid var(--tracker-colour);
+      margin: 0;
+      color: var(--summary-colour);
       font-size: 0.8rem;
       font-weight: 600;
       letter-spacing: 0.04em;
       text-transform: uppercase;
-      color: var(--tracker-colour);
     }
 
-    &__cards {
-      display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      gap: 16px;
-    }
-
-    &__card {
-      @include box;
-      padding: 14px 18px;
-    }
-
-    &__card--current {
-      border: 2px solid var(--tracker-colour);
-    }
-
-    &__label {
-      margin: 0;
-      font-size: 0.75rem;
-      font-weight: 600;
-      letter-spacing: 0.04em;
-      text-transform: uppercase;
-      color: $muted;
+    &__main {
+      display: flex;
+      align-items: baseline;
+      gap: 12px;
+      margin: 10px 0 4px;
     }
 
     &__count {
-      margin: 4px 0;
-      font-size: 2rem;
-      font-weight: 700;
-      line-height: 1.1;
-      color: var(--tracker-colour);
+      font-size: 2.75rem;
+      font-weight: 600;
+      line-height: 1;
     }
 
-    &__detail {
-      margin: 0;
-      font-size: 0.8rem;
+    &__unit {
       color: $muted;
+    }
+
+    &__change {
+      margin: 0 0 16px;
+      color: $muted;
+      font-size: 0.8rem;
+
+      // More deaths is bad news, fewer is good.
+      &--up {
+        color: #da1e28;
+      }
+
+      &--down {
+        color: #198038;
+      }
+    }
+
+    &__periods {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 28px;
+      margin: 0;
+      padding-top: 12px;
+      border-top: 1px solid $border;
+
+      dt {
+        color: $muted;
+        font-size: 0.75rem;
+      }
+
+      dd {
+        margin: 0;
+        font-size: 1rem;
+        font-weight: 600;
+      }
+    }
+  }
+
+  @media (max-width: 66rem) {
+    .summary-cards {
+      grid-template-columns: 1fr;
     }
   }
 
@@ -139,10 +215,6 @@
   }
 
   @media (max-width: 66rem) {
-    .tracker__cards {
-      grid-template-columns: repeat(2, 1fr);
-    }
-
     .overview-filters__switch {
       min-width: 0;
       width: 100%;
