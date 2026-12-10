@@ -210,12 +210,19 @@
   }
 }
 
-// Sidebar layout: the menu on the left, the page beside it; the menu stacks on top on a phone.
+// Sidebar layout: the blue bar on top; under it the menu on the left and the page beside it. The
+// menu stacks on top of the page on a phone.
 .platform--sidebar {
   display: flex;
-  flex-wrap: wrap;
-  align-items: stretch;
+  flex-direction: column;
   padding: 0;
+
+  .admin-body {
+    display: flex;
+    flex: 1 1 auto;
+    flex-wrap: wrap;
+    align-items: stretch;
+  }
 
   .platform__content {
     flex: 999 1 560px;
@@ -231,55 +238,113 @@
   white-space: nowrap;
 }
 
-.admin-sidebar {
-  // Same blue sidebar as EmONC and MPDSR.
+// The blue bar across the top of administration, matching MPDSR's.
+.admin-topbar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
   display: flex;
-  flex: 1 1 240px;
-  flex-direction: column;
-  gap: 20px;
-  max-width: 100%;
-  padding: 0 12px 16px;
-  box-sizing: border-box;
+  align-items: center;
+  gap: 4px;
+  height: 48px;
+  padding: 0 16px 0 0;
   background: $primary;
-  border-right: 1px solid rgba(255, 255, 255, 0.16);
   color: #ffffff;
 
-  @media (min-width: 840px) {
-    max-width: 260px;
-  }
-
-  &__brand {
-    min-height: 82px;
-    margin: 0 -12px;
-    padding: 18px 24px;
-    display: flex;
-    flex-direction: column;
+  &__burger {
+    display: inline-flex;
+    align-items: center;
     justify-content: center;
-    box-sizing: border-box;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.16);
-  }
-
-  &__title {
-    margin: 0;
+    width: 48px;
+    height: 48px;
+    border: 0;
+    background: transparent;
     color: #ffffff;
-    font-size: 20px;
-    font-weight: 700;
-    letter-spacing: 0.3px;
+    cursor: pointer;
+
+    svg {
+      width: 20px;
+      height: 20px;
+      fill: currentColor;
+    }
+
+    &:hover {
+      background: rgba(255, 255, 255, 0.12);
+    }
+
+    &:focus-visible {
+      outline: 2px solid #ffffff;
+      outline-offset: -2px;
+    }
   }
 
-  &__tagline {
-    display: block;
-    margin-top: 3px;
-    color: #dbeafe;
-    font-size: 11px;
+  // The AMPATH logo, a thin line, then the name.
+  &__brand {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding-left: 8px;
+    color: #ffffff;
+    font-size: 15px;
     font-weight: 600;
-    letter-spacing: 1.2px;
+    letter-spacing: 0.02em;
+    white-space: nowrap;
+    text-decoration: none;
+
+    &:hover,
+    &:focus,
+    &:visited {
+      color: #ffffff;
+      text-decoration: none;
+    }
   }
+
+  &__divider {
+    width: 1px;
+    height: 22px;
+    background: rgba(255, 255, 255, 0.5);
+  }
+
+  // The account menu, at the far right.
+  &__account {
+    margin-left: auto;
+  }
+}
+
+// Holds the menu's place beside the page. Closed, it is a strip of icons; the menu button (☰)
+// opens and closes it.
+.admin-sidebar-slot {
+  position: relative;
+  display: flex;
+  flex: 1 1 256px;
+  max-width: 100%;
+
+  @media (min-width: 840px) {
+    max-width: 256px;
+
+    &--rail {
+      flex: 0 0 80px;
+    }
+  }
+}
+
+// The blue menu, laid out like Gmail's: the current page in a white pill rounded on the right.
+.admin-sidebar {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 4px;
+  width: 100%;
+  padding: 12px 0 16px;
+  box-sizing: border-box;
+  background: $primary;
+  color: #ffffff;
+  transition: width 0.2s ease;
 
   &__menu {
     display: flex;
     flex-direction: column;
-    gap: 4px;
+    gap: 2px;
   }
 
   &__section {
@@ -288,53 +353,61 @@
     gap: 2px;
   }
 
-  // No outline on a mouse click; the keyboard still gets one (focus-visible below).
   &__link,
-  &__toggle {
+  &__toggle,
+  &__action {
     &:focus {
       outline: none;
-    }
-  }
-
-  // A programme's name: opens and closes its pages.
-  &__toggle {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    width: 100%;
-    min-height: 48px;
-    padding: 0 16px;
-    border: 0;
-    border-radius: 10px;
-    background: transparent;
-    color: #eef3ff;
-    font: inherit;
-    font-size: 16px;
-    font-weight: 500;
-    text-align: left;
-    cursor: pointer;
-    transition: background 0.2s ease;
-
-    span {
-      flex: 1;
-    }
-
-    &:hover {
-      background: rgba(255, 255, 255, 0.1);
     }
 
     &:focus-visible {
       outline: 2px solid #ffffff;
       outline-offset: -2px;
     }
+  }
+
+  // Every row: icon and words, the pill rounded on the right like Gmail's.
+  &__toggle,
+  &__link,
+  &__action {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    width: calc(100% - 16px);
+    min-height: 40px;
+    padding: 0 12px 0 26px;
+    box-sizing: border-box;
+    border: 0;
+    border-radius: 0 20px 20px 0;
+    background: transparent;
+    color: #eef3ff;
+    font: inherit;
+    font-size: 15px;
+    text-align: left;
+    text-decoration: none;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background 0.15s ease;
 
     svg {
       flex-shrink: 0;
       fill: #ffffff;
     }
 
+    &:hover {
+      background: rgba(255, 255, 255, 0.12);
+      color: #ffffff;
+      text-decoration: none;
+    }
+  }
+
+  &__toggle {
+    span {
+      flex: 1;
+    }
+
     &--current {
-      background: rgba(255, 255, 255, 0.08);
+      font-weight: 600;
     }
   }
 
@@ -350,53 +423,19 @@
     display: flex;
     flex-direction: column;
     gap: 2px;
-    margin: 2px 0 6px 28px;
   }
 
   &__link {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    min-height: 44px;
-    padding: 0 16px;
-    border-radius: 10px;
-    color: #eef3ff;
-    font-size: 15px;
-    text-decoration: none;
-    transition: background 0.2s ease;
-
-    svg {
-      flex-shrink: 0;
-      fill: #ffffff;
-    }
-
-    &--top {
-      min-height: 48px;
-      font-size: 16px;
-      font-weight: 500;
-    }
-
     &--sub {
-      color: #dbeafe;
+      padding-left: 64px;
+      font-size: 14px;
     }
 
-    &:hover {
-      background: rgba(255, 255, 255, 0.1);
-      color: #ffffff;
-      text-decoration: none;
-    }
-
-    &:focus-visible {
-      outline: 2px solid #ffffff;
-      outline-offset: -2px;
-    }
-
-    // The page that is showing: a white pill, so it stands out on the blue.
+    // The page that is showing.
     &.active {
       background: #ffffff;
-      box-shadow: 0 6px 18px rgba(8, 24, 84, 0.35);
       color: $primary;
-      font-weight: 600;
+      font-weight: 700;
 
       svg {
         fill: $primary;
@@ -416,60 +455,23 @@
   &__foot {
     display: flex;
     flex-direction: column;
-    gap: 4px;
-    margin: auto -12px 0;
-    padding: 12px 12px 0;
+    gap: 2px;
+    margin: auto 0 0;
+    padding: 8px 0 0;
     border-top: 1px solid rgba(255, 255, 255, 0.2);
-  }
-
-  // Programmes and Sign out at the foot of the menu.
-  &__action {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    width: 100%;
-    min-height: 44px;
-    padding: 0 16px;
-    border: 0;
-    border-radius: 10px;
-    background: transparent;
-    color: #eef3ff;
-    font: inherit;
-    font-size: 15px;
-    text-align: left;
-    cursor: pointer;
-
-    svg {
-      flex-shrink: 0;
-      fill: currentColor;
-    }
-
-    &:hover {
-      background: rgba(255, 255, 255, 0.1);
-      color: #ffffff;
-    }
-
-    &:focus {
-      outline: none;
-    }
-
-    &:focus-visible {
-      outline: 2px solid #ffffff;
-      outline-offset: -2px;
-    }
   }
 
   // Who is signed in, last in the menu.
   &__person {
-    margin: 8px -12px 0;
-    padding: 16px 28px 8px;
+    margin: 8px 0 0;
+    padding: 12px 26px 4px;
     border-top: 1px solid rgba(255, 255, 255, 0.2);
   }
 
   &__person-name {
     margin: 0;
     color: #ffffff;
-    font-size: 16px;
+    font-size: 14px;
     font-weight: 600;
   }
 
@@ -477,6 +479,41 @@
     margin: 4px 0 0;
     color: #dbe4ff;
     font-size: 13px;
+  }
+}
+
+// Closed on a computer: a strip of icons, the current one in a small pill.
+@media (min-width: 840px) {
+  .admin-sidebar-slot--rail .admin-sidebar {
+    width: 80px;
+    overflow: hidden;
+
+    .admin-sidebar__sublinks,
+    .admin-sidebar__chevron,
+    .admin-sidebar__person,
+    .admin-sidebar__label {
+      display: none;
+    }
+
+    .admin-sidebar__toggle,
+    .admin-sidebar__link,
+    .admin-sidebar__action {
+      justify-content: center;
+      width: 56px;
+      min-height: 32px;
+      margin: 4px 12px 10px;
+      padding: 0;
+      border-radius: 16px;
+    }
+
+    // The programme whose page is showing gets the pill.
+    .admin-sidebar__toggle--current {
+      background: #ffffff;
+
+      svg {
+        fill: $primary;
+      }
+    }
   }
 }
 
