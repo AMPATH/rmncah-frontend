@@ -79,6 +79,8 @@ function CoordinatorReassignPage() {
   const place = item.facilityId && tree.data && level !== '' ? placeAt(level, item.facilityId, tree.data.locations) : null;
   const blockedBecause = item.facilityId ? '' : "The backend doesn't tell coordinators which facility this is yet, so it can't be reassigned from here.";
 
+  const overdue = item.type === 'OVERDUE';
+
   function changeLevel(value: Level | '') {
     setLevel(value);
     setPersonId('');
@@ -86,7 +88,8 @@ function CoordinatorReassignPage() {
 
   async function handleReassign(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (level === '' || personId === '' || dueDate === '') {
+    // Only overdue work gets a new completion date; the backend keeps the date for the rest.
+    if (level === '' || personId === '' || (overdue && dueDate === '')) {
       setShowErrors(true);
       return;
     }
@@ -96,7 +99,7 @@ function CoordinatorReassignPage() {
     }
     setBusy(true);
     try {
-      await reassignEscalated(item!.assignmentId, { level, place, personId, dueDate, reason });
+      await reassignEscalated(item!.assignmentId, { level, place, personId, ...(overdue ? { dueDate } : {}), reason });
       showToast('Recommendation reassigned');
       navigate('/actions/overdue');
     } catch (error) {
@@ -140,6 +143,7 @@ function CoordinatorReassignPage() {
           loadingPeople={peopleKey !== '' && loaded.key !== peopleKey}
           onLevelChange={changeLevel}
           today={getToday()}
+          keptCompletionDate={overdue ? undefined : item.dueDate}
           showErrors={showErrors}
           blockedBecause={blockedBecause}
           busy={busy}
