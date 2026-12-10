@@ -12,6 +12,7 @@ vi.mock('./services/platformApi', () => ({
   listRoleAssignments: vi.fn(),
   listOrgAssignments: vi.fn(),
   listAuditLogs: vi.fn(),
+  listAuditPage: vi.fn(),
   getUser: vi.fn(),
   roleAssignmentsOf: vi.fn(),
   orgAssignmentsOf: vi.fn(),
@@ -74,6 +75,18 @@ function renderAt(path: string) {
   );
   return router;
 }
+
+// Page numbers (PaginationNav) watch the screen width, which jsdom can't report.
+window.matchMedia ??= ((query: string) => ({
+  matches: false,
+  media: query,
+  onchange: null,
+  addListener: () => {},
+  removeListener: () => {},
+  addEventListener: () => {},
+  removeEventListener: () => {},
+  dispatchEvent: () => false,
+})) as typeof window.matchMedia;
 
 globalThis.ResizeObserver ??= class {
   observe() {}
@@ -184,3 +197,65 @@ describe('admin dashboard', () => {
     await waitFor(() => expect(router.state.location.pathname).toBe('/platform/users'));
   });
 });
+
+describe('activity log page', () => {
+  it('shows a page at a time with the programme of each entry, and moves between pages', async () => {
+    mocked.listUsers.mockResolvedValue([user('me', 'Admin')]);
+    mocked.listAllRoles.mockResolvedValue(roles);
+    const entry = (id: string, module: string) => ({
+      id,
+      action: 'CASE_SUBMITTED',
+      entityType: 'ROLE' as const,
+      entityId: 'x',
+      details: {},
+      createdAt: '2026-12-01T09:00:00Z',
+      actor: null,
+      module,
+    });
+    mocked.listAuditPage.mockImplementation(async (page: number) => ({
+      items: page === 1 ? [entry('a1', 'MPDSR'), entry('a2', 'AUTH')] : [entry('b1', 'EMONC')],
+      total: 25,
+    }));
+    renderAt('/platform/activity');
+
+    const table = await screen.findByRole('table', { name: 'Activity log' });
+    expect(await within(table).findByText('MPDSR')).toBeTruthy();
+    expect(within(table).getByText('Platform')).toBeTruthy();
+    expect(mocked.listAuditPage).toHaveBeenCalledWith(1, 20);
+    fireEvent.click(screen.getByRole('button', { name: /^Page ?2$/ }));
+    expect(await within(await screen.findByRole('table', { name: 'Activity log' })).findByText('EmONC')).toBeTruthy();
+    expect(mocked.listAuditPage).toHaveBeenCalledWith(2, 20);
+  });
+});
+
+describe('side menu', () => {
+  it('has a top bar with the AMPATH logo and the name', async () => {
+    mocked.listUsers.mockResolvedValue([user('me', 'Admin')]);
+    mocked.listAllRoles.mockResolvedValue(roles);
+    mocked.listAuditPage.mockResolvedValue({ items: [], total: 0 });
+    renderAt('/platform/activity');
+    const bar = await screen.findByRole('banner');
+    expect(within(bar).getByRole('img', { name: 'AMPATH' })).toBeTruthy();
+    expect(within(bar).getByRole('link', { name: /Administration/ }).getAttribute('href')).toBe('/platform/overview');
+  });
+
+  it('closes to a strip of icons and remembers it', async () => {
+    localStorage.clear();
+    mocked.listUsers.mockResolvedValue([user('me', 'Admin')]);
+    mocked.listAllRoles.mockResolvedValue(roles);
+    mocked.listAuditPage.mockResolvedValue({ items: [], total: 0 });
+    renderAt('/platform/activity');
+    const nav = await screen.findByRole('navigation', { name: 'Platform administration' });
+    fireEvent.click(screen.getByRole('button', { name: 'Close menu' }));
+    expect(nav.parentElement?.className).toContain('admin-sidebar-slot--rail');
+    expect(localStorage.getItem('admin.menuOpen')).toBe('false');
+    // Closed, a programme's icon opens the menu with its pages showing.
+    fireEvent.click(within(nav).getByRole('button', { name: 'MPDSR' }));
+    expect(nav.parentElement?.className).not.toContain('admin-sidebar-slot--rail');
+    expect(within(nav).getByRole('button', { name: 'MPDSR' }).getAttribute('aria-expanded')).toBe('true');
+    fireEvent.click(screen.getByRole('button', { name: 'Close menu' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Open menu' }));
+    expect(nav.parentElement?.className).not.toContain('admin-sidebar-slot--rail');
+  });
+});
+
