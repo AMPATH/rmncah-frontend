@@ -178,9 +178,17 @@ export interface AuditLog {
   details: Record<string, unknown> | null;
   createdAt: string;
   actor: { id: string; firstName: string; lastName: string } | null;
+  // The part of the system that wrote it: MPDSR, EMONC, RBAC, USERS, AUTH, INVITATIONS, PLATFORM...
+  module?: string;
 }
 
 export const listAuditLogs = (limit = 50) => get<AuditLog[]>(`/rbac-audit/recent?limit=${limit}`);
+
+// One page of the activity log, newest first, with how many entries there are in all.
+export async function listAuditPage(page: number, limit: number): Promise<{ items: AuditLog[]; total: number }> {
+  const result = await get<{ items: AuditLog[]; total: number }>(`/audit?page=${page}&limit=${limit}`);
+  return { items: result.items ?? [], total: result.total ?? 0 };
+}
 
 export const listRoleAssignments = () => get<RoleAssignment[]>('/user-role-assignments');
 export const listOrgAssignments = () => get<OrgAssignment[]>('/user-organization-assignments');
