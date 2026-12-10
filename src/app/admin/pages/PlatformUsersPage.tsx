@@ -4,7 +4,6 @@ import {
   Button,
   DataTableSkeleton,
   InlineNotification,
-  Pagination,
   Search,
   Select,
   SelectItem,
@@ -18,6 +17,7 @@ import {
   Tag,
 } from '@carbon/react';
 import { Add } from '@carbon/icons-react';
+import PageNav from '../../components/PageNav';
 import { listOrgAssignments, listRoleAssignments, listRoles, listUsers, type BackendUser, type ModuleCode } from '../services/platformApi';
 import { describeHeld, fullName, heldRoles, moduleLabels, statusLabels } from '../utils/roleRules';
 import { filterRows, noFilters, sortByName, type PlatformUserFilters, type UserRow } from '../utils/userFilters';
@@ -38,7 +38,8 @@ async function loadRows(): Promise<UserRow[]> {
   );
 }
 
-const PAGE_SIZES = [10, 20, 50];
+// Rows on each page of the users list.
+const PAGE_SIZE = 20;
 
 function lastSignIn(iso: string | null) {
   return iso ? new Date(iso).toLocaleDateString('en-GB', { dateStyle: 'medium' }) : 'Never';
@@ -58,7 +59,7 @@ function PlatformUsersPage({ module }: { module?: ModuleCode }) {
   const [filters, setFilters] = useState<PlatformUserFilters>(startFilters);
   const shown = useMemo(() => filterRows(rows, filters), [rows, filters]);
   const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(PAGE_SIZES[1]);
+  const pageSize = PAGE_SIZE;
   const lastPage = Math.max(1, Math.ceil(shown.length / pageSize));
   const currentPage = Math.min(page, lastPage);
   const pageRows = shown.slice((currentPage - 1) * pageSize, currentPage * pageSize);
@@ -183,21 +184,7 @@ function PlatformUsersPage({ module }: { module?: ModuleCode }) {
               </TableBody>
             </Table>
           </TableContainer>
-          {shown.length > PAGE_SIZES[0] && (
-            <Pagination
-              page={currentPage}
-              pageSize={pageSize}
-              pageSizes={PAGE_SIZES}
-              totalItems={shown.length}
-              backwardText="Previous page"
-              forwardText="Next page"
-              itemsPerPageText="Rows per page:"
-              onChange={({ page: nextPage, pageSize: nextSize }) => {
-                setPage(nextPage);
-                setPageSize(nextSize);
-              }}
-            />
-          )}
+          <PageNav page={currentPage} pageCount={lastPage} onChange={setPage} />
         </>
       )}
     </section>
