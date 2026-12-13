@@ -1,33 +1,69 @@
-
-import { useState } from 'react'
 import { Button, Tag } from '@carbon/react'
-import { ArrowLeft, Send } from '@carbon/icons-react'
+import { ArrowLeft } from '@carbon/icons-react'
 
-import type { MentorFeedback } from '../../data/mentorFeedbackData'
+import type {
+  MentorFeedbackRecord,
+  MentorFeedbackStatus,
+} from '../../types/mentor-feedback.types'
 
 interface FeedbackDetailsProps {
-  feedback: MentorFeedback
+  feedback: MentorFeedbackRecord
   onBack: () => void
-  onRespond: (id: string, response: string) => void
+}
+
+function formatStatus(status: MentorFeedbackStatus): string {
+  switch (status) {
+    case 'SUBMITTED':
+      return 'Submitted'
+    case 'UNDER_REVIEW':
+      return 'Under review'
+    case 'RESPONDED':
+      return 'Responded'
+    case 'CLOSED':
+      return 'Closed'
+    default:
+      return status
+  }
+}
+
+function getStatusType(status: MentorFeedbackStatus) {
+  switch (status) {
+    case 'SUBMITTED':
+      return 'warm-gray'
+    case 'UNDER_REVIEW':
+      return 'blue'
+    case 'RESPONDED':
+      return 'green'
+    case 'CLOSED':
+      return 'cool-gray'
+    default:
+      return 'gray'
+  }
+}
+
+function formatCategory(category: string): string {
+  return category
+    .toLowerCase()
+    .replace(/_/g, ' ')
+    .replace(/\b\w/g, (character) => character.toUpperCase())
+}
+
+function formatDate(value: string | null | undefined): string {
+  if (!value) return '—'
+
+  const date = new Date(value)
+
+  if (Number.isNaN(date.getTime())) {
+    return '—'
+  }
+
+  return date.toLocaleDateString()
 }
 
 function FeedbackDetails({
   feedback,
   onBack,
-  onRespond,
 }: FeedbackDetailsProps) {
-  const [response, setResponse] = useState(feedback.response ?? '')
-
-  const canRespond =
-    feedback.direction === 'Received' &&
-    feedback.status !== 'Resolved'
-
-  function handleSubmit() {
-    if (!response.trim()) return
-
-    onRespond(feedback.id, response.trim())
-  }
-
   return (
     <section className="mentor-feedback-details">
       <div className="feedback-details-header">
@@ -40,94 +76,82 @@ function FeedbackDetails({
           Back to feedback
         </Button>
 
-        <Tag type={feedback.status === 'Resolved' ? 'green' : 'blue'}>
-          {feedback.status}
+        <Tag type={getStatusType(feedback.status)}>
+          {formatStatus(feedback.status)}
         </Tag>
       </div>
 
       <div className="feedback-details-title">
         <div className="feedback-details-tags">
-          <Tag type={feedback.direction === 'Received' ? 'blue' : 'cool-gray'}>
-            {feedback.direction}
+          <Tag type="outline">
+            {formatCategory(feedback.category)}
           </Tag>
-          <Tag type="outline">{feedback.category}</Tag>
         </div>
 
         <h2>{feedback.subject}</h2>
-        <p>{feedback.cohortName}</p>
+
+        <p>
+          {feedback.cohort?.name ?? 'Cohort unavailable'}
+        </p>
       </div>
 
       <div className="feedback-details-information">
         <div>
-          <span>{feedback.direction === 'Received' ? 'From' : 'To'}</span>
-          <strong>{feedback.sender}</strong>
-        </div>
-
-        <div>
-          <span>Date</span>
-          <strong>
-            {new Date(feedback.createdAt).toLocaleDateString()}
-          </strong>
+          <span>Submission date</span>
+          <strong>{formatDate(feedback.createdAt)}</strong>
         </div>
 
         <div>
           <span>Related cohort</span>
-          <strong>{feedback.cohortName}</strong>
+          <strong>{feedback.cohort?.name ?? '—'}</strong>
         </div>
 
         <div>
-          <span>Category</span>
-          <strong>{feedback.category}</strong>
+          <span>Training module</span>
+          <strong>
+            {feedback.trainingModule?.title ?? '—'}
+          </strong>
+        </div>
+
+        <div>
+          <span>Last updated</span>
+          <strong>{formatDate(feedback.updatedAt)}</strong>
         </div>
       </div>
 
       <div className="feedback-details-section">
-        <h3>Feedback message</h3>
-        <p>{feedback.message}</p>
+        <h3>Feedback description</h3>
+        <p>{feedback.description}</p>
       </div>
-
-      {feedback.followUp && (
-        <div className="feedback-details-follow-up">
-          <h3>Requested follow-up</h3>
-          <p>{feedback.followUp}</p>
-        </div>
-      )}
 
       {feedback.response && (
         <div className="feedback-details-response">
-          <h3>Your response</h3>
+          <h3>County Mentor/RH response</h3>
+
           <p>{feedback.response}</p>
+
+          {feedback.reviewedAt && (
+            <span className="feedback-details-response__date">
+              Reviewed on {formatDate(feedback.reviewedAt)}
+            </span>
+          )}
         </div>
       )}
 
-      {canRespond && (
+      {!feedback.response && (
         <div className="feedback-details-section">
-          <h3>Submit a response</h3>
+          <h3>Review status</h3>
 
-          <textarea
-            rows={5}
-            value={response}
-            onChange={(event) => setResponse(event.target.value)}
-            placeholder="Write your response..."
-          />
-
-          <div className="feedback-details-actions">
-            <Button
-              kind="primary"
-              renderIcon={Send}
-              disabled={!response.trim()}
-              onClick={handleSubmit}
-            >
-              Submit response
-            </Button>
-          </div>
+          <p>
+            {feedback.status === 'SUBMITTED'
+              ? 'Your feedback has been submitted and is awaiting review.'
+              : feedback.status === 'UNDER_REVIEW'
+                ? 'Your feedback is currently under review.'
+                : feedback.status === 'CLOSED'
+                  ? 'This feedback record has been closed.'
+                  : 'No response has been recorded yet.'}
+          </p>
         </div>
-      )}
-
-      {!canRespond && feedback.direction === 'Received' && (
-        <p className="feedback-details-locked">
-          This feedback has been resolved.
-        </p>
       )}
     </section>
   )

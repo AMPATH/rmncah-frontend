@@ -1,19 +1,33 @@
+import type {
+  MentorFeedbackRecord,
+} from '../../types/mentor-feedback.types'
 
-import type { MentorFeedback } from '../../data/mentorFeedbackData'
 import FeedbackCard from './FeedbackCard'
 
 interface FeedbackListProps {
-  feedback: MentorFeedback[]
-  onView: (feedback: MentorFeedback) => void
+  feedback: MentorFeedbackRecord[]
+  hasRecords: boolean
+  onView: (feedback: MentorFeedbackRecord) => void
 }
 
-function FeedbackList({ feedback, onView }: FeedbackListProps) {
+function FeedbackList({
+  feedback,
+  hasRecords,
+  onView,
+}: FeedbackListProps) {
   if (feedback.length === 0) {
     return (
       <div className="mentor-feedback-empty">
-        <h3>No feedback found</h3>
+        <h3>
+          {hasRecords
+            ? 'No matching feedback'
+            : 'No feedback submissions'}
+        </h3>
+
         <p>
-          Try adjusting your search or changing the selected filters.
+          {hasRecords
+            ? 'Try adjusting your search or selected filters.'
+            : 'Feedback submissions will appear here when they are available.'}
         </p>
       </div>
     )

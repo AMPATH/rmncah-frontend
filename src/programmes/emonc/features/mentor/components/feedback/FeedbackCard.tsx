@@ -1,67 +1,104 @@
-
 import { Button, Tag } from '@carbon/react'
 import { ArrowRight } from '@carbon/icons-react'
 
-import type { MentorFeedback } from '../../data/mentorFeedbackData'
+import type {
+  MentorFeedbackRecord,
+  MentorFeedbackStatus,
+} from '../../types/mentor-feedback.types'
 
 interface FeedbackCardProps {
-  feedback: MentorFeedback
-  onView: (feedback: MentorFeedback) => void
+  feedback: MentorFeedbackRecord
+  onView: (feedback: MentorFeedbackRecord) => void
 }
 
-function getStatusType(status: MentorFeedback['status']) {
+function getStatusType(status: MentorFeedbackStatus) {
   switch (status) {
-    case 'Resolved':
-      return 'green'
-    case 'In Progress':
-      return 'blue'
-    case 'Pending':
+    case 'SUBMITTED':
       return 'warm-gray'
+    case 'UNDER_REVIEW':
+      return 'blue'
+    case 'RESPONDED':
+      return 'green'
+    case 'CLOSED':
+      return 'cool-gray'
     default:
       return 'gray'
   }
 }
 
-function FeedbackCard({ feedback, onView }: FeedbackCardProps) {
+function formatStatus(status: MentorFeedbackStatus): string {
+  switch (status) {
+    case 'SUBMITTED':
+      return 'Submitted'
+    case 'UNDER_REVIEW':
+      return 'Under review'
+    case 'RESPONDED':
+      return 'Responded'
+    case 'CLOSED':
+      return 'Closed'
+    default:
+      return status
+  }
+}
+
+function formatCategory(category: string): string {
+  return category
+    .toLowerCase()
+    .replace(/_/g, ' ')
+    .replace(/\b\w/g, (character) => character.toUpperCase())
+}
+
+function formatDate(value: string): string {
+  const date = new Date(value)
+
+  if (Number.isNaN(date.getTime())) {
+    return '—'
+  }
+
+  return date.toLocaleDateString()
+}
+
+function FeedbackCard({
+  feedback,
+  onView,
+}: FeedbackCardProps) {
   return (
     <article className="mentor-feedback-card">
       <div className="mentor-feedback-card__main">
         <div className="mentor-feedback-card__heading">
           <div>
             <div className="mentor-feedback-card__tags">
-              <Tag type={feedback.direction === 'Received' ? 'blue' : 'cool-gray'}>
-                {feedback.direction}
+              <Tag type={getStatusType(feedback.status)}>
+                {formatStatus(feedback.status)}
               </Tag>
 
-              <Tag type={getStatusType(feedback.status)}>
-                {feedback.status}
+              <Tag type="outline">
+                {formatCategory(feedback.category)}
               </Tag>
             </div>
 
             <h3>{feedback.subject}</h3>
+
             <p className="mentor-feedback-card__description">
-              {feedback.message}
+              {feedback.description}
             </p>
           </div>
         </div>
 
         <div className="mentor-feedback-card__metadata">
           <span>
-            <strong>{feedback.direction === 'Received' ? 'From' : 'To'}:</strong>{' '}
-            {feedback.sender}
+            <strong>Cohort:</strong>{' '}
+            {feedback.cohort?.name ?? '—'}
           </span>
 
           <span>
-            <strong>Category:</strong> {feedback.category}
+            <strong>Training module:</strong>{' '}
+            {feedback.trainingModule?.title ?? '—'}
           </span>
 
           <span>
-            <strong>Cohort:</strong> {feedback.cohortName}
-          </span>
-
-          <span>
-            <strong>Date:</strong>{' '}
-            {new Date(feedback.createdAt).toLocaleDateString()}
+            <strong>Submitted:</strong>{' '}
+            {formatDate(feedback.createdAt)}
           </span>
         </div>
       </div>
