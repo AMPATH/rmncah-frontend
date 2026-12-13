@@ -1,3 +1,4 @@
+
 import { Button, Tag } from '@carbon/react'
 
 import type { MentorLearningResource } from '../../types/mentor.types'
@@ -5,13 +6,25 @@ import type { MentorLearningResource } from '../../types/mentor.types'
 interface MentorResourceDetailsProps {
   resource: MentorLearningResource
   onClose: () => void
+  onOpen: () => void
+  onDownload: () => void
+  downloading: boolean
+  actionError: string | null
 }
 
 export default function MentorResourceDetails({
   resource,
   onClose,
+  onOpen,
+  onDownload,
+  downloading,
+  actionError,
 }: MentorResourceDetailsProps) {
-  const hasFile = resource.resourceUrl.trim().length > 0
+  const isVideo = resource.type === 'Video'
+  const hasExternalUrl =
+    isVideo && resource.externalUrl.trim().length > 0
+  const canOpen = isVideo ? hasExternalUrl : resource.canDownload
+  const canDownload = !isVideo && resource.canDownload
 
   return (
     <aside className="resource-details" aria-label="Learning material details">
@@ -43,13 +56,6 @@ export default function MentorResourceDetails({
               <dt>Training module</dt>
               <dd>{resource.moduleTitle}</dd>
             </div>
-
-            {resource.sectionTitle && (
-              <div>
-                <dt>Module section</dt>
-                <dd>{resource.sectionTitle}</dd>
-              </div>
-            )}
           </dl>
         </section>
 
@@ -72,45 +78,56 @@ export default function MentorResourceDetails({
           </dl>
         </section>
 
-        {!hasFile && (
+        {!canOpen && (
           <div className="resource-details__notice">
-            <strong>Learning file not connected</strong>
+            <strong>Learning material unavailable</strong>
             <p>
-              This material is listed in the published curriculum, but
-              it does not currently have a resource URL.
+              {isVideo
+                ? 'This video does not currently have an external viewing link.'
+                : 'This material does not currently have an available file.'}
             </p>
+          </div>
+        )}
+
+        {actionError && (
+          <div className="resource-details__notice" role="alert">
+            <strong>Unable to retrieve learning material</strong>
+            <p>{actionError}</p>
           </div>
         )}
       </div>
 
       <footer className="resource-details__footer">
-        {hasFile ? (
-          <>
-            <a
-              className="resource-details__link"
-              href={resource.resourceUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Open learning material
-            </a>
-            <a
-              className="resource-details__link resource-details__link--secondary"
-              href={resource.resourceUrl}
-              download={resource.fileName || true}
-            >
-              Download
-            </a>
-          </>
+        {canOpen ? (
+          <Button
+            kind="primary"
+            disabled={downloading}
+            onClick={onOpen}
+          >
+            {downloading
+              ? 'Opening...'
+              : isVideo
+                ? 'Open video'
+                : 'Open learning material'}
+          </Button>
         ) : (
-          <>
-            <Button kind="primary" disabled>
-              Open learning material
-            </Button>
-            <Button kind="secondary" disabled>
-              Download
-            </Button>
-          </>
+          <Button kind="primary" disabled>
+            Open learning material
+          </Button>
+        )}
+
+        {canDownload ? (
+          <Button
+            kind="secondary"
+            disabled={downloading}
+            onClick={onDownload}
+          >
+            {downloading ? 'Downloading...' : 'Download'}
+          </Button>
+        ) : (
+          <Button kind="secondary" disabled>
+            Download
+          </Button>
         )}
       </footer>
     </aside>

@@ -1,3 +1,4 @@
+
 import { Button, Tag } from '@carbon/react'
 
 import type { MentorLearningResource } from '../../types/mentor.types'
@@ -32,13 +33,6 @@ export default function ResourceCard({
           <span>Training module</span>
           <strong>{resource.moduleTitle}</strong>
         </div>
-
-        {resource.sectionTitle && (
-          <div className="resource-card__section">
-            <span>Section</span>
-            <strong>{resource.sectionTitle}</strong>
-          </div>
-        )}
       </div>
 
       <div className="resource-card__footer">
