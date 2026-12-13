@@ -56,8 +56,9 @@ function getSubmissionIssues(error: unknown): SubmissionIssue[] {
     return [];
   }
 
-  const incompleteSections = (responseBody as { incompleteSections?: unknown })
-    .incompleteSections;
+  const incompleteSections = (responseBody as {
+    incompleteSections?: unknown;
+  }).incompleteSections;
 
   if (!Array.isArray(incompleteSections)) {
     return [];
@@ -133,7 +134,6 @@ function getAnswerableQuestions(section: BackendAssessmentSection) {
 /**
  * Return every section supplied by the active database template.
  *
- * Do not filter MPDSR or any other section here.
  * Section order and question order follow the database.
  */
 function getAssessmentSections(
@@ -213,8 +213,7 @@ function getResponseAnswers(
  * Find the signed-in user's EmONC Mentor assignment
  * for this specific facility.
  *
- * Do not use a generic "first Mentor assignment" helper:
- * the assignment must match the assessment's facility.
+ * The assignment must match the assessment's facility.
  */
 function getMentorAssignmentForFacility(
   user: {
@@ -340,6 +339,17 @@ export default function FacilityAssessmentsPage({
 
   const readOnly =
     selectedAssessment !== null && selectedAssessment.status !== "DRAFT";
+
+  // Resolve the assignment for the selected assessment.
+  // This is the exact assignment required by the findings endpoints.
+  const findingsAssignmentId = useMemo(() => {
+    if (!selectedAssessment) return null;
+
+    return getMentorAssignmentForFacility(
+      user,
+      selectedAssessment.facilityId,
+    );
+  }, [user, selectedAssessment]);
 
   const loadHistory = useCallback(
     async (
@@ -504,6 +514,7 @@ export default function FacilityAssessmentsPage({
         setAssessments(histories);
       } catch (loadError) {
         setHistoryError("");
+
         if (active) {
           setError(
             loadError instanceof Error
@@ -855,13 +866,33 @@ export default function FacilityAssessmentsPage({
     );
   }
 
+  // Findings use the exact facility assignment associated with this assessment.
   if (selectedAssessment && workspaceView === "findings") {
+    if (!findingsAssignmentId) {
+      return (
+        <main className="facility-assessments">
+          <p role="alert">
+            Your active EmONC Mentor facility assignment could not be found.
+            You cannot access findings for this assessment.
+          </p>
+
+          <Button
+            kind="secondary"
+            onClick={() => setWorkspaceView("assessment")}
+          >
+            Back to assessment
+          </Button>
+        </main>
+      );
+    }
+
     return (
       <AssessmentFindingsPage
         assessment={selectedAssessment}
         facility={selectedFacility}
         sections={sections}
         answersBySection={answersBySection}
+        organizationAssignmentId={findingsAssignmentId}
         onBack={() => setWorkspaceView("assessment")}
       />
     );
