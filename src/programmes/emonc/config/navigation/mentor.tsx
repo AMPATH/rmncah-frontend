@@ -64,7 +64,7 @@ export const mentorNavigation: RoleNavigation = {
       label: 'REPORTING & SUPPORT',
       items: [
         {
-          label: 'Cohort Reports & Submissions',
+          label: 'Cohort Reports',
           path: '/mentor/cohort-submissions',
           icon: <ChartLine size={20} />,
         },
