@@ -1,46 +1,50 @@
+
 import { Button, ProgressBar, Tag } from '@carbon/react'
 import { View } from '@carbon/icons-react'
 
-import type { MentorCohortSubmission } from '../../types/mentor.types.ts'
+import type {
+  MentorCohortReportListItem,
+} from '../../services/mentor-cohort-report.service'
 
 interface CohortSubmissionTableProps {
-  submissions: MentorCohortSubmission[]
-  onView: (submission: MentorCohortSubmission) => void
+  reports: MentorCohortReportListItem[]
+  onView: (cohortId: string) => void
 }
 
-function getStatusType(status: MentorCohortSubmission['status']) {
+function getStatusType(status: string) {
   switch (status) {
-    case 'Approved':
+    case 'COMPLETED':
       return 'green'
-
-    case 'Submitted':
-    case 'Under Review':
+    case 'ACTIVE':
       return 'blue'
-
-    case 'Returned':
-      return 'red'
-
-    case 'Draft':
-      return 'cool-gray'
-
-    case 'Not Ready':
+    case 'PAUSED':
       return 'warm-gray'
-
+    case 'DRAFT':
+      return 'cool-gray'
+    case 'CANCELLED':
+      return 'red'
     default:
       return 'gray'
   }
 }
 
+function formatStatus(status: string) {
+  return status
+    .toLowerCase()
+    .replace(/_/g, ' ')
+    .replace(/\b\w/g, (character) => character.toUpperCase())
+}
+
 function CohortSubmissionTable({
-  submissions,
+  reports,
   onView,
 }: CohortSubmissionTableProps) {
-  if (submissions.length === 0) {
+  if (reports.length === 0) {
     return (
       <div className="cohort-submission-empty">
-        <h3>No cohort submissions found</h3>
+        <h3>No cohort reports found</h3>
         <p>
-          Try changing your search term or submission status filter.
+          Try changing your search term or cohort status filter.
         </p>
       </div>
     )
@@ -54,85 +58,80 @@ function CohortSubmissionTable({
             <th>Cohort</th>
             <th>Facility</th>
             <th>Mentees</th>
-            <th>Competency</th>
-            <th>Module completion</th>
-            <th>Status</th>
-            <th>Last submitted</th>
+            <th>Average recorded progress</th>
+            <th>Assessment attempts</th>
+            <th>Cohort status</th>
             <th>Action</th>
           </tr>
         </thead>
 
         <tbody>
-          {submissions.map((submission) => (
-            <tr key={submission.id}>
-              <td>
-                <div className="submission-cohort-name">
-                  <strong>{submission.cohortName}</strong>
-                  <span>{submission.mentorName}</span>
-                </div>
-              </td>
+          {reports.map(({ cohort, summary }) => {
+            const progress = summary.averageProgressPercentage
+            const validProgress =
+              typeof progress === 'number' &&
+              Number.isFinite(progress) &&
+              progress >= 0 &&
+              progress <= 100
 
-              <td>{submission.facility}</td>
-
-              <td>{submission.menteesCount}</td>
-
-              <td>
-                <div className="submission-competency">
-                  <strong>
-                    {submission.competentMentees}/
-                    {submission.menteesCount}
-                  </strong>
-
-                  <span>Competent</span>
-                </div>
-              </td>
-
-              <td>
-                <div className="submission-progress">
-                  <div className="submission-progress__label">
+            return (
+              <tr key={cohort.id}>
+                <td>
+                  <div className="submission-cohort-name">
+                    <strong>{cohort.name}</strong>
                     <span>
-                      {submission.completedModules}/
-                      {submission.totalModules} modules
+                      {cohort.description || '—'}
                     </span>
-
-                    <strong>{submission.completionPercentage}%</strong>
                   </div>
+                </td>
 
-                  <ProgressBar
-                    value={submission.completionPercentage}
-                    max={100}
-                    label="Module completion"
-                    hideLabel
-                  />
-                </div>
-              </td>
+                <td>—</td>
 
-              <td>
-                <Tag type={getStatusType(submission.status)}>
-                  {submission.status}
-                </Tag>
-              </td>
+                <td>{summary.totalMentees}</td>
 
-              <td>
-                {submission.submittedAt
-                  ? new Date(submission.submittedAt).toLocaleDateString()
-                  : 'Not submitted'}
-              </td>
+                <td>
+                  {validProgress ? (
+                    <div className="submission-progress">
+                      <div className="submission-progress__label">
+                        <span>Recorded progress</span>
+                        <strong>{progress.toFixed(1)}%</strong>
+                      </div>
 
-              <td>
-                <Button
-                  kind="ghost"
-                  size="sm"
-                  renderIcon={View}
-                  iconDescription="View submission"
-                  hasIconOnly={false}
-                  onClick={() => onView(submission)}
-                >
-                  View
-                </Button>
-              </td>
-            </tr>
-          ))}
+                      <ProgressBar
+                        value={progress}
+                        max={100}
+                        label="Average recorded progress"
+                        hideLabel
+                      />
+                    </div>
+                  ) : (
+                    '—'
+                  )}
+                </td>
+
+                <td>{summary.totalAssessmentAttempts}</td>
+
+                <td>
+                  <Tag type={getStatusType(cohort.status)}>
+                    {formatStatus(cohort.status)}
+                  </Tag>
+                </td>
+
+                <td>
+                  <Button
+                    kind="ghost"
+                    size="sm"
+                    renderIcon={View}
+                    iconDescription="View cohort report"
+                    hasIconOnly={false}
+                    onClick={() => onView(cohort.id)}
+                  >
+                    View
+                  </Button>
+                </td>
+              </tr>
+            )
+          })}
         </tbody>
       </table>
     </div>

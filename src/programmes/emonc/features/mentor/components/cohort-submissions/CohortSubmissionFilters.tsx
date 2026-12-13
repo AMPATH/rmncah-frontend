@@ -1,23 +1,31 @@
 
 import { Search } from '@carbon/react'
 
-import type { CohortSubmissionStatus } from '../../types/mentor.types.ts'
+export type CohortReportStatus =
+  | 'All'
+  | 'DRAFT'
+  | 'ACTIVE'
+  | 'PAUSED'
+  | 'COMPLETED'
+  | 'CANCELLED'
 
 interface CohortSubmissionFiltersProps {
   searchTerm: string
-  selectedStatus: 'All' | CohortSubmissionStatus
+  selectedStatus: CohortReportStatus
   onSearchChange: (value: string) => void
-  onStatusChange: (value: 'All' | CohortSubmissionStatus) => void
+  onStatusChange: (value: CohortReportStatus) => void
 }
 
-const statusOptions: Array<'All' | CohortSubmissionStatus> = [
-  'All',
-  'Not Ready',
-  'Draft',
-  'Submitted',
-  'Under Review',
-  'Returned',
-  'Approved',
+const statusOptions: Array<{
+  value: CohortReportStatus
+  label: string
+}> = [
+  { value: 'All', label: 'All statuses' },
+  { value: 'DRAFT', label: 'Draft' },
+  { value: 'ACTIVE', label: 'Active' },
+  { value: 'PAUSED', label: 'Paused' },
+  { value: 'COMPLETED', label: 'Completed' },
+  { value: 'CANCELLED', label: 'Cancelled' },
 ]
 
 function CohortSubmissionFilters({
@@ -31,8 +39,8 @@ function CohortSubmissionFilters({
       <div className="cohort-submission-filters__search">
         <Search
           size="lg"
-          labelText="Search cohort submissions"
-          placeholder="Search by cohort or facility"
+          labelText="Search cohort reports"
+          placeholder="Search by cohort name"
           value={searchTerm}
           onChange={(event) => onSearchChange(event.target.value)}
         />
@@ -40,21 +48,19 @@ function CohortSubmissionFilters({
 
       <div className="cohort-submission-filters__status">
         <label htmlFor="submission-status-filter">
-          Submission status
+          Cohort status
         </label>
 
         <select
           id="submission-status-filter"
           value={selectedStatus}
           onChange={(event) =>
-            onStatusChange(
-              event.target.value as 'All' | CohortSubmissionStatus,
-            )
+            onStatusChange(event.target.value as CohortReportStatus)
           }
         >
           {statusOptions.map((status) => (
-            <option key={status} value={status}>
-              {status === 'All' ? 'All statuses' : status}
+            <option key={status.value} value={status.value}>
+              {status.label}
             </option>
           ))}
         </select>
