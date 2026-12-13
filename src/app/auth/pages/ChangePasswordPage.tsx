@@ -7,6 +7,7 @@ import NewPasswordFields from '../components/NewPasswordFields';
 import { newPasswordProblem } from '../utils/passwordRules';
 import AuthLayout from '../components/AuthLayout';
 import { backPath } from '../utils/backPath';
+import BusyButton from '../../components/BusyButton';
 
 
 function ChangePasswordPage() {
@@ -90,9 +91,9 @@ function ChangePasswordPage() {
           <p className="login__error">The new password must be different from the current one.</p>
         )}
 
-        <Button type="submit" className="login__submit" disabled={busy}>
-          {busy ? 'Saving...' : 'Change password'}
-        </Button>
+        <BusyButton busy={busy} busyText="Saving..." type="submit" className="login__submit" disabled={busy}>
+          Change password
+        </BusyButton>
 
         {forced ? (
           <Button kind="ghost" className="login__submit" onClick={() => void signOut()} disabled={busy}>

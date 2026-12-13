@@ -2,57 +2,74 @@
 
 .programme-select {
   min-height: 100vh;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 48px 24px;
   background: $background;
 
-  &__content {
-    width: 100%;
-    max-width: 880px;
+  // The blue band at the top: logo and account menu, then the greeting.
+  &__band {
+    padding: 24px 48px 128px;
+    background: $primary;
+    color: #ffffff;
   }
 
-  &__header {
-    margin-bottom: 40px;
+  &__bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  &__greeting {
+    max-width: 1040px;
+    margin: 56px auto 0;
 
     h1 {
-      margin: 12px 0;
-      color: $text;
-      font-size: clamp(2rem, 5vw, 3rem);
+      margin: 0 0 8px;
+      color: #ffffff;
+      font-size: clamp(2rem, 5vw, 2.75rem);
       font-weight: 600;
-      letter-spacing: -0.04em;
+      letter-spacing: -0.03em;
+    }
+
+    p {
+      margin: 0;
+      color: #dbe4ff;
+      font-size: 1rem;
+      line-height: 1.6;
     }
   }
 
-  &__eyebrow {
-    margin: 0;
-    color: $primary;
-    font-size: 0.75rem;
-    font-weight: 700;
-    letter-spacing: 0.12em;
-  }
-
-  &__subtitle {
-    margin: 0;
-    color: $muted;
-    font-size: 1rem;
-    line-height: 1.6;
+  // The cards sit half on the band.
+  &__content {
+    max-width: 1040px;
+    margin: -88px auto 0;
+    padding: 0 24px 48px;
+    box-sizing: content-box;
   }
 
   &__options {
     display: grid;
     // Two cards side by side, or three when "Manage users" is there too.
-    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
     gap: 20px;
+
+    .cds--inline-loading,
+    .cds--inline-notification {
+      padding: 16px;
+      border-radius: 10px;
+      background: $card;
+    }
   }
 
   &__tile {
-    min-height: 230px;
+    display: flex;
+    flex-direction: column;
+    min-height: 260px;
     padding: 24px;
     border: 1px solid $border;
     border-radius: 10px;
     background: $card;
+    box-shadow: 0 8px 24px rgb(0 0 0 / 8%);
     transition:
       border-color 160ms ease,
       transform 160ms ease,
@@ -61,98 +78,79 @@
     &:hover {
       border-color: $primary;
       transform: translateY(-3px);
-      box-shadow: 0 8px 24px rgb(0 0 0 / 6%);
+      box-shadow: 0 12px 28px rgb(0 0 0 / 12%);
     }
 
     &:focus-visible {
       outline: 2px solid $primary;
       outline-offset: 3px;
     }
-  }
-
-  &__tile-content {
-    display: flex;
-    flex-direction: column;
-    height: 100%;
-    min-height: 180px;
-  }
-
-  &__number {
-    color: $muted;
-    font-size: 0.75rem;
-    font-weight: 600;
-  }
-
-  &__details {
-    flex: 1;
-    padding-top: 24px;
 
     h2 {
-      margin: 0 0 8px;
-      color: $primary;
-      font-size: 1.75rem;
-      font-weight: 700;
+      margin: 0 0 4px;
+      color: $text;
+      font-size: 1.5rem;
+      font-weight: 600;
     }
+  }
+
+  &__icon {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    margin-bottom: 16px;
+    border-radius: 10px;
+    background: #e8eefc;
+    color: $primary;
+    font-weight: 700;
   }
 
   &__fullname {
     margin: 0 0 12px;
-    color: $text;
+    color: $primary;
     font-size: 0.875rem;
     font-weight: 600;
-    line-height: 1.5;
+    line-height: 1.4;
   }
 
   &__description {
+    flex: 1;
     margin: 0;
     color: $muted;
     font-size: 0.875rem;
     line-height: 1.6;
   }
 
-  &__arrow {
-    align-self: flex-end;
-    color: $primary;
-    margin-top: 16px;
-  }
-
-  &__footer {
-    display: flex;
-    justify-content: space-between;
-    gap: 16px;
-    margin-top: 40px;
-    padding-top: 20px;
-    border-top: 1px solid $border;
-    color: $muted;
-    font-size: 0.75rem;
+  &__open {
+    display: inline-flex;
     align-items: center;
-
-    p {
-      margin: 0;
-    }
+    gap: 6px;
+    margin-top: 18px;
+    color: $primary;
+    font-size: 0.875rem;
+    font-weight: 600;
   }
 
   @media (max-width: 640px) {
-    padding: 32px 18px;
+    &__band {
+      padding: 18px 18px 112px;
+    }
+
+    &__greeting {
+      margin-top: 32px;
+    }
+
+    &__content {
+      padding: 0 18px 32px;
+    }
 
     &__options {
       grid-template-columns: 1fr;
     }
 
     &__tile {
-      min-height: 200px;
-    }
-
-    &__footer {
-      flex-direction: column;
-      gap: 8px;
-
-
-.programme-select__account {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-}
+      min-height: 0;
     }
   }
 }

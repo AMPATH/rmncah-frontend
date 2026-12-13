@@ -1,10 +1,11 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
-import { Button, Form, InlineNotification } from '@carbon/react';
+import { Form, InlineNotification } from '@carbon/react';
 import { acceptInvitation, AuthError, resetPassword } from '../services/authApi';
 import NewPasswordFields from '../components/NewPasswordFields';
 import { newPasswordProblem } from '../utils/passwordRules';
 import AuthLayout from '../components/AuthLayout';
+import BusyButton from '../../components/BusyButton';
 
 // The page an email link opens: an invitation (/accept-invitation) or a reset (/reset-password).
 // Both carry ?token= and only ask for a new password.
@@ -103,9 +104,9 @@ function SetPasswordPage({ mode }: { mode: keyof typeof MODES }) {
               label="Password"
             />
 
-            <Button type="submit" className="login__submit" disabled={busy}>
-              {busy ? text.busy : text.button}
-            </Button>
+            <BusyButton busy={busy} busyText={text.busy} type="submit" className="login__submit" disabled={busy}>
+              {text.button}
+            </BusyButton>
           </>
         )}
 

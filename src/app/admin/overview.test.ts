@@ -91,6 +91,17 @@ describe('activity', () => {
     actor: { id: 'me', firstName: 'Test', lastName: 'Admin' },
   });
 
+  it('gives every entry a programme, even when it names no role', () => {
+    const written = (module: string, details: Record<string, unknown> = {}) =>
+      describeLog({ ...log('CASE_SUBMITTED', details), module }, users, []).programme;
+    expect(written('MPDSR')).toBe('MPDSR');
+    expect(written('EMONC')).toBe('EmONC');
+    expect(written('RBAC', { permissionCode: 'mpdsr.cases.read' })).toBe('MPDSR');
+    expect(written('AUTH')).toBe('Platform');
+    expect(written('INVITATIONS')).toBe('Platform');
+    expect(describeLog(log('USER_PERMISSION_GRANTED', { userId: 'u2' }), users, []).programme).toBe('Platform');
+  });
+
   it('says each change in words, with who and which programme', () => {
     const roles = [reporter, nurse];
     expect(describeLog(log('ROLE_ASSIGNED', { userId: 'u2', roleId: 'rep' }), users, roles)).toMatchObject({

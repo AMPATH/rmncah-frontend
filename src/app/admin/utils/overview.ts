@@ -212,8 +212,19 @@ export function describeLog(log: AuditLog, users: BackendUser[], roles: BackendR
     when: whenLabel(log.createdAt),
     who: log.actor ? `${log.actor.firstName} ${log.actor.lastName}`.trim() : 'System',
     text: sentences[log.action] ?? log.action.toLowerCase().replace(/_/g, ' '),
-    programme: module ? moduleLabels[module] : '',
+    programme: moduleLabels[module || programmeOfLog(log, details)],
   };
+}
+
+// The programme of an entry that names no role: from the part of the system that wrote it, or
+// the permission it is about. Sign-ins, users, invitations and roles in general are the platform.
+function programmeOfLog(log: AuditLog, details: Record<string, unknown>): ModuleCode {
+  const written = (log.module ?? '').toUpperCase();
+  if (written === 'MPDSR' || written === 'EMONC') return written;
+  const code = text(details.permissionCode);
+  if (code.startsWith('mpdsr.')) return 'MPDSR';
+  if (code.startsWith('emonc.')) return 'EMONC';
+  return 'PLATFORM';
 }
 
 // "Good morning" until noon, "Good afternoon" until 5 pm, then "Good evening".

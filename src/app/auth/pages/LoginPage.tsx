@@ -1,10 +1,11 @@
 import { useState, type FormEvent } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router';
-import { Button, Form, InlineNotification, PasswordInput, TextInput } from '@carbon/react';
+import { Form, InlineNotification, PasswordInput, TextInput } from '@carbon/react';
 import { AuthError } from '../services/authApi';
 import { useAuth } from '../hooks/useAuth';
 import { EMAIL_PATTERN } from '../utils/passwordRules';
 import AuthLayout from '../components/AuthLayout';
+import BusyButton from '../../components/BusyButton';
 
 interface LoginState {
   from?: string;
@@ -96,9 +97,9 @@ function LoginPage() {
           disabled={busy}
         />
 
-        <Button type="submit" className="login__submit" disabled={busy}>
-          {busy ? 'Signing in...' : 'Sign in'}
-        </Button>
+        <BusyButton busy={busy} busyText="Signing in..." type="submit" className="login__submit" disabled={busy}>
+          Sign in
+        </BusyButton>
 
         <Link to="/forgot-password" className="login__link">
           Forgot password?

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 
 vi.mock('./services/platformApi', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./services/platformApi')>()),
@@ -15,9 +15,12 @@ vi.mock('./services/userPermissionsApi', async (importOriginal) => ({
 }));
 
 import UserPermissions from './components/UserPermissions';
+import { AuthError } from '../auth/services/authApi';
 import * as platform from './services/platformApi';
 import * as grantsApi from './services/userPermissionsApi';
 import type { BackendPermission, BackendRole, OrgAssignment } from './services/platformApi';
+import type { PermissionGrant } from './services/userPermissionsApi';
+import type { HeldRole } from './utils/roleRules';
 
 globalThis.ResizeObserver ??= class {
   observe() {}
@@ -46,11 +49,26 @@ const facility: OrgAssignment = {
   endDate: null,
   facility: { id: 'f1', name: 'TEST Facility 10' },
 };
-const chair = { name: 'Facility Chair', module: 'MPDSR', permissions: [{ permission: readReports }] } as BackendRole;
+const chair = { id: 'r-chair', name: 'Facility Chair', module: 'MPDSR', permissions: [{ permission: readReports }] } as BackendRole;
+const heldChair: HeldRole = { assignmentId: 'a1', role: chair, place: 'TEST Facility 10', placeId: 'oa-1' };
 
-function renderSection(isMe = false) {
-  render(<UserPermissions userId="u1" userName="Test Chair 01" roles={[chair]} canManage isMe={isMe} />);
+const record = (id: string, extra: Partial<PermissionGrant>): PermissionGrant => ({
+  id,
+  userId: 'u1',
+  permissionId: readReports.id,
+  organizationAssignmentId: 'oa-1',
+  effect: 'GRANT',
+  expiresAt: null,
+  revokedAt: null,
+  grantedAt: '2026-12-01T09:00:00.000Z',
+  ...extra,
+});
+
+function renderSection({ isMe = false, held = [heldChair] }: { isMe?: boolean; held?: HeldRole[] } = {}) {
+  render(<UserPermissions userId="u1" userName="Test Chair 01" held={held} canManage isMe={isMe} />);
 }
+
+const box = (name: string) => screen.getByRole('checkbox', { name }) as HTMLInputElement;
 
 beforeEach(() => {
   vi.resetAllMocks();
@@ -62,105 +80,95 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-describe('individual permissions section', () => {
-  it('gives a permission at one of their places, without touching their role', async () => {
+describe('permissions section', () => {
+  it("comes with the role's permissions already ticked at their place", async () => {
     renderSection();
-    expect(await screen.findByText('No individual permissions yet.')).toBeTruthy();
-    expect(screen.getByText('From their roles (1)')).toBeTruthy();
+    expect(await screen.findByText('MPDSR · TEST Facility 10')).toBeTruthy();
+    expect(screen.getByText('1 of 2 on')).toBeTruthy();
+    expect(box('View reports').checked).toBe(true);
+    expect(screen.getByText('From Facility Chair')).toBeTruthy();
+    expect(box('Export reports').checked).toBe(false);
+  });
 
-    fireEvent.change(screen.getByLabelText('Place'), { target: { value: 'oa-1' } });
-    fireEvent.change(screen.getByLabelText('Permission'), { target: { value: 'p-mpdsr.reports.export' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Give permission' }));
-
+  it("takes a role's permission away from this person only", async () => {
+    renderSection();
+    await screen.findByText('MPDSR · TEST Facility 10');
+    fireEvent.click(box('View reports'));
     await waitFor(() =>
       expect(grantsApi.grantPermission).toHaveBeenCalledWith({
         userId: 'u1',
-        permissionId: 'p-mpdsr.reports.export',
+        permissionId: readReports.id,
         organizationAssignmentId: 'oa-1',
+        effect: 'REMOVE',
       }),
+    );
+    expect(await screen.findByText('View reports taken away from Test Chair 01.')).toBeTruthy();
+  });
+
+  it('gives an extra permission to this person only', async () => {
+    renderSection();
+    await screen.findByText('MPDSR · TEST Facility 10');
+    fireEvent.click(box('Export reports'));
+    await waitFor(() =>
+      expect(grantsApi.grantPermission).toHaveBeenCalledWith({ userId: 'u1', permissionId: exportReports.id, organizationAssignmentId: 'oa-1' }),
     );
     expect(await screen.findByText('Export reports given to Test Chair 01.')).toBeTruthy();
   });
 
-  it('picks their only place for the admin, and asks when they have more than one', async () => {
+  it('shows a removed role permission unticked and gives it back', async () => {
+    vi.mocked(grantsApi.listGrants).mockResolvedValue([record('x1', { effect: 'REMOVE' })]);
     renderSection();
-    await screen.findByText('No individual permissions yet.');
-    expect((screen.getByLabelText('Place') as HTMLSelectElement).value).toBe('oa-1');
-    fireEvent.change(screen.getByLabelText('Permission'), { target: { value: 'p-mpdsr.reports.export' } });
-    expect((screen.getByRole('button', { name: 'Give permission' }) as HTMLButtonElement).disabled).toBe(false);
-    cleanup();
-
-    const second: OrgAssignment = { ...facility, id: 'oa-2', facilityId: 'f2', facility: { id: 'f2', name: 'TEST Facility 11' } };
-    vi.mocked(platform.orgAssignmentsOf).mockResolvedValue([facility, second]);
-    renderSection();
-    await screen.findByText('No individual permissions yet.');
-    expect((screen.getByLabelText('Place') as HTMLSelectElement).value).toBe('');
+    await screen.findByText('1 changed for this person');
+    expect(box('View reports').checked).toBe(false);
+    expect(screen.getByText('Taken away from this person (Facility Chair gives it)')).toBeTruthy();
+    fireEvent.click(box('View reports'));
+    await waitFor(() => expect(grantsApi.revokeGrant).toHaveBeenCalledWith('x1'));
+    expect(await screen.findByText('View reports given back to Test Chair 01.')).toBeTruthy();
   });
 
-  it('says when their role already gives the chosen permission', async () => {
+  it('shows a permission given to them alone ticked, and takes it away again', async () => {
+    vi.mocked(grantsApi.listGrants).mockResolvedValue([record('g1', { permissionId: exportReports.id, permission: exportReports })]);
     renderSection();
-    await screen.findByText('No individual permissions yet.');
-    fireEvent.change(screen.getByLabelText('Permission'), { target: { value: 'p-mpdsr.reports.read' } });
-    expect(screen.getByText('They already have this from Facility Chair.')).toBeTruthy();
-  });
-
-  it('lists grants with their place and status, and revokes after a confirmation', async () => {
-    vi.mocked(grantsApi.listGrants).mockResolvedValue([
-      {
-        id: 'g1',
-        userId: 'u1',
-        permissionId: exportReports.id,
-        organizationAssignmentId: 'oa-1',
-        expiresAt: '2099-06-30T23:59:59.000Z',
-        revokedAt: null,
-        grantedAt: '2026-12-01T09:00:00.000Z',
-        permission: exportReports,
-      },
-    ]);
-    renderSection();
-    const table = await screen.findByRole('table', { name: 'Individual permissions' });
-    const row = within(table).getByText('Export reports').closest('tr') as HTMLElement;
-    expect(within(row).getByText('TEST Facility 10')).toBeTruthy();
-    expect(within(row).getByText('Active')).toBeTruthy();
-
-    fireEvent.click(within(row).getByRole('button', { name: 'Revoke' }));
-    fireEvent.click(screen.getAllByRole('button', { name: 'Revoke' }).at(-1) as HTMLElement);
+    await screen.findByText('2 of 2 on');
+    expect(box('Export reports').checked).toBe(true);
+    expect(screen.getByText('Given to this person')).toBeTruthy();
+    fireEvent.click(box('Export reports'));
     await waitFor(() => expect(grantsApi.revokeGrant).toHaveBeenCalledWith('g1'));
   });
 
-  it('does not list revoked grants', async () => {
-    vi.mocked(grantsApi.listGrants).mockResolvedValue([
-      {
-        id: 'g2',
-        userId: 'u1',
-        permissionId: exportReports.id,
-        organizationAssignmentId: 'oa-1',
-        expiresAt: null,
-        revokedAt: '2026-12-02T10:00:00.000Z',
-        grantedAt: '2026-12-01T09:00:00.000Z',
-        permission: exportReports,
-      },
-    ]);
+  it('ignores revoked records', async () => {
+    vi.mocked(grantsApi.listGrants).mockResolvedValue([record('x2', { effect: 'REMOVE', revokedAt: '2026-12-02T10:00:00.000Z' })]);
     renderSection();
-    expect(await screen.findByText('No individual permissions yet.')).toBeTruthy();
-    expect(screen.queryByText('Revoked')).toBeNull();
+    await screen.findByText('MPDSR · TEST Facility 10');
+    expect(box('View reports').checked).toBe(true);
+    expect(screen.queryByText(/changed for this person/)).toBeNull();
   });
 
-  it('hides the rest of the form when they have no place in the programme', async () => {
-    vi.mocked(platform.orgAssignmentsOf).mockResolvedValue([]);
+  it('says plainly when the backend cannot take permissions away yet', async () => {
+    vi.mocked(grantsApi.grantPermission).mockRejectedValue(new AuthError(400, 'property effect should not exist'));
     renderSection();
-    expect(await screen.findByText('This person has no MPDSR place yet. Give them an MPDSR role at a place first.')).toBeTruthy();
-    expect(screen.queryByLabelText('Place')).toBeNull();
-    expect(screen.queryByLabelText('Permission')).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Give permission' })).toBeNull();
-
-    fireEvent.change(screen.getByLabelText('Programme'), { target: { value: 'PLATFORM' } });
-    expect(screen.getByLabelText('Permission')).toBeTruthy();
+    await screen.findByText('MPDSR · TEST Facility 10');
+    fireEvent.click(box('View reports'));
+    expect(await screen.findByText("The backend can't take a role's permission away from one person yet. It needs the backend team's update.")).toBeTruthy();
   });
 
-  it('does not let an admin give permissions to themselves', async () => {
-    renderSection(true);
-    expect(await screen.findByText("This is your own account, so you can't give yourself permissions here.")).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Give permission' })).toBeNull();
+  it('keeps a role held with no place read-only', async () => {
+    const pcn = { id: 'r-pcn', name: 'PCN Coordinator', module: 'MPDSR', permissions: [{ permission: readReports }] } as BackendRole;
+    renderSection({ held: [{ assignmentId: 'a2', role: pcn, place: '', placeId: null }] });
+    expect(await screen.findByText('MPDSR · No fixed place')).toBeTruthy();
+    expect(box('View reports').disabled).toBe(true);
+    expect(screen.getByText("A role held with no place can't be changed for one person.")).toBeTruthy();
+  });
+
+  it('says when they have no roles yet', async () => {
+    vi.mocked(platform.listPermissions).mockResolvedValue([]);
+    render(<UserPermissions userId="u1" userName="Test Holder 01" held={[]} canManage={false} isMe={false} />);
+    expect(await screen.findByText('No roles yet. Give them a role and its permissions show here.')).toBeTruthy();
+  });
+
+  it('does not let an admin change their own permissions', async () => {
+    renderSection({ isMe: true });
+    expect(await screen.findByText("This is your own account, so you can't change your own permissions here.")).toBeTruthy();
+    expect(box('View reports').disabled).toBe(true);
   });
 });

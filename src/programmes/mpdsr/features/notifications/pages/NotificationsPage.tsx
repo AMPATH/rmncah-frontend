@@ -7,6 +7,7 @@ import { useApiData } from '../../../hooks/useApiData';
 import ApiErrorNotice from '../../../components/shared/ApiErrorNotice';
 import { showToast } from '../../../components/shared/toast/toast';
 import { useCurrentUser } from '../../../context/currentUserContext';
+import { WITHOUT_PLACE_ID } from '../../../auth/backendIdentity';
 import type { AppNotification, NotificationCategory } from '../types/notification.types';
 import './NotificationsPage.scss';
 import { reasonOf } from '../../../utils/problems';
@@ -31,7 +32,8 @@ const tabs: NotificationTab[] = [
 
 function NotificationsPage() {
   const [selectedTab, setSelectedTab] = useState(0);
-  const { currentUser } = useCurrentUser();
+  const { currentUser, placeChoice } = useCurrentUser();
+  const coordinator = placeChoice.chosen?.organizationAssignmentId === WITHOUT_PLACE_ID;
   const userId = currentUser?.id ?? '';
 
   const {
@@ -93,7 +95,7 @@ function NotificationsPage() {
               {index !== selectedTab ? null : loading ? (
                 <DataTableSkeleton columnCount={5} rowCount={4} showHeader={false} showToolbar={false} />
               ) : (
-                <NotificationsTable notifications={shown} onOpen={handleOpen} />
+                <NotificationsTable notifications={shown} onOpen={handleOpen} coordinator={coordinator} />
               )}
             </TabPanel>
           ))}

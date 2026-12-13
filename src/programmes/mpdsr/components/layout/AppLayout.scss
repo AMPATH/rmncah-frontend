@@ -13,9 +13,9 @@
       transition: margin-inline-start 0.2s ease;
     }
 
-    // The side menu is closed: the page uses the full width.
+    // The side menu is closed: only its strip of icons is left beside the page.
     &.mpdsr-app--menu-closed .app-content {
-      margin-inline-start: 0;
+      margin-inline-start: 80px;
     }
   }
 

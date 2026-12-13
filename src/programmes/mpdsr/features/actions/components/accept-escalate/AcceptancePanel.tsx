@@ -1,5 +1,5 @@
-import { Button } from '@carbon/react';
 import InfoList from '../../../../components/shared/InfoList';
+import BusyButton from '../../../../../../app/components/BusyButton';
 
 interface AcceptancePanelProps {
   assignedTo: string;
@@ -24,9 +24,9 @@ function AcceptancePanel({ assignedTo, deadline, blockedBecause, busy, onAccept 
       />
 
       <div>
-        <Button onClick={onAccept} disabled={blockedBecause !== '' || busy}>
-          {busy ? 'Saving…' : 'Accept'}
-        </Button>
+        <BusyButton busy={busy} busyText="Saving…" onClick={onAccept} disabled={blockedBecause !== '' || busy}>
+          Accept
+        </BusyButton>
       </div>
       {blockedBecause && <p className="field-hint">{blockedBecause}</p>}
     </section>

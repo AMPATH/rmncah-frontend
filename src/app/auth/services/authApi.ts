@@ -49,6 +49,8 @@ export interface AuthUser {
   places?: AuthPlace[];
   // Platform permissions (e.g. platform.users.read) from the user's platform roles.
   platformPermissions?: string[];
+  // Programme roles held without a place (e.g. PCN Coordinator) and what they allow.
+  withoutPlace?: { roles: AuthRole[]; permissions: string[] };
 }
 
 // One place the account is signed in, from GET /auth/sessions.
@@ -81,7 +83,7 @@ interface MyAccess {
   };
   places: AuthPlace[];
   // Programme roles that are not tied to any place (e.g. PCN Coordinator).
-  withoutPlace?: { roles: AuthRole[] };
+  withoutPlace?: { roles: AuthRole[]; permissions?: string[] };
 }
 
 export class AuthError extends Error {
@@ -224,6 +226,10 @@ async function withRoles(user: AuthUser): Promise<AuthUser> {
     roles: rolesFrom(access),
     places,
     platformPermissions: access.platform.permissions ?? [],
+    withoutPlace: {
+      roles: (access.withoutPlace?.roles ?? []).map(({ code, module, name }) => ({ code, module, ...(name ? { name } : {}) })),
+      permissions: access.withoutPlace?.permissions ?? [],
+    },
   };
 }
 

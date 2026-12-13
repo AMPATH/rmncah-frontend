@@ -30,6 +30,7 @@ import { codeFromName, draftOf, draftProblems, emptyDraft, scopeChoices, scopeVa
 import { messageOf, useAsync } from '../hooks/useAsync';
 import PermissionChecklist from '../components/PermissionChecklist';
 import AdminBackButton from '../components/AdminBackButton';
+import BusyButton from '../../components/BusyButton';
 
 // The permissions of one programme; null while they load.
 function usePermissions(module: ModuleCode) {
@@ -213,9 +214,9 @@ function RoleForm({ role, startModule, roles, onSaved }: FormProps) {
           <Button kind="secondary" size="md" onClick={() => navigate(rolesPath(draft.module))}>
             Cancel
           </Button>
-          <Button size="md" disabled={busy !== '' || permissions === null} onClick={save}>
-            {busy === 'save' ? <InlineLoading description="Saving..." /> : isNew ? 'Create role' : 'Save changes'}
-          </Button>
+          <BusyButton busy={busy === 'save'} busyText="Saving..." size="md" disabled={busy !== '' || permissions === null} onClick={save}>
+            {isNew ? 'Create role' : 'Save changes'}
+          </BusyButton>
         </div>
       </div>
 

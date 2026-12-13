@@ -58,11 +58,11 @@ describe('welcome page', () => {
     );
     await screen.findByText('Platform administration');
     expect(headings()).toEqual(['MPDSR', 'EmONC', 'Manage users']);
-    expect(screen.getByText('03')).toBeTruthy();
+    expect(screen.getAllByText('Open')).toHaveLength(3);
     expect(screen.queryByRole('button', { name: 'Manage users' })).toBeNull();
   });
 
-  it('numbers the cards in the order shown and shows no Manage users card to others', async () => {
+  it('shows the cards in order and shows no Manage users card to others', async () => {
     renderWelcome(
       [
         { code: 'FACILITY_REPORTER', module: 'MPDSR' },
@@ -72,7 +72,7 @@ describe('welcome page', () => {
     );
     await screen.findByText('Emergency Obstetric and Newborn Care');
     expect(headings()).toEqual(['MPDSR', 'EmONC']);
-    expect(screen.getByText('02')).toBeTruthy();
+    expect(screen.getAllByText('Open')).toHaveLength(2);
     expect(screen.queryByText('Manage users')).toBeNull();
   });
 

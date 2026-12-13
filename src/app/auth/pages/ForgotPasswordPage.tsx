@@ -1,9 +1,10 @@
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
-import { Button, Form, InlineNotification, TextInput } from '@carbon/react';
+import { Form, InlineNotification, TextInput } from '@carbon/react';
 import { AuthError, requestPasswordReset } from '../services/authApi';
 import { EMAIL_PATTERN } from '../utils/passwordRules';
 import AuthLayout from '../components/AuthLayout';
+import BusyButton from '../../components/BusyButton';
 
 function ForgotPasswordPage() {
   const [email, setEmail] = useState('');
@@ -75,9 +76,9 @@ function ForgotPasswordPage() {
           disabled={busy}
         />
 
-        <Button type="submit" className="login__submit" disabled={busy}>
-          {busy ? 'Sending...' : 'Send reset link'}
-        </Button>
+        <BusyButton busy={busy} busyText="Sending..." type="submit" className="login__submit" disabled={busy}>
+          Send reset link
+        </BusyButton>
 
         <Link to="/login" className="login__link">
           Back to sign in

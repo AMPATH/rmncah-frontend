@@ -44,6 +44,13 @@ export async function getBackendCases(): Promise<StoredIssue[]> {
   return cases.filter((item) => item.status !== 'DRAFT').map((item) => caseToIssue(item, found));
 }
 
+// The ID of the sent case with this number, found with the backend's search rather than by
+// loading every case. Undefined when there is none (or it is still a draft).
+export async function findBackendCaseId(caseNumber: string): Promise<string | undefined> {
+  const found = await server.getAll<CaseResponse>('/cases', { search: caseNumber });
+  return found.find((item) => item.caseNumber === caseNumber && item.status !== 'DRAFT')?.id;
+}
+
 // A single case leaves out its contributing factors; they come with its recommendations.
 // Every active factor has at least one recommendation once the case is sent.
 export function factorsFromRecommendations(recommendations: CaseRecommendation[]): CaseFactor[] {

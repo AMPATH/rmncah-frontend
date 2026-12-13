@@ -5,6 +5,7 @@ import { createUser, type NewUser } from '../services/platformApi';
 import { EMAIL_PATTERN } from '../../auth/utils/passwordRules';
 import { messageOf } from '../hooks/useAsync';
 import AdminBackButton from '../components/AdminBackButton';
+import BusyButton from '../../components/BusyButton';
 
 const empty: NewUser = { firstName: '', lastName: '', email: '', phoneNumber: '' };
 
@@ -85,9 +86,9 @@ function NewPlatformUserPage() {
             <Button kind="secondary" onClick={() => navigate('/platform/users')}>
               Cancel
             </Button>
-            <Button type="submit" disabled={saving}>
-              {saving ? 'Sending invitation...' : 'Add and send invitation'}
-            </Button>
+            <BusyButton busy={saving} busyText="Sending invitation..." type="submit" disabled={saving}>
+              Add and send invitation
+            </BusyButton>
           </div>
         </Stack>
       </Form>

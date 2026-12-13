@@ -86,3 +86,16 @@
   gap: 4px;
   align-items: center;
 }
+
+.mpdsr-app .review-resumed {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 16px;
+
+  .cds--inline-notification {
+    flex: 1 1 320px;
+    max-width: none;
+  }
+}

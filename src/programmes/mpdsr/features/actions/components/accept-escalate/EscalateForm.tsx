@@ -1,8 +1,9 @@
-import { Button, Select, SelectItem, TextArea } from '@carbon/react';
+import { Select, SelectItem, TextArea } from '@carbon/react';
 import type { FormEvent } from 'react';
 import type { Level } from '../../../issues/types/issue.types';
 import type { EscalationAction } from '../../types/action.types';
 import { levelLabels, moveTargets } from '../../../recommendations/utils/levels';
+import BusyButton from '../../../../../../app/components/BusyButton';
 
 interface EscalateFormProps {
   currentLevel: Level | '';
@@ -115,9 +116,9 @@ function EscalateForm({
       />
 
       <div className="form-actions">
-        <Button type="submit" disabled={disabled || busy}>
-          {busy ? 'Saving…' : 'Move'}
-        </Button>
+        <BusyButton busy={busy} busyText="Saving…" type="submit" disabled={disabled || busy}>
+          Move
+        </BusyButton>
       </div>
       {blockedBecause && <p className="field-hint">{blockedBecause}</p>}
     </form>

@@ -18,7 +18,7 @@ import { nearMissProblems } from '../utils/nearMiss';
 import RecommendationsStep from '../components/log-issue/RecommendationsStep';
 import ReviewStep from '../components/log-issue/ReviewStep';
 import { delayLevels } from '../constants/delayFactors';
-import { delayGaps, delaysMissing } from '../utils/delayRecommendations';
+import { allNotApplicable, delayGaps, delaysMissing, delaysWithFactors, realFactors, toggleDelayChoice } from '../utils/delayRecommendations';
 import { addDays, daysBetween, getToday, yearsBetween } from '../../../utils/dates';
 import { showToast } from '../../../components/shared/toast/toast';
 import { clearDraft, draftKeyFor, loadDraft, saveDraft } from '../utils/logIssueDraft';
@@ -37,6 +37,7 @@ import { emptyDelayLevels, getDelayLevels } from '../services/contributingFactor
 import type { CauseOfDeath } from '../services/causeService';
 import './LogIssuePage.scss';
 import { reasonOf } from '../../../utils/problems';
+import BusyButton from '../../../../../app/components/BusyButton';
 
 const MAX_PERINATAL_AGE_DAYS = 42;
 
@@ -247,11 +248,7 @@ function LogIssuePage() {
   }
 
   function toggleFactor(factor: string) {
-    setSelectedFactors((current) =>
-      current.includes(factor)
-        ? current.filter((item) => item !== factor)
-        : [...current, factor]
-    );
+    setSelectedFactors((current) => toggleDelayChoice(current, factor));
   }
 
   function isStepComplete(index: number) {
@@ -259,7 +256,7 @@ function LogIssuePage() {
       return dateOfBirth !== '' && (!isPerinatal || birthOutcome !== '');
     }
     if (index === 2) {
-      return delaysMissing(selectedFactors).length === 0;
+      return delaysMissing(selectedFactors).length === 0 && !allNotApplicable(selectedFactors);
     }
     if (index === 3) {
       return (
@@ -268,7 +265,7 @@ function LogIssuePage() {
       );
     }
     if (index === 4) {
-      return delayGaps(selectedFactors).every((item) => (recommendationTexts[item.delay] ?? '').trim() !== '');
+      return delaysWithFactors(selectedFactors).every((item) => (recommendationTexts[item.delay] ?? '').trim() !== '');
     }
     return true;
   }
@@ -330,13 +327,14 @@ function LogIssuePage() {
       dateOfDeath,
       dateOfNotification,
       dateOfAudit: isDeath ? today : '',
-      contributingFactors: selectedFactors,
+      contributingFactors: realFactors(selectedFactors),
       comments,
       ...(isPerinatal ? { birthOutcome } : {}),
       ...(issueType === 'near-miss' ? { nearMiss: { ...nearMiss, clinicalSummary: nearMiss.clinicalSummary.trim() } } : {}),
     };
-    // One recommendation for each level of delay. The chair fills in the rest at the review.
-    const recommendations: DraftRecommendation[] = delayGaps(selectedFactors).map((item) => ({
+    // One recommendation for each level of delay with factors; none for a level that is Not applicable.
+    // The chair fills in the rest at the review.
+    const recommendations: DraftRecommendation[] = delaysWithFactors(selectedFactors).map((item) => ({
       gap: item.gap,
       text: (recommendationTexts[item.delay] ?? '').trim(),
       classification: '',
@@ -378,12 +376,19 @@ function LogIssuePage() {
         ]
       : []),
     { label: 'Cause of death', value: isDeath ? causeOfDeath || '—' : 'n/a' },
-    { label: 'Contributing factors', value: selectedFactors.join('; ') || '—' },
+    {
+      label: 'Contributing factors',
+      value:
+        delayGaps(selectedFactors)
+          .map((item) => (item.notApplicable ? `${item.delay} delay: Not applicable` : item.gap))
+          .filter(Boolean)
+          .join('; ') || '—',
+    },
     { label: 'Period of death', value: isDeath ? labels[periodOfDeath] ?? '—' : 'n/a' },
     { label: 'Date of death', value: isDeath ? dateOfDeath || '—' : 'n/a' },
     { label: 'Date of notification', value: dateOfNotification || '—' },
     { label: 'Comments', value: comments || '—' },
-    { label: 'Recommendations', value: delayLevels.length },
+    { label: 'Recommendations', value: delaysWithFactors(selectedFactors).length },
   ];
 
   return (
@@ -558,7 +563,7 @@ function LogIssuePage() {
             <Button kind="ghost" onClick={resetForm}>
               Clear form
             </Button>
-            <Button type="submit" disabled={saving}>{saving ? 'Saving…' : step === lastStep ? 'Submit issue' : 'Continue'}</Button>
+            <BusyButton busy={saving} busyText="Saving…" type="submit" disabled={saving}>{step === lastStep ? 'Submit issue' : 'Continue'}</BusyButton>
           </div>
         </div>
       </form>

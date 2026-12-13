@@ -60,6 +60,8 @@ export interface HeldRole {
   assignmentId: string;
   role: BackendRole;
   place: string;
+  // The place assignment the role is held at; null for a role with no place.
+  placeId: string | null;
 }
 
 // A user's current (not revoked, not expired) roles, with the place each one covers.
@@ -72,7 +74,7 @@ export function heldRoles(assignments: RoleAssignment[], roles: BackendRole[], o
       if (!role) return [];
       // The place loaded on its own carries its name; the one inside the role assignment may not.
       const org = orgs.find((item) => item.id === assignment.organizationAssignmentId) ?? assignment.organizationAssignment ?? null;
-      return [{ assignmentId: assignment.id, role, place: placeName(org) }];
+      return [{ assignmentId: assignment.id, role, place: placeName(org), placeId: assignment.organizationAssignmentId ?? null }];
     });
 }
 

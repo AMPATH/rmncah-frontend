@@ -1,0 +1,42 @@
+@use '../../../../../../styles/tokens' as *;
+
+.mpdsr-app {
+  .coordinator-section {
+    margin-top: 24px;
+
+    h2 {
+      margin-bottom: 12px;
+      font-size: 1.25rem;
+    }
+  }
+
+  .coordinator-list {
+    display: grid;
+    gap: 8px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .coordinator-item {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 16px;
+    border: 1px solid $border;
+    border-radius: 8px;
+    background: #fff;
+  }
+
+  .coordinator-item__title {
+    margin: 6px 0 2px;
+    font-weight: 600;
+  }
+
+  .coordinator-item__meta {
+    margin: 0;
+    color: #525252;
+  }
+}

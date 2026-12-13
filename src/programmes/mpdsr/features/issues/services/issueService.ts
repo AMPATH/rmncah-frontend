@@ -1,7 +1,7 @@
 import type { IssueReview } from '../utils/caseReview';
 import type { DraftRecommendation, IssueType, Recommendation, RecommendationStatus, Setting } from '../types/issue.types';
 import type { BirthOutcome, NearMissInfo } from '../types/nearMiss.types';
-import { createBackendCase, getBackendCase, getBackendCases } from './backendCaseService';
+import { createBackendCase, findBackendCaseId, getBackendCase, getBackendCases } from './backendCaseService';
 import {
   getBackendRecommendations,
   getBackendRecommendationsOfCase,
@@ -58,12 +58,11 @@ export function getIssues(): Promise<StoredIssue[]> {
   return getBackendCases();
 }
 
-// The issue with this code, in full, as a list of one (or none). The case list leaves out the
-// contributing factors, so the case is read on its own.
+// The issue with this code, in full, as a list of one (or none). It is found by searching for
+// its number, then read on its own, as the case list leaves out the contributing factors.
 export async function getIssueByCode(code: string): Promise<StoredIssue[]> {
-  const found = (await getIssues()).filter((issue) => issue.code === code);
-  if (found.length === 0) return found;
-  return [await getBackendCase(found[0].id)];
+  const id = await findBackendCaseId(code);
+  return id ? [await getBackendCase(id)] : [];
 }
 
 export function getIssue(id: string): Promise<StoredIssue> {

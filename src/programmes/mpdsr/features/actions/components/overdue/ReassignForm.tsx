@@ -1,8 +1,9 @@
-import { Button, Select, SelectItem, TextArea } from '@carbon/react';
+import { Select, SelectItem, TextArea } from '@carbon/react';
 import DateField from '../../../../components/shared/DateField';
 import type { FormEvent } from 'react';
 import type { Level } from '../../../issues/types/issue.types';
 import { levelLabels } from '../../../recommendations/utils/levels';
+import BusyButton from '../../../../../../app/components/BusyButton';
 
 export interface PersonChoice {
   id: string;
@@ -20,6 +21,8 @@ interface ReassignFormProps {
   loadingPeople?: boolean;
   onLevelChange?: (value: Level | '') => void;
   today: string;
+  // Set when the completion date stays as it is (only overdue work gets a new one).
+  keptCompletionDate?: string;
   showErrors: boolean;
   blockedBecause: string;
   busy: boolean;
@@ -39,6 +42,7 @@ function ReassignForm({
   loadingPeople = false,
   onLevelChange,
   today,
+  keptCompletionDate,
   showErrors,
   blockedBecause,
   busy,
@@ -99,16 +103,24 @@ function ReassignForm({
         ))}
       </Select>
 
-      <DateField
-        id="newCompletionDate"
-        label="New completion date"
-        minDate={today}
-        value={newCompletionDate}
-        onChange={onCompletionDateChange}
-        disabled={disabled}
-        invalid={showErrors && newCompletionDate === ''}
-        invalidText="Enter the new completion date"
-      />
+      {keptCompletionDate !== undefined ? (
+        <div className="reassign-kept-date">
+          <p className="cds--label">Completion date</p>
+          <p>{keptCompletionDate || '—'}</p>
+          <p className="field-hint">It stays the same. Only overdue work gets a new completion date.</p>
+        </div>
+      ) : (
+        <DateField
+          id="newCompletionDate"
+          label="New completion date"
+          minDate={today}
+          value={newCompletionDate}
+          onChange={onCompletionDateChange}
+          disabled={disabled}
+          invalid={showErrors && newCompletionDate === ''}
+          invalidText="Enter the new completion date"
+        />
+      )}
 
       <TextArea
         id="reassignReason"
@@ -121,9 +133,9 @@ function ReassignForm({
       />
 
       <div>
-        <Button type="submit" disabled={disabled || busy}>
-          {busy ? 'Saving…' : 'Reassign'}
-        </Button>
+        <BusyButton busy={busy} busyText="Saving…" type="submit" disabled={disabled || busy}>
+          Reassign
+        </BusyButton>
       </div>
       {blockedBecause && <p className="field-hint">{blockedBecause}</p>}
     </form>

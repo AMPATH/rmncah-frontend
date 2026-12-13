@@ -1,21 +1,59 @@
+import { useEffect, useState } from 'react';
 import { Button, DataTableSkeleton, InlineNotification, Table, TableBody, TableCell, TableContainer, TableHead, TableHeader, TableRow } from '@carbon/react';
-import { listAllRoles, listAuditLogs, listUsers } from '../services/platformApi';
-import { describeLog, type ActivityLine } from '../utils/overview';
-import { useAsync } from '../hooks/useAsync';
+import { listAllRoles, listAuditPage, listUsers, type AuditLog, type BackendRole, type BackendUser } from '../services/platformApi';
+import { describeLog } from '../utils/overview';
+import { messageOf, useAsync } from '../hooks/useAsync';
 import { useAuth } from '../../auth/hooks/useAuth';
 import { hasPlatformPermission } from '../../auth/utils/programmeAccess';
+import PageNav from '../../components/PageNav';
 
-async function load(allowed: boolean): Promise<ActivityLine[]> {
-  if (!allowed) return [];
-  const [logs, users, roles] = await Promise.all([listAuditLogs(200), listUsers(), listAllRoles()]);
-  return logs.map((log) => describeLog(log, users, roles));
+// Entries on each page of the log.
+const PAGE_SIZE = 20;
+
+async function loadNames(allowed: boolean): Promise<{ users: BackendUser[]; roles: BackendRole[] }> {
+  if (!allowed) return { users: [], roles: [] };
+  const [users, roles] = await Promise.all([listUsers(), listAllRoles()]);
+  return { users, roles };
 }
 
-// Every change to roles, their permissions and who holds them, newest first.
+// Everything that changed on the platform and in the programmes, newest first, a page at a time.
 function ActivityPage() {
   const { state } = useAuth();
   const allowed = hasPlatformPermission(state.status === 'signedIn' ? state.user : null, 'platform.audit_logs.read');
-  const { data: lines, loading, error, reload } = useAsync(() => load(allowed), []);
+  const names = useAsync(() => loadNames(allowed), { users: [], roles: [] });
+  const [page, setPage] = useState(1);
+  const [attempt, setAttempt] = useState(0);
+  const [loaded, setLoaded] = useState<{ key: string; logs: AuditLog[]; total: number; error: string }>({
+    key: '',
+    logs: [],
+    total: 0,
+    error: '',
+  });
+  const key = `${page}:${attempt}`;
+
+  useEffect(() => {
+    if (!allowed) return;
+    let current = true;
+    listAuditPage(page, PAGE_SIZE)
+      .then(({ items, total }) => {
+        if (current) setLoaded({ key, logs: items, total, error: '' });
+      })
+      .catch((err: unknown) => {
+        if (current) setLoaded({ key, logs: [], total: 0, error: messageOf(err) });
+      });
+    return () => {
+      current = false;
+    };
+  }, [allowed, page, key]);
+
+  const loading = names.loading || loaded.key !== key;
+  const error = names.error || loaded.error;
+  const lines = loaded.logs.map((log) => describeLog(log, names.data.users, names.data.roles));
+  const pageCount = Math.max(1, Math.ceil(loaded.total / PAGE_SIZE));
+  const reload = () => {
+    names.reload();
+    setAttempt((value) => value + 1);
+  };
 
   if (!allowed) {
     return (
@@ -36,7 +74,7 @@ function ActivityPage() {
       <div className="platform__title-row">
         <div>
           <h2>Activity log</h2>
-          <p className="platform__hint">Every change to roles, their permissions and who holds them. The latest 200.</p>
+          <p className="platform__hint">Every change on the platform and in the programmes, newest first.</p>
         </div>
       </div>
       {error && (
@@ -78,6 +116,7 @@ function ActivityPage() {
           </Table>
         </TableContainer>
       )}
+      {!loading && <PageNav page={page} pageCount={pageCount} onChange={setPage} />}
     </section>
   );
 }

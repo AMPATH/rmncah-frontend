@@ -1,0 +1,153 @@
+@use '../../styles/tokens' as *;
+
+.account-menu {
+  position: relative;
+
+  &__button {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    padding: 4px 4px 4px 12px;
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    color: #ffffff;
+    font: inherit;
+    font-size: 0.875rem;
+    cursor: pointer;
+
+    &:hover,
+    &[aria-expanded='true'] {
+      background: rgb(255 255 255 / 14%);
+    }
+
+    &:focus-visible {
+      outline: 2px solid #ffffff;
+      outline-offset: 2px;
+    }
+  }
+
+  &__initials {
+    display: grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    background: #ffffff;
+    color: $primary;
+    font-size: 0.8rem;
+    font-weight: 700;
+
+    &--large {
+      width: 44px;
+      height: 44px;
+      background: #e8eefc;
+      font-size: 1rem;
+    }
+  }
+
+  &__panel {
+    position: absolute;
+    top: calc(100% + 8px);
+    right: 0;
+    z-index: 9000;
+    width: 18rem;
+    border: 1px solid $border;
+    border-radius: 10px;
+    background: $card;
+    box-shadow: 0 12px 32px rgb(0 0 0 / 16%);
+    color: $text;
+    overflow: hidden;
+  }
+
+  &__who {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 16px;
+    border-bottom: 1px solid $border;
+
+    p {
+      margin: 0;
+    }
+  }
+
+  &__who-name {
+    font-weight: 600;
+  }
+
+  &__who-detail {
+    color: $muted;
+    font-size: 0.8rem;
+    overflow-wrap: anywhere;
+  }
+
+  &__list {
+    margin: 0;
+    padding: 6px 0;
+    list-style: none;
+  }
+
+  &__sub {
+    margin: 0;
+    padding: 0 0 4px;
+    list-style: none;
+  }
+
+  &__chevron {
+    margin-left: auto;
+  }
+
+  &__end {
+    padding: 6px 0;
+    border-top: 1px solid $border;
+  }
+
+  &__item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    padding: 10px 16px;
+    border: 0;
+    background: transparent;
+    color: $text;
+    font: inherit;
+    font-size: 0.875rem;
+    text-align: left;
+    cursor: pointer;
+
+    &:hover {
+      background: #f2f4f8;
+    }
+
+    &:focus-visible {
+      outline: 2px solid $primary;
+      outline-offset: -2px;
+    }
+
+    &--sub {
+      padding-left: 44px;
+      color: $muted;
+
+      &:hover {
+        color: $text;
+      }
+    }
+
+    &--danger {
+      color: #da1e28;
+
+      &:hover {
+        background: #fff1f1;
+      }
+    }
+  }
+
+  // On a small screen the name is left out and only the initials show.
+  @media (max-width: 640px) {
+    &__name {
+      display: none;
+    }
+  }
+}

@@ -1,32 +1,15 @@
-import { Pagination } from '@carbon/react';
-import { PAGE_SIZES, type Pager } from './tablePagerUtils';
+import PageNav from '../../../../app/components/PageNav';
+import type { Pager } from './tablePagerUtils';
 
 interface TablePagerProps {
   total: number;
   pager: Pager;
 }
+
+// Page numbers under a long table; the rows per page stay as the table set them.
 function TablePager({ total, pager }: TablePagerProps) {
-  if (total <= PAGE_SIZES[0]) {
-    return null;
-  }
-
-  const lastPage = Math.max(1, Math.ceil(total / pager.pageSize));
-
-  return (
-    <Pagination
-      page={Math.min(pager.page, lastPage)}
-      pageSize={pager.pageSize}
-      pageSizes={PAGE_SIZES}
-      totalItems={total}
-      backwardText="Previous page"
-      forwardText="Next page"
-      itemsPerPageText="Rows per page:"
-      onChange={({ page, pageSize }) => {
-        pager.setPage(page);
-        pager.setPageSize(pageSize);
-      }}
-    />
-  );
+  const pageCount = Math.max(1, Math.ceil(total / pager.pageSize));
+  return <PageNav page={pager.page} pageCount={pageCount} onChange={pager.setPage} />;
 }
 
 export default TablePager;
