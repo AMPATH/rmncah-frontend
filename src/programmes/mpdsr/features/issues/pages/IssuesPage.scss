@@ -1,24 +1,178 @@
 @use '../../../../../styles/tokens' as *;
 
 .mpdsr-app {
-  .issue-filters {
+  // One box holding the review tabs, the filters and the table.
+  .issues-list {
     @include box;
-    display: grid;
-    grid-template-columns: 2fr repeat(5, minmax(9rem, 1fr)) auto;
-    align-items: end;
-    gap: 16px;
-    padding: 16px 20px;
-    margin-bottom: 16px;
-  }
+    overflow: hidden;
 
-  @media (max-width: 82rem) {
-    .issue-filters {
-      grid-template-columns: repeat(3, 1fr);
+    &__tabs {
+      display: flex;
+      overflow-x: auto;
+      padding: 0 8px;
+      border-bottom: 1px solid $border;
+    }
+
+    &__tab {
+      display: inline-flex;
+      flex: none;
+      align-items: center;
+      gap: 8px;
+      padding: 12px 16px 10px;
+      border: 0;
+      border-bottom: 3px solid transparent;
+      background: none;
+      color: $muted;
+      font: inherit;
+      cursor: pointer;
+
+      &:hover {
+        color: $text;
+      }
+
+      &:focus-visible {
+        outline: 2px solid $primary;
+        outline-offset: -2px;
+      }
+
+      &--on {
+        border-bottom-color: $primary;
+        color: $text;
+        font-weight: 600;
+      }
+    }
+
+    &__count {
+      padding: 1px 8px;
+      border-radius: 10px;
+      background: #e8eefc;
+      color: $primary;
+      font-size: 0.75rem;
+      font-weight: 600;
+    }
+
+    &__open {
+      color: #a2191f;
+      font-weight: 700;
+    }
+
+    // The issue cell: the code, then its type (in its colour) and place on a smaller line.
+    &__issue {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 11rem;
+    }
+
+    &__code {
+      color: $primary;
+      font-size: 0.9375rem;
+      font-weight: 700;
+      text-decoration: none;
+
+      &:hover {
+        text-decoration: underline;
+      }
+    }
+
+    &__detail {
+      color: $muted;
+      font-size: 0.75rem;
+    }
+
+    &__type--maternal,
+    &__type--perinatal,
+    &__type--near-miss {
+      font-weight: 600;
+    }
+
+    &__type--maternal {
+      color: #a2191f;
+    }
+
+    &__type--perinatal {
+      color: #6929c4;
+    }
+
+    &__type--near-miss {
+      color: #8e6a00;
+    }
+
+    &__review {
+      display: inline-flex;
+      white-space: nowrap;
+      align-items: center;
+      gap: 4px;
+      color: $primary;
+      font-weight: 600;
+      text-decoration: none;
+
+      &:hover {
+        text-decoration: underline;
+      }
+    }
+
+    // The two counts line up on the right, under their headings.
+    th:nth-last-child(-n + 2),
+    td:nth-last-child(-n + 2) {
+      text-align: right;
+
+      // The sort arrows go to the left of the heading, so the heading ends at the right edge.
+      .cds--table-sort__flex {
+        flex-direction: row-reverse;
+        justify-content: flex-start;
+      }
+
+      .cds--table-sort {
+        padding-inline-end: 16px;
+      }
+    }
+
+    // Dates and statuses stay on one line; on a phone the table scrolls sideways instead.
+    td {
+      white-space: nowrap;
+    }
+
+    .issues-list__detail {
+      white-space: normal;
+    }
+
+    .cds--data-table-container {
+      border-top: 1px solid $border;
     }
   }
 
-  @media (max-width: 42rem) {
+  .issue-filters {
+    display: grid;
+    grid-template-columns: minmax(14rem, 2fr) repeat(2, minmax(10rem, 1fr)) auto;
+    align-items: end;
+    gap: 12px 16px;
+    padding: 14px 16px;
+
+    &--dates {
+      grid-template-columns: repeat(2, minmax(10rem, 14rem));
+      padding-top: 0;
+    }
+
+    &__actions {
+      display: flex;
+      flex-wrap: wrap;
+    }
+  }
+
+  @media (max-width: 52rem) {
     .issue-filters {
+      grid-template-columns: 1fr 1fr;
+
+      .cds--search {
+        grid-column: 1 / -1;
+      }
+    }
+  }
+
+  @media (max-width: 36rem) {
+    .issue-filters,
+    .issue-filters--dates {
       grid-template-columns: 1fr;
     }
   }

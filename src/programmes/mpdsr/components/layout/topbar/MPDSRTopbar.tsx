@@ -45,6 +45,7 @@ import { LARGE_SCREEN_QUERY, useMediaQuery } from '../../../hooks/useMediaQuery'
 import { NOTIFICATIONS_CHANGED_EVENT, getUnreadCount } from '../../../features/notifications/services/notificationService';
 import { showToast } from '../../shared/toast/toast';
 import { initialsOf } from '../../../features/profile/utils/profileFigures';
+import { WITHOUT_PLACE_ID } from '../../../auth/backendIdentity';
 import AmpathLogo from '../../../../../app/components/AmpathLogo';
 import './MPDSRTopbar.scss';
 
@@ -92,8 +93,13 @@ function HeaderContent({ isSideNavExpanded, onClickSideNavExpand, wideMenuOpen, 
   const accountName = authState.status === 'signedIn' ? `${authState.user.firstName} ${authState.user.lastName}` : '';
   const accountEmail = authState.status === 'signedIn' ? authState.user.email : '';
 
-  
-  const visibleItems = navItems.filter((item) => canAny(currentUser, permissionsForPath(item.path)));
+  // Working without a place (a PCN Coordinator), there is no place to give an overview or a list of
+  // recommendations for: those pages send them to Overdue and reassign, so the menu leaves them out.
+  const withoutPlace = placeChoice.chosen?.organizationAssignmentId === WITHOUT_PLACE_ID;
+  const placeOnly = ['/mpdsr', '/recommendations'];
+  const visibleItems = navItems.filter(
+    (item) => canAny(currentUser, permissionsForPath(item.path)) && !(withoutPlace && placeOnly.includes(item.path)),
+  );
   // Closed on a computer, the menu stays as a strip of icons.
   const rail = isLargeScreen && !wideMenuOpen;
   // Shown under their name at the foot of the side menu.

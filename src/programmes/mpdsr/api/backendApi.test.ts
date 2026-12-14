@@ -13,8 +13,8 @@ const urlOf = (call: unknown[]) => String(call[0]);
 
 describe('lists from the backend', () => {
   beforeEach(() => {
-    localStorage.clear();
-    localStorage.setItem('rmncah.accessToken', 'a1');
+    sessionStorage.clear();
+    sessionStorage.setItem('rmncah.accessToken', 'a1');
   });
   afterEach(() => vi.unstubAllGlobals());
 

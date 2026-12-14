@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
-import { Link, useLocation } from 'react-router';
 import { Button, InlineLoading, InlineNotification, Tag } from '@carbon/react';
+import { Devices, Laptop, Mobile, Screen } from '@carbon/icons-react';
 import { AuthError, getSessions, logoutAll, revokeSession, type AuthSession } from '../services/authApi';
 import { useAuth } from '../hooks/useAuth';
-import { deviceName } from '../utils/deviceName';
-import AuthLayout from '../components/AuthLayout';
-import { backPath } from '../utils/backPath';
+import { deviceKind, deviceName } from '../utils/deviceName';
+import AccountLayout from '../components/AccountLayout';
+
+const kindIcons = { phone: Mobile, laptop: Laptop, desktop: Screen, unknown: Devices };
 
 function when(iso: string | null) {
   if (!iso) return 'Not yet';
@@ -20,7 +21,6 @@ function messageOf(error: unknown) {
 function SessionsPage() {
   const { state, endSession } = useAuth();
   const thisSession = state.status === 'signedIn' ? state.user.sessionId : undefined;
-  const back = backPath(useLocation().state);
 
   const [sessions, setSessions] = useState<AuthSession[] | null>(null);
   const [error, setError] = useState('');
@@ -71,68 +71,56 @@ function SessionsPage() {
   const others = (sessions ?? []).filter((s) => s.id !== thisSession).length;
 
   return (
-    <AuthLayout>
-      <div className="login__form">
-        <div>
-          <h2>Signed-in devices</h2>
-          <p className="login__hint">
-            Where your account is signed in now. If you see a device you don't recognise, sign it out and change your
-            password.
-          </p>
-        </div>
-
-        {notice && <InlineNotification kind="success" title={notice} role="status" hideCloseButton lowContrast />}
-        {error && <InlineNotification kind="error" title={error} role="alert" hideCloseButton lowContrast />}
-
-        {sessions === null && !error && <InlineLoading description="Loading your devices..." />}
-
+    <AccountLayout>
+      <div className="account-page__intro">
+        <p>
+          Where your account is signed in now. If you see a device you don't recognise, sign it out and change your
+          password.
+        </p>
         {sessions !== null && (
-          <ul className="auth-sessions" aria-label="Signed-in devices">
-            {sessions.map((session) => {
-              const isThis = session.id === thisSession;
-              return (
-                <li key={session.id} className="auth-sessions__item">
-                  <div>
-                    <div className="auth-sessions__name">
-                      {deviceName(session.userAgent)}
-                      {isThis && (
-                        <Tag type="green" size="sm">
-                          This device
-                        </Tag>
-                      )}
-                    </div>
-                    <p className="login__hint">
-                      Signed in {when(session.createdAt)} · Last active {when(session.lastUsedAt)}
-                      {session.ipAddress ? ` · ${session.ipAddress}` : ''}
-                    </p>
-                  </div>
-                  {!isThis && (
-                    <Button
-                      kind="ghost"
-                      size="sm"
-                      onClick={() => void signOutOne(session)}
-                      disabled={busyId !== ''}
-                    >
-                      {busyId === session.id ? 'Signing out...' : 'Sign out'}
-                    </Button>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-        )}
-
-        {sessions !== null && (
-          <Button kind="danger--tertiary" className="login__submit" onClick={() => void signOutAll()} disabled={busyId !== ''}>
+          <Button kind="danger--tertiary" size="md" onClick={() => void signOutAll()} disabled={busyId !== ''}>
             {busyId === 'all' ? 'Signing out...' : others > 0 ? 'Sign out of all devices' : 'Sign out'}
           </Button>
         )}
-
-        <Link to={back} className="login__link">
-          Back
-        </Link>
       </div>
-    </AuthLayout>
+
+      {notice && <InlineNotification kind="success" title={notice} role="status" hideCloseButton lowContrast />}
+      {error && <InlineNotification kind="error" title={error} role="alert" hideCloseButton lowContrast />}
+
+      {sessions === null && !error && <InlineLoading description="Loading your devices..." />}
+
+      {sessions !== null && (
+        <ul className="device-list" aria-label="Signed-in devices">
+          {sessions.map((session) => {
+            const isThis = session.id === thisSession;
+            const Icon = kindIcons[deviceKind(session.userAgent)];
+            return (
+              <li key={session.id} className={`device-list__item${isThis ? ' device-list__item--this' : ''}`}>
+                <span className="device-list__icon" aria-hidden="true">
+                  <Icon size={20} />
+                </span>
+                <div className="device-list__text">
+                  <span className="device-list__name">{deviceName(session.userAgent)}</span>
+                  <p>
+                    Signed in {when(session.createdAt)} · Last active {when(session.lastUsedAt)}
+                    {session.ipAddress ? ` · ${session.ipAddress}` : ''}
+                  </p>
+                </div>
+                {isThis ? (
+                  <Tag type="green" size="sm">
+                    This device
+                  </Tag>
+                ) : (
+                  <Button kind="danger--ghost" size="sm" onClick={() => void signOutOne(session)} disabled={busyId !== ''}>
+                    {busyId === session.id ? 'Signing out...' : 'Sign out'}
+                  </Button>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </AccountLayout>
   );
 }
 

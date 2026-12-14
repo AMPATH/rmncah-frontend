@@ -252,3 +252,45 @@ export function attentionAction(item: Attention) {
   if (item.key.startsWith('unused-')) return 'Give it';
   return 'Open';
 }
+
+export interface ChartPoint {
+  group: string;
+  key?: string;
+  value: number;
+}
+
+const statusNames: [BackendUser['status'], string][] = [
+  ['ACTIVE', 'Active'],
+  ['PENDING', 'Invitation waiting'],
+  ['INACTIVE', 'Inactive'],
+  ['DEACTIVATED', 'Deactivated'],
+];
+
+export const statusColours: Record<string, string> = {
+  Active: '#198038',
+  'Invitation waiting': '#b35900',
+  Inactive: '#a8a8a8',
+  Deactivated: '#6f6f6f',
+};
+
+// How many accounts are at each status, for the pie. Statuses with nobody are left out.
+export function accountsByStatus(users: BackendUser[]): ChartPoint[] {
+  return statusNames
+    .map(([status, group]) => ({ group, value: users.filter((user) => user.status === status).length }))
+    .filter((point) => point.value > 0);
+}
+
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+// How many people were added in each of the last few months, oldest first.
+export function addedPerMonth(users: BackendUser[], today = new Date(), months = 6): ChartPoint[] {
+  return Array.from({ length: months }, (_, index) => {
+    const month = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth() - (months - 1 - index), 1));
+    const key = month.toISOString().slice(0, 7);
+    return {
+      group: 'People added',
+      key: MONTHS[month.getUTCMonth()],
+      value: users.filter((user) => (user.createdAt ?? '').startsWith(key)).length,
+    };
+  });
+}

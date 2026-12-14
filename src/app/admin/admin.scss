@@ -517,21 +517,18 @@
   }
 }
 
-// The Overview page: a blue welcome band, a card per programme, then what needs attention and recent activity.
+// The Overview page: the greeting and figures, two charts, who holds which role beside what needs
+// attention, then recent activity.
 .admin-overview {
   display: flex;
   flex-direction: column;
-  gap: 24px;
+  gap: 16px;
 }
 
 .overview-hero {
   display: flex;
   flex-direction: column;
-  gap: 28px;
-  padding: 32px;
-  border-radius: 20px;
-  background: $primary;
-  color: #ffffff;
+  gap: 20px;
 
   &__top {
     display: flex;
@@ -541,37 +538,27 @@
     gap: 16px;
   }
 
-  &__eyebrow {
-    margin: 0;
-    font-size: 13px;
-    font-weight: 600;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
-    color: #cddcff;
-  }
-
   &__title {
-    margin: 8px 0 0;
-    font-size: 32px;
+    margin: 0;
+    font-size: 28px;
     font-weight: 600;
     line-height: 1.2;
-    color: #ffffff;
   }
 
   &__lead {
-    margin: 8px 0 0;
-    font-size: 16px;
-    color: #e3ebff;
+    margin: 6px 0 0;
+    font-size: 15px;
+    color: $muted;
   }
 
   &__add {
     display: inline-flex;
     align-items: center;
     gap: 8px;
-    min-height: 48px;
-    padding: 0 22px;
-    border-radius: 12px;
-    background: #ffffff;
+    min-height: 44px;
+    padding: 0 18px;
+    border-radius: 8px;
+    background: $primary;
     font-weight: 600;
 
     svg {
@@ -586,55 +573,100 @@
   }
 }
 
+// One figure card, with a coloured top edge like the MPDSR overview cards.
 .overview-figure {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  padding: 20px;
-  border: 1px solid rgba(255, 255, 255, 0.22);
-  border-radius: 16px;
-  background: rgba(255, 255, 255, 0.12);
+  padding: 18px 20px;
+  border: 1px solid $border;
+  border-top: 4px solid $primary;
+  border-radius: 10px;
+  background: $card;
+
+  &:nth-child(2) {
+    border-top-color: #b35900;
+  }
+
+  &:nth-child(3) {
+    border-top-color: #6929c4;
+  }
+
+  &:nth-child(4) {
+    border-top-color: #198038;
+  }
 
   &__label {
-    font-size: 14px;
-    color: #e3ebff;
+    font-size: 13px;
+    color: $muted;
   }
 
   &__value {
-    margin-top: 6px;
-    font-size: 44px;
-    font-weight: 700;
-    line-height: 1;
+    margin: 6px 0 2px;
+    font-size: 36px;
+    font-weight: 600;
+    line-height: 1.1;
   }
 
   &__note {
-    margin-top: 10px;
-    padding: 4px 10px;
-    border-radius: 999px;
-    background: rgba(255, 255, 255, 0.18);
-    font-size: 13px;
+    font-size: 12px;
+    color: $muted;
   }
 }
 
 .overview-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
-  gap: 24px;
+  gap: 16px;
+
+  &--halves {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  &--wide-left {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    align-items: start;
+  }
 }
 
-.overview-programme,
+@media (max-width: 66rem) {
+  .overview-grid--halves,
+  .overview-grid--wide-left {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 .overview-panel {
   display: flex;
   flex-direction: column;
   gap: 18px;
-  padding: 28px;
+  min-width: 0;
+  padding: 20px 24px;
   border: 1px solid $border;
-  border-radius: 20px;
+  border-radius: 10px;
   background: $card;
 
   h3 {
     margin: 0;
-    font-size: 22px;
+    font-size: 18px;
+    font-weight: 600;
+  }
+}
+
+// Each programme inside "Who holds which role": its name and figures, then a bar per role.
+.overview-programme {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+
+  & + & {
+    padding-top: 18px;
+    border-top: 1px solid $border;
+  }
+
+  h4 {
+    margin: 0;
+    font-size: 16px;
     font-weight: 600;
   }
 }
@@ -657,11 +689,11 @@
 
   &__badge {
     display: flex;
-    flex: 0 0 48px;
+    flex: 0 0 40px;
     align-items: center;
     justify-content: center;
-    height: 48px;
-    border-radius: 14px;
+    height: 40px;
+    border-radius: 10px;
     background: var(--programme);
     color: #ffffff;
     font-size: 15px;
@@ -675,33 +707,6 @@
     span {
       font-size: 14px;
       color: $muted;
-    }
-  }
-
-  &__stats {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 12px;
-
-    div {
-      display: flex;
-      flex-direction: column;
-      padding: 16px;
-      border-radius: 14px;
-      background: var(--programme-tint);
-    }
-
-    strong {
-      font-size: 30px;
-      font-weight: 700;
-      line-height: 1;
-      color: var(--programme);
-    }
-
-    span {
-      margin-top: 6px;
-      font-size: 14px;
-      color: #3d4744;
     }
   }
 
@@ -799,10 +804,11 @@
     --tone-text: #34415e;
 
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 16px;
-    padding: 18px;
-    border-radius: 16px;
+    gap: 10px 12px;
+    padding: 14px;
+    border-radius: 10px;
     background: var(--tone-bg);
 
     &--high {
@@ -820,11 +826,11 @@
 
   &__icon {
     display: flex;
-    flex: 0 0 44px;
+    flex: 0 0 36px;
     align-items: center;
     justify-content: center;
-    height: 44px;
-    border-radius: 12px;
+    height: 36px;
+    border-radius: 8px;
     background: var(--tone);
     color: #ffffff;
 
@@ -833,9 +839,10 @@
     }
   }
 
+  // The message takes the room beside the icon; the button moves under it when space runs out.
   &__text {
     display: flex;
-    flex: 1;
+    flex: 1 1 180px;
     flex-direction: column;
     gap: 2px;
     min-width: 0;
@@ -850,8 +857,9 @@
 
 .platform--sidebar .platform__content .overview-attention__action {
   flex-shrink: 0;
-  padding: 10px 16px;
-  border-radius: 10px;
+  margin-left: auto;
+  padding: 8px 14px;
+  border-radius: 8px;
   background: var(--tone);
   color: #ffffff;
   font-weight: 600;
@@ -902,25 +910,21 @@
 }
 
 .platform--sidebar .platform__content .overview-hero__add {
-  color: $primary;
+  color: #ffffff;
 
   &:hover {
-    color: #1e40af;
+    background: #1e40af;
+    color: #ffffff;
   }
 }
 
 @media (max-width: 41.99rem) {
-  .overview-hero {
-    padding: 24px 20px;
-
-    &__title {
-      font-size: 26px;
-    }
+  .overview-hero__title {
+    font-size: 24px;
   }
 
-  .overview-programme,
   .overview-panel {
-    padding: 20px;
+    padding: 18px;
   }
 
   .overview-bars li a {
@@ -933,10 +937,10 @@
   }
 
   .overview-figure {
-    padding: 16px;
+    padding: 14px 16px;
 
     &__value {
-      font-size: 36px;
+      font-size: 30px;
     }
   }
 
@@ -949,18 +953,6 @@
     flex-basis: 100%;
   }
 
-  .overview-attention__item {
-    flex-wrap: wrap;
-  }
-
-  // The message takes the full width beside its icon; the button goes underneath.
-  .overview-attention__text {
-    flex-basis: calc(100% - 60px);
-  }
-
-  .platform--sidebar .platform__content .overview-attention__action {
-    margin-left: 60px;
-  }
 }
 
 // Links read as names, never underlined: pointing darkens them, the keyboard shows an outline.

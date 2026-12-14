@@ -1,14 +1,160 @@
+@use '../../../../../styles/tokens' as *;
+
 .mpdsr-app {
+  // One box holding the tabs and the list.
+  .notifications {
+    @include box;
+    overflow: hidden;
+  }
+
   .notifications__tabs {
-    margin-bottom: 16px;
+    padding: 0 8px;
+    border-bottom: 1px solid $border;
 
     .cds--tabs__nav-item {
       border-radius: 0;
     }
   }
 
-  .notifications__row--unread td {
+  .notifications__count {
+    margin-left: 6px;
+    padding: 1px 8px;
+    border-radius: 10px;
+    background: #e8eefc;
+    color: $primary;
+    font-size: 0.75rem;
     font-weight: 600;
+  }
+
+  .notifications__empty {
+    margin: 0;
+    padding: 20px;
+    color: $muted;
+  }
+
+  .notifications__list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  // The day heading: Today, Yesterday, 8 Dec.
+  .notifications__day {
+    padding: 10px 20px;
+    border-top: 1px solid $border;
+    background: #fafafa;
+    color: $muted;
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+
+    &:first-child {
+      border-top: 0;
+    }
+  }
+
+  .notifications__item {
+    display: flex;
+    align-items: flex-start;
+    gap: 14px;
+    padding: 14px 20px;
+    border-top: 1px solid $border;
+
+    &--unread {
+      background: #f5f8ff;
+
+      .notifications__message {
+        font-weight: 600;
+      }
+    }
+  }
+
+  .notifications__icon {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+
+    &--action {
+      background: #e8eefc;
+      color: $primary;
+    }
+
+    &--reminder {
+      background: #fff8e1;
+      color: #8e6a00;
+    }
+
+    &--escalation {
+      background: #fff1f1;
+      color: #a2191f;
+    }
+
+    &--decision {
+      background: #defbe6;
+      color: #0e6027;
+    }
+  }
+
+  .notifications__body {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+  }
+
+  .notifications__message {
+    overflow-wrap: break-word;
+  }
+
+  .notifications__meta {
+    color: $muted;
+    font-size: 0.75rem;
+  }
+
+  .notifications__dot {
+    flex: none;
+    width: 8px;
+    height: 8px;
+    margin-top: 8px;
+    border-radius: 50%;
+    background: $primary;
+  }
+
+  .notifications__open {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: 4px;
+    color: $primary;
+    font-size: 0.875rem;
+    font-weight: 600;
+    text-decoration: none;
+    white-space: nowrap;
+
+    &:hover {
+      text-decoration: underline;
+    }
+  }
+}
+
+// On a phone the message gets the room: Open shrinks to its arrow, and the padding tightens.
+@media (max-width: 42rem) {
+  .mpdsr-app .notifications__item {
+    gap: 10px;
+    padding: 12px 14px;
+  }
+
+  .mpdsr-app .notifications__open-text {
+    display: none;
+  }
+
+  .mpdsr-app .notifications__day {
+    padding: 8px 14px;
   }
 }
 

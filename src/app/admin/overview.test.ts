@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { AuditLog, BackendRole, BackendUser, RoleAssignment } from './services/platformApi';
-import { buildOverview, describeLog } from './utils/overview';
+import { accountsByStatus, addedPerMonth, buildOverview, describeLog } from './utils/overview';
 import { rolesPath, usersPath } from './utils/adminPaths';
 
 const today = new Date('2026-12-01T12:00:00Z');
@@ -126,5 +126,30 @@ describe('admin paths', () => {
     expect(usersPath()).toBe('/platform/users');
     expect(rolesPath('EMONC')).toBe('/platform/emonc/roles');
     expect(rolesPath('PLATFORM')).toBe('/platform/roles');
+  });
+});
+
+describe('overview charts', () => {
+  it('counts accounts by status and leaves out the empty ones', () => {
+    const users = [
+      user('a', 'One'),
+      user('b', 'Two', { status: 'PENDING' }),
+      user('c', 'Three'),
+    ];
+    expect(accountsByStatus(users)).toEqual([
+      { group: 'Active', value: 2 },
+      { group: 'Invitation waiting', value: 1 },
+    ]);
+  });
+
+  it('counts people added in each of the last six months', () => {
+    const users = [
+      user('a', 'One', { createdAt: '2026-12-01T08:00:00Z' }),
+      user('b', 'Two', { createdAt: '2026-07-15T08:00:00Z' }),
+      user('c', 'Three', { createdAt: '2026-06-30T08:00:00Z' }),
+    ];
+    const months = addedPerMonth(users, today);
+    expect(months.map((point) => point.key)).toEqual(['Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']);
+    expect(months.map((point) => point.value)).toEqual([1, 0, 0, 0, 0, 1]);
   });
 });

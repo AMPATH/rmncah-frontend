@@ -3,17 +3,124 @@
 .mpdsr-app {
   .issue-detail {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
     gap: 16px;
     align-items: start;
     margin-bottom: 16px;
 
     @media (max-width: 65.99rem) {
-      grid-template-columns: 1fr;
+      grid-template-columns: minmax(0, 1fr);
     }
 
     &__subtitle {
       margin-top: 24px;
+    }
+
+    &__side {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 16px;
+    }
+
+    // The link back to the list, above the title.
+    &__back {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      margin-bottom: 4px;
+      color: $muted;
+      font-size: 0.875rem;
+      text-decoration: none;
+
+      &:hover {
+        color: $primary;
+        text-decoration: underline;
+      }
+    }
+
+    &__type--maternal,
+    &__type--perinatal,
+    &__type--near-miss {
+      font-weight: 600;
+    }
+
+    &__type--maternal {
+      color: #a2191f;
+    }
+
+    &__type--perinatal {
+      color: #6929c4;
+    }
+
+    &__type--near-miss {
+      color: #8e6a00;
+    }
+
+    // The four steps across the top, joined by a line that turns blue once a step is done.
+    &__progress {
+      @include box;
+      margin-bottom: 16px;
+      padding: 18px 24px;
+
+      ol {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 12px 0;
+        margin: 0;
+        padding: 0;
+        list-style: none;
+      }
+    }
+
+    &__step {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      padding-right: 12px;
+
+      &:not(:last-child)::after {
+        content: '';
+        position: absolute;
+        top: 11px;
+        left: 30px;
+        right: 8px;
+        height: 2px;
+        background: $border;
+      }
+
+      &--done:not(:last-child)::after {
+        background: $primary;
+      }
+    }
+
+    &__marker {
+      display: grid;
+      place-items: center;
+      width: 24px;
+      height: 24px;
+      border: 2px solid #a8a8a8;
+      border-radius: 50%;
+      background: $card;
+      color: #8d8d8d;
+      font-size: 0.75rem;
+      font-weight: 600;
+    }
+
+    &__step--done .issue-detail__marker {
+      border-color: $primary;
+      background: $primary;
+      color: #ffffff;
+    }
+
+    &__step-label {
+      font-size: 0.875rem;
+      font-weight: 600;
+    }
+
+    &__step-detail {
+      color: $muted;
+      font-size: 0.75rem;
     }
 
     &__factors {
@@ -63,5 +170,29 @@
 
   .issue-detail__review {
     margin-bottom: 16px;
+  }
+}
+
+// On a phone the four steps stack, two per row.
+@media (max-width: 42rem) {
+  .mpdsr-app .issue-detail__progress ol {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    row-gap: 18px;
+  }
+
+  .mpdsr-app .issue-detail__step:nth-child(2)::after {
+    display: none;
+  }
+
+  // Narrower labels, so the details fit inside their cards.
+  .mpdsr-app .issue-detail .info-list__label {
+    flex: none;
+    min-width: 0;
+    width: 8rem;
+  }
+
+  .mpdsr-app .issue-detail .info-list__value {
+    min-width: 0;
+    overflow-wrap: break-word;
   }
 }

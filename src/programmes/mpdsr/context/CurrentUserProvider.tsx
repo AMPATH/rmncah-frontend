@@ -8,11 +8,13 @@ import { setWorkingPlaceId } from '../api/workingPlace';
 import { useAuth } from '../../../app/auth/hooks/useAuth';
 import { CurrentUserContext } from './currentUserContext';
 
+// The place chosen in this tab, kept for this tab only and cleared on sign-out, so the next person
+// signing in here doesn't start at someone else's place.
 const PLACE_KEY = 'mpdsr.workingPlaceId';
 
 function readStored(key: string): string {
   try {
-    return localStorage.getItem(key) ?? '';
+    return sessionStorage.getItem(key) ?? '';
   } catch {
     return '';
   }
@@ -20,8 +22,8 @@ function readStored(key: string): string {
 
 function store(key: string, value: string) {
   try {
-    if (value) localStorage.setItem(key, value);
-    else localStorage.removeItem(key);
+    if (value) sessionStorage.setItem(key, value);
+    else sessionStorage.removeItem(key);
   } catch {
     // Storage blocked: the choice lasts until the page is reloaded.
   }

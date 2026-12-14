@@ -37,3 +37,10 @@ export function fileSizeText(bytes: number): string {
 export function getEvidence(code: string): Promise<EvidenceFile[]> {
   return getBackendEvidence(code);
 }
+
+// Files a browser can show in a tab. Anything else (Word, Excel, zip…) is downloaded instead.
+const viewableTypes = ['application/pdf', 'image/png', 'image/jpeg', 'image/gif', 'image/webp', 'text/plain'];
+
+export function opensInBrowser(type: string): boolean {
+  return viewableTypes.includes(type.toLowerCase());
+}
