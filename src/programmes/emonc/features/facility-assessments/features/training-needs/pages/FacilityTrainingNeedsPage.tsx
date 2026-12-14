@@ -1,3 +1,4 @@
+
 import { useMemo } from 'react'
 
 import type {
@@ -6,18 +7,13 @@ import type {
   RecommendationPriority,
 } from '../../findings/data/findings.types'
 
+import {
+  createTrainingNeedDraft,
+  type NeedClassification,
+  type TrainingNeedDraft,
+} from '../data/training-needs.types'
+
 import '../styles/training-needs.scss'
-
-export type NeedClassification = 'UNREVIEWED' | 'TRAINING' | 'NON_TRAINING'
-
-export interface TrainingNeedDraft {
-  classification: NeedClassification
-  competencyArea: string
-  targetStaff: string
-  priority: RecommendationPriority
-  rationale: string
-  proposedIntervention: string
-}
 
 interface FacilityTrainingNeedsPageProps {
   facilityId: string
@@ -28,17 +24,6 @@ interface FacilityTrainingNeedsPageProps {
   drafts: Record<string, TrainingNeedDraft>
   onDraftChange: (recommendationId: string, draft: TrainingNeedDraft) => void
 }
-
-export const createTrainingNeedDraft = (
-  recommendation: AssessmentRecommendation,
-): TrainingNeedDraft => ({
-  classification: 'UNREVIEWED',
-  competencyArea: '',
-  targetStaff: '',
-  priority: recommendation.priority,
-  rationale: '',
-  proposedIntervention: '',
-})
 
 function isTrainingNeedReady(
   draft?: TrainingNeedDraft,
@@ -62,7 +47,6 @@ export default function FacilityTrainingNeedsPage({
   drafts,
   onDraftChange,
 }: FacilityTrainingNeedsPageProps) {
-
   const trainingCount = Object.values(drafts).filter(
     (draft) => draft.classification === 'TRAINING',
   ).length

@@ -1,21 +1,25 @@
+
 import { backendRequest } from "../../../../../app/auth/services/authApi";
 
 import type {
   BackendAssessmentResponse,
   BackendAssessmentSubmission,
   BackendAssessmentTemplate,
-  BackendFacility,
   BackendFacilityAssessment,
   BackendSectionScore,
   SaveBackendSectionResponses,
 } from "./assessment-backend.types";
 
-const FACILITIES_ENDPOINT = "/facilities";
-const ASSESSMENTS_ENDPOINT = "/emonc/site-assessments/facility-assessments";
-const TEMPLATE_ENDPOINT = "/emonc/site-assessments/templates/active";
-const FACILITY_PAGE_SIZE = 100;
+const ASSESSMENTS_ENDPOINT =
+  "/emonc/site-assessments/facility-assessments";
 
-function jsonRequest(method: "POST" | "PATCH", body: unknown): RequestInit {
+const TEMPLATE_ENDPOINT =
+  "/emonc/site-assessments/templates/active";
+
+function jsonRequest(
+  method: "POST" | "PATCH",
+  body: unknown,
+): RequestInit {
   return {
     method,
     headers: {
@@ -30,7 +34,9 @@ function assignmentRequest(
   init: RequestInit = {},
 ): RequestInit {
   if (!organizationAssignmentId) {
-    throw new Error("An active EmONC Mentor facility assignment is required.");
+    throw new Error(
+      "An active EmONC Mentor facility assignment is required.",
+    );
   }
 
   return {
@@ -40,33 +46,6 @@ function assignmentRequest(
       "x-organization-assignment-id": organizationAssignmentId,
     },
   };
-}
-
-export async function getBackendFacilities(): Promise<BackendFacility[]> {
-  const firstPage = await backendRequest<BackendFacility[]>(
-    `${FACILITIES_ENDPOINT}?page=1&limit=${FACILITY_PAGE_SIZE}&isActive=true`,
-  );
-
-  const facilities = firstPage.data;
-  const totalPages = firstPage.meta?.totalPages ?? 1;
-
-  if (totalPages <= 1) {
-    return facilities;
-  }
-
-  const remainingPages = await Promise.all(
-    Array.from({ length: totalPages - 1 }, (_, index) => index + 2).map(
-      async (page) => {
-        const result = await backendRequest<BackendFacility[]>(
-          `${FACILITIES_ENDPOINT}?page=${page}&limit=${FACILITY_PAGE_SIZE}&isActive=true`,
-        );
-
-        return result.data;
-      },
-    ),
-  );
-
-  return [...facilities, ...remainingPages.flat()];
 }
 
 export async function getBackendAssessmentTemplate(): Promise<BackendAssessmentTemplate> {
@@ -127,7 +106,9 @@ export async function deleteBackendDraftAssessment(
 
   await backendRequest(
     `${ASSESSMENTS_ENDPOINT}/${encodeURIComponent(assessmentId)}`,
-    assignmentRequest(organizationAssignmentId, { method: "DELETE" }),
+    assignmentRequest(organizationAssignmentId, {
+      method: "DELETE",
+    }),
   );
 }
 
@@ -151,7 +132,10 @@ export async function saveBackendSectionResponses(
 ): Promise<unknown> {
   const result = await backendRequest<unknown>(
     `${ASSESSMENTS_ENDPOINT}/${encodeURIComponent(assessmentId)}/sections/responses`,
-    assignmentRequest(organizationAssignmentId, jsonRequest("POST", payload)),
+    assignmentRequest(
+      organizationAssignmentId,
+      jsonRequest("POST", payload),
+    ),
   );
 
   return result.data;
@@ -175,7 +159,9 @@ export async function submitBackendAssessment(
 ): Promise<BackendAssessmentSubmission> {
   const result = await backendRequest<BackendAssessmentSubmission>(
     `${ASSESSMENTS_ENDPOINT}/${encodeURIComponent(assessmentId)}/submit`,
-    assignmentRequest(organizationAssignmentId, { method: "POST" }),
+    assignmentRequest(organizationAssignmentId, {
+      method: "POST",
+    }),
   );
 
   return result.data;

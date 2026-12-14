@@ -1,17 +1,18 @@
+
 import type {
   BackendAssessmentSection,
-  BackendFacility,
-} from '../../data/assessment-backend.types'
+  MentorAssignedFacility,
+} from "../../data/assessment-backend.types";
 
-import AssessmentSectionRenderer from '../../components/AssessmentSectionRenderer'
-import './facility-profile.scss'
+import AssessmentSectionRenderer from "../../components/AssessmentSectionRenderer";
+import "./facility-profile.scss";
 
 interface FacilityProfileSectionProps {
-  section: BackendAssessmentSection
-  answers: Record<string, unknown>
-  onAnswerChange: (questionId: string, answer: unknown) => void
-  facility?: BackendFacility
-  readOnly: boolean
+  section: BackendAssessmentSection;
+  answers: Record<string, unknown>;
+  onAnswerChange: (questionId: string, answer: unknown) => void;
+  facility?: MentorAssignedFacility;
+  readOnly: boolean;
 }
 
 export default function FacilityProfileSection({
@@ -31,5 +32,5 @@ export default function FacilityProfileSection({
         readOnly={readOnly}
       />
     </div>
-  )
+  );
 }

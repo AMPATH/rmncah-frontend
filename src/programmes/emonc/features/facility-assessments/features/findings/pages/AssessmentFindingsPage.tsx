@@ -4,7 +4,7 @@ import { Button } from '@carbon/react'
 
 import type {
   BackendAssessmentSection,
-  BackendFacility,
+  MentorAssignedFacility,
   BackendFacilityAssessment,
 } from '../../../data/assessment-backend.types'
 
@@ -26,19 +26,17 @@ import type {
 
 import '../styles/findings.scss'
 
-import FacilityTrainingNeedsPage, {
+import FacilityTrainingNeedsPage from '../../training-needs/pages/FacilityTrainingNeedsPage'
+import {
   createTrainingNeedDraft,
-} from '../../training-needs/pages/FacilityTrainingNeedsPage'
-
-import type {
-  TrainingNeedDraft,
-} from '../../training-needs/pages/FacilityTrainingNeedsPage'
+  type TrainingNeedDraft,
+} from '../../training-needs/data/training-needs.types'
 
 type AnswersBySection = Record<string, Record<string, unknown>>
 
 interface AssessmentFindingsPageProps {
   assessment: BackendFacilityAssessment
-  facility?: BackendFacility
+  facility?: MentorAssignedFacility
   sections: BackendAssessmentSection[]
   answersBySection: AnswersBySection
   organizationAssignmentId: string
@@ -189,7 +187,6 @@ export default function AssessmentFindingsPage({
 
     async function loadWorkspace() {
       try {
-        // Defer state updates until after the effect has completed.
         await Promise.resolve()
 
         if (cancelled) return
@@ -219,14 +216,8 @@ export default function AssessmentFindingsPage({
         }
 
         const [findingRecords, recommendationRecords] = await Promise.all([
-          getAssessmentFindings(
-            assessment.id,
-            organizationAssignmentId,
-          ),
-          getAssessmentRecommendations(
-            assessment.id,
-            organizationAssignmentId,
-          ),
+          getAssessmentFindings(assessment.id, organizationAssignmentId),
+          getAssessmentRecommendations(assessment.id, organizationAssignmentId),
         ])
 
         if (cancelled) return
