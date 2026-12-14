@@ -25,3 +25,12 @@ export function deviceName(userAgent: string | null): string {
             : 'an unknown system';
   return `${browser} on ${system}`;
 }
+
+// Which picture fits the device: a phone, a Mac laptop, a desktop computer, or unknown.
+export function deviceKind(userAgent: string | null): 'phone' | 'laptop' | 'desktop' | 'unknown' {
+  if (!userAgent) return 'unknown';
+  if (/Android|iPhone|iPad|iPod/.test(userAgent)) return 'phone';
+  if (/Mac OS X|Macintosh/.test(userAgent)) return 'laptop';
+  if (/Windows|Linux/.test(userAgent)) return 'desktop';
+  return 'unknown';
+}
