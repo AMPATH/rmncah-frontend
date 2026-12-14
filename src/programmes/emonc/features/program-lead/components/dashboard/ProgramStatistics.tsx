@@ -8,10 +8,12 @@ import {
 
 import { Button } from '@carbon/react'
 
-import type { ProgramDashboardStatistics } from '../../types/program-lead.types.ts'
+import type {
+  ProgramLeadOverviewStatistics,
+} from '../../types/program-lead.types.ts'
 
 interface ProgramStatisticsProps {
-  statistics: ProgramDashboardStatistics
+  statistics: ProgramLeadOverviewStatistics
   onNavigate: (path: string) => void
 }
 
@@ -29,9 +31,9 @@ function ProgramStatistics({
       path: '/program-lead/training-modules',
     },
     {
-      label: 'Complete modules',
-      value: statistics.completeModules,
-      description: 'Modules with sections and learning materials',
+      label: 'Published modules',
+      value: statistics.publishedModules,
+      description: 'Modules with published status',
       icon: Document,
       actionLabel: 'View modules',
       path: '/program-lead/training-modules',
@@ -39,7 +41,7 @@ function ProgramStatistics({
     {
       label: 'Module sections',
       value: statistics.totalSections,
-      description: 'Sections across all modules',
+      description: 'Active sections across modules',
       icon: Catalog,
       actionLabel: 'Manage sections',
       path: '/program-lead/module-sections',
@@ -47,7 +49,7 @@ function ProgramStatistics({
     {
       label: 'Learning materials',
       value: statistics.totalMaterials,
-      description: 'E-books, slides and videos',
+      description: 'Active e-books, slides and videos',
       icon: CloudUpload,
       actionLabel: 'Manage materials',
       path: '/program-lead/learning-materials',
@@ -69,7 +71,7 @@ function ProgramStatistics({
               <Icon size={20} />
             </div>
 
-            <strong>{item.value}</strong>
+            <strong>{item.value ?? '—'}</strong>
 
             <p>{item.description}</p>
 

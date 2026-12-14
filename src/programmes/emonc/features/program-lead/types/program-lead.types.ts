@@ -63,3 +63,23 @@ export interface ProgramLearningMaterial {
   resourceUrl: string
   updatedAt: string
 }
+
+export interface ProgramLeadOverviewModule {
+  id: string
+  title: string
+  description: string
+  status: 'Published' | 'Draft'
+  sectionsCount: number | null
+  materialsCount: number | null
+  updatedAt: string
+}
+
+export interface ProgramLeadOverviewStatistics {
+  totalModules: number | null
+  publishedModules: number | null
+  draftModules: number | null
+  totalSections: number | null
+  totalMaterials: number | null
+  modulesWithoutSections: number | null
+  modulesWithoutMaterials: number | null
+}
