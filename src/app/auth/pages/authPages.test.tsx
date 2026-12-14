@@ -45,7 +45,10 @@ const type = (label: RegExp, value: string) => fireEvent.change(field(label), { 
 const click = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
 
 describe('sign-in pages', () => {
-  beforeEach(() => localStorage.clear());
+  beforeEach(() => {
+    sessionStorage.clear();
+    localStorage.clear();
+  });
   afterEach(() => {
     cleanup();
     vi.unstubAllGlobals();
@@ -137,9 +140,9 @@ describe('sign-in pages', () => {
     expect(paste.defaultPrevented).toBe(true);
   });
 
-  it('signs this tab out when another tab signs out', async () => {
-    localStorage.setItem('rmncah.accessToken', 'a1');
-    localStorage.setItem('rmncah.refreshToken', 'r1');
+  it('keeps each tab on its own: another tab signing out does not sign this one out', async () => {
+    sessionStorage.setItem('rmncah.accessToken', 'a1');
+    sessionStorage.setItem('rmncah.refreshToken', 'r1');
     vi.stubGlobal(
       'fetch',
       vi.fn().mockResolvedValueOnce(ok(user(false))).mockResolvedValueOnce(ok(access)),
@@ -147,10 +150,19 @@ describe('sign-in pages', () => {
     renderApp('/');
     await screen.findByText('Welcome page');
 
-    localStorage.clear();
     act(() => {
       window.dispatchEvent(new StorageEvent('storage', { key: 'rmncah.refreshToken', newValue: null }));
     });
-    await screen.findByText('You signed out in another tab.');
+    expect(screen.getByText('Welcome page')).toBeTruthy();
+    expect(screen.queryByText('You signed out in another tab.')).toBeNull();
+  });
+
+  it('asks a new tab to sign in, even if another tab left tokens in shared storage', async () => {
+    localStorage.setItem('rmncah.accessToken', 'a1');
+    localStorage.setItem('rmncah.refreshToken', 'r1');
+    vi.stubGlobal('fetch', vi.fn());
+    renderApp('/');
+    expect(await screen.findByRole('button', { name: /sign in/i })).toBeTruthy();
+    localStorage.clear();
   });
 });
