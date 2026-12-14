@@ -66,6 +66,7 @@ function renderAs(user: AuthUser) {
 
 beforeEach(() => {
   localStorage.clear();
+  sessionStorage.clear();
   setWorkingPlaceId('');
   vi.mocked(getBackendPlaceTree).mockResolvedValue({
     locations: [
@@ -96,7 +97,7 @@ describe('MPDSR on the backend', () => {
       await screen.findByText('scope AINABKOI | TEST Uasin Gishu Facility 01 | TEST Uasin Gishu Facility 02'),
     ).toBeTruthy();
     expect(getWorkingPlaceId()).toBe('oa-2');
-    expect(localStorage.getItem('mpdsr.workingPlaceId')).toBe('oa-2');
+    expect(sessionStorage.getItem('mpdsr.workingPlaceId')).toBe('oa-2');
   });
 
   it('has no MPDSR user for someone without an MPDSR role', () => {

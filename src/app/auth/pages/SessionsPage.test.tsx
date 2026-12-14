@@ -35,8 +35,8 @@ const CHROME_WINDOWS = 'Mozilla/5.0 (Windows NT 10.0) AppleWebKit/537.36 Chrome/
 const SAFARI_IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Version/17.0 Safari/604.1';
 
 function renderSessions() {
-  localStorage.setItem('rmncah.accessToken', 'a1');
-  localStorage.setItem('rmncah.refreshToken', 'r1');
+  sessionStorage.setItem('rmncah.accessToken', 'a1');
+  sessionStorage.setItem('rmncah.refreshToken', 'r1');
   const router = createMemoryRouter(
     [...publicAuthRoutes, { element: <RequireAuth />, children: [{ path: '/', element: <p>Welcome page</p> }, ...signedInAuthRoutes] }],
     { initialEntries: ['/sessions'] },
@@ -50,7 +50,7 @@ function renderSessions() {
 }
 
 describe('signed-in devices', () => {
-  beforeEach(() => localStorage.clear());
+  beforeEach(() => sessionStorage.clear());
   afterEach(() => {
     cleanup();
     vi.unstubAllGlobals();
@@ -108,6 +108,6 @@ describe('signed-in devices', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Sign out of all devices' }));
     await screen.findByText('You are signed out on every device.');
     expect(router.state.location.pathname).toBe('/login');
-    expect(localStorage.getItem('rmncah.refreshToken')).toBeNull();
+    expect(sessionStorage.getItem('rmncah.refreshToken')).toBeNull();
   });
 });

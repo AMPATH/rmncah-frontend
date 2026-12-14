@@ -9,9 +9,9 @@ const unauthorized = () => new Response('{}', { status: 401 });
 
 describe('apiClient sign-in handling', () => {
   beforeEach(() => {
-    localStorage.clear();
-    localStorage.setItem('rmncah.accessToken', 'a1');
-    localStorage.setItem('rmncah.refreshToken', 'r1');
+    sessionStorage.clear();
+    sessionStorage.setItem('rmncah.accessToken', 'a1');
+    sessionStorage.setItem('rmncah.refreshToken', 'r1');
   });
   afterEach(() => vi.unstubAllGlobals());
 
@@ -53,6 +53,19 @@ describe('apiClient sign-in handling', () => {
     expect((fetchMock.mock.calls[2][1] as { headers: Headers }).headers.get('Authorization')).toBe('Bearer a2');
   });
 
+  it('makes one refresh call when several requests find the token expired at once', async () => {
+    const fetchMock = vi.fn((url: string) => {
+      if (String(url).endsWith('/auth/refresh')) {
+        return Promise.resolve(ok({ success: true, data: { accessToken: 'a2', refreshToken: 'r2', expiresIn: 900 } }));
+      }
+      return Promise.resolve(fetchMock.mock.calls.filter(([u]) => String(u).endsWith('/auth/refresh')).length ? ok([]) : unauthorized());
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    await Promise.all([requestBackend('/issues'), requestBackend('/cases'), requestBackend('/recommendations')]);
+    const refreshCalls = fetchMock.mock.calls.filter(([u]) => String(u).endsWith('/auth/refresh'));
+    expect(refreshCalls).toHaveLength(1);
+  });
+
   it('ends the session when the token cannot be renewed', async () => {
     const ended = vi.fn();
     window.addEventListener(SESSION_ENDED_EVENT, ended);
@@ -62,13 +75,13 @@ describe('apiClient sign-in handling', () => {
     );
     await expect(requestBackend('/issues')).rejects.toMatchObject({ status: 401 });
     expect(ended).toHaveBeenCalledTimes(1);
-    expect(localStorage.getItem('rmncah.refreshToken')).toBeNull();
+    expect(sessionStorage.getItem('rmncah.refreshToken')).toBeNull();
     window.removeEventListener(SESSION_ENDED_EVENT, ended);
   });
 });
 
 describe('downloadBackendFile', () => {
-  beforeEach(() => localStorage.setItem('rmncah.accessToken', 'a1'));
+  beforeEach(() => sessionStorage.setItem('rmncah.accessToken', 'a1'));
   afterEach(() => vi.unstubAllGlobals());
 
   it('returns the file with the filters in the address', async () => {

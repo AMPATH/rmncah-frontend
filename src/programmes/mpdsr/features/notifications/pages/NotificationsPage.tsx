@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Button, DataTableSkeleton, Tab, TabList, TabPanel, TabPanels, Tabs } from '@carbon/react';
 import { CheckmarkOutline } from '@carbon/icons-react';
-import NotificationsTable from '../components/NotificationsTable';
+import NotificationsList from '../components/NotificationsList';
 import { getNotifications, markAllAsRead, markAsRead } from '../services/notificationService';
 import { useApiData } from '../../../hooks/useApiData';
 import ApiErrorNotice from '../../../components/shared/ApiErrorNotice';
@@ -15,6 +15,8 @@ import { reasonOf } from '../../../utils/problems';
 interface NotificationTab {
   label: string;
   matches: (notification: AppNotification) => boolean;
+  // Shows how many notifications the tab holds.
+  counted?: boolean;
 }
 
 function inCategories(...categories: NotificationCategory[]) {
@@ -22,9 +24,13 @@ function inCategories(...categories: NotificationCategory[]) {
 }
 
 const tabs: NotificationTab[] = [
-  { label: 'All', matches: () => true },
-  { label: 'Unread', matches: (notification) => !notification.read },
-  { label: 'Action needed', matches: inCategories('assigned', 'acceptance-needed', 'approval-needed', 'review-needed') },
+  { label: 'All', matches: () => true, counted: true },
+  { label: 'Unread', matches: (notification) => !notification.read, counted: true },
+  {
+    label: 'Action needed',
+    matches: inCategories('assigned', 'acceptance-needed', 'approval-needed', 'review-needed'),
+    counted: true,
+  },
   { label: 'Reminders', matches: inCategories('reminder') },
   { label: 'Escalations', matches: inCategories('escalated', 'overdue') },
   { label: 'Decisions', matches: inCategories('approved', 'rejected', 'cancelled', 'reviewed') },
@@ -83,24 +89,31 @@ function NotificationsPage() {
 
       {failed && <ApiErrorNotice error={error} onRetry={reload} />}
 
-      <Tabs selectedIndex={selectedTab} onChange={({ selectedIndex }) => setSelectedTab(selectedIndex)}>
-        <TabList aria-label="Filter notifications" className="notifications__tabs">
-          {tabs.map((tab) => (
-            <Tab key={tab.label}>{tab.label}</Tab>
-          ))}
-        </TabList>
-        <TabPanels>
-          {tabs.map((tab, index) => (
-            <TabPanel key={tab.label} className="notifications__panel">
-              {index !== selectedTab ? null : loading ? (
-                <DataTableSkeleton columnCount={5} rowCount={4} showHeader={false} showToolbar={false} />
-              ) : (
-                <NotificationsTable notifications={shown} onOpen={handleOpen} coordinator={coordinator} />
-              )}
-            </TabPanel>
-          ))}
-        </TabPanels>
-      </Tabs>
+      <div className="notifications">
+        <Tabs selectedIndex={selectedTab} onChange={({ selectedIndex }) => setSelectedTab(selectedIndex)}>
+          <TabList aria-label="Filter notifications" className="notifications__tabs">
+            {tabs.map((tab) => (
+              <Tab key={tab.label}>
+                {tab.label}
+                {tab.counted && !loading && (
+                  <span className="notifications__count">{notifications.filter(tab.matches).length}</span>
+                )}
+              </Tab>
+            ))}
+          </TabList>
+          <TabPanels>
+            {tabs.map((tab, index) => (
+              <TabPanel key={tab.label} className="notifications__panel">
+                {index !== selectedTab ? null : loading ? (
+                  <DataTableSkeleton columnCount={5} rowCount={4} showHeader={false} showToolbar={false} />
+                ) : (
+                  <NotificationsList notifications={shown} onOpen={handleOpen} coordinator={coordinator} />
+                )}
+              </TabPanel>
+            ))}
+          </TabPanels>
+        </Tabs>
+      </div>
     </div>
   );
 }

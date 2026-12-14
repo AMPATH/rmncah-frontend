@@ -7,9 +7,94 @@
 
   .recommendation-detail {
     display: grid;
-    grid-template-columns: 3fr 2fr;
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
     gap: 16px;
     align-items: start;
+
+    // The link back to the issue, above the code.
+    &__back {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      margin-bottom: 4px;
+      color: $muted;
+      font-size: 0.875rem;
+      text-decoration: none;
+
+      &:hover {
+        color: $primary;
+        text-decoration: underline;
+      }
+    }
+
+    &__title {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 12px;
+
+      .cds--tag {
+        margin: 0;
+      }
+    }
+
+    &__lead {
+      margin: 8px 0 0;
+      font-size: 1rem;
+      line-height: 1.5;
+    }
+
+    // The next step, straight under the steps, with a blue top edge so it stands out.
+    &__next {
+      margin-bottom: 16px;
+      border-top: 4px solid $primary;
+    }
+
+    &__side {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 16px;
+    }
+
+    &__issue {
+      color: $primary;
+      font-weight: 600;
+      text-decoration: none;
+
+      &:hover {
+        text-decoration: underline;
+      }
+    }
+
+    &__due {
+      color: #8e6a00;
+      font-weight: 600;
+
+      &--late {
+        color: #a2191f;
+      }
+    }
+
+    // History entries get a blue dot, like a timeline.
+    .recommendation-history li {
+      position: relative;
+      padding-left: 20px;
+
+      &::before {
+        content: '';
+        position: absolute;
+        top: 14px;
+        left: 2px;
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: $primary;
+      }
+
+      &:last-child {
+        border-bottom: 0;
+      }
+    }
 
     &__text {
       margin: 0 0 16px;
@@ -22,7 +107,118 @@
     }
 
     @media (max-width: 65.99rem) {
-      grid-template-columns: 1fr;
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
+  // The stages across the top, joined by a line that turns blue once a step is done.
+  .recommendation-steps {
+    @include box;
+    margin-bottom: 16px;
+    padding: 18px 24px;
+
+    ol {
+      display: grid;
+      grid-auto-columns: minmax(0, 1fr);
+      grid-auto-flow: column;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    &__step {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      padding-right: 12px;
+
+      &:not(:last-child)::after {
+        content: '';
+        position: absolute;
+        top: 11px;
+        left: 30px;
+        right: 8px;
+        height: 2px;
+        background: $border;
+      }
+
+      &--done:not(:last-child)::after {
+        background: $primary;
+      }
+    }
+
+    &__marker {
+      display: grid;
+      place-items: center;
+      width: 24px;
+      height: 24px;
+      border: 2px solid #a8a8a8;
+      border-radius: 50%;
+      background: $card;
+      color: #8d8d8d;
+      font-size: 0.75rem;
+      font-weight: 600;
+    }
+
+    &__step--done .recommendation-steps__marker {
+      border-color: $primary;
+      background: $primary;
+      color: #ffffff;
+    }
+
+    &__step--here .recommendation-steps__marker {
+      border-color: $primary;
+      color: $primary;
+    }
+
+    &__step--late .recommendation-steps__marker {
+      border-color: #da1e28;
+      color: #da1e28;
+    }
+
+    &__label {
+      font-size: 0.875rem;
+      font-weight: 600;
+    }
+
+    &__step--here .recommendation-steps__label {
+      color: $primary;
+    }
+
+    &__late {
+      color: #da1e28;
+      font-size: 0.75rem;
+      font-weight: 600;
+    }
+  }
+
+  // On a phone the steps stack, one per line.
+  @media (max-width: 42rem) {
+    .recommendation-steps ol {
+      grid-auto-flow: row;
+      gap: 12px;
+    }
+
+    .recommendation-steps__step {
+      flex-direction: row;
+      align-items: center;
+      gap: 10px;
+
+      &::after {
+        display: none;
+      }
+    }
+
+    .recommendation-detail .info-list__label {
+      flex: none;
+      min-width: 0;
+      width: 8rem;
+    }
+
+    .recommendation-detail .info-list__value {
+      min-width: 0;
+      overflow-wrap: break-word;
     }
   }
 

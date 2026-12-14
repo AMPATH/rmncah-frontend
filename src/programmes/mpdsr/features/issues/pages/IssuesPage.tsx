@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { ArrowRight, ChevronDown, ChevronUp } from '@carbon/icons-react';
 import { Link } from 'react-router';
 import {
   Button,
@@ -46,11 +47,25 @@ const reviewLabels: Record<string, string> = {
   cancelled: 'Cancelled',
 };
 
+// Text colour class per issue type, for the line under the issue code.
+const typeClasses: Record<string, string> = {
+  Maternal: 'issues-list__type--maternal',
+  Perinatal: 'issues-list__type--perinatal',
+  'Near miss': 'issues-list__type--near-miss',
+};
+
+// The tabs above the table; each one sets the review filter.
+const reviewTabs = [
+  { value: '', label: 'All' },
+  { value: 'pending', label: 'Waiting for review' },
+  { value: 'reviewed', label: 'Reviewed' },
+  { value: 'cancelled', label: 'Cancelled' },
+];
+
 
 const headers = [
+  // The type and place show under the code, in the same cell.
   { key: 'code', header: 'Issue' },
-  { key: 'issueType', header: 'Type' },
-  { key: 'loggedAt', header: 'Logged at' },
   { key: 'dateLogged', header: 'Date logged' },
   { key: 'review', header: 'Review' },
   { key: 'recommendations', header: 'Recommendations' },
@@ -63,6 +78,7 @@ function IssuesPage() {
   const issuesData = useApiData<StoredIssue[]>(getIssues, []);
   const recommendationsData = useApiData<StoredRecommendation[]>(getStoredRecommendations, []);
   const [filters, setFilters] = useState<IssueFilterValues>(noIssueFilters);
+  const [moreOpen, setMoreOpen] = useState(false);
   const canReview = can(currentUser, 'issue.review');
   const today = getToday();
 
@@ -71,9 +87,15 @@ function IssuesPage() {
     .sort((a, b) => placeTypeOrder.indexOf(a.type) - placeTypeOrder.indexOf(b.type) || a.name.localeCompare(b.name));
   const placeSet = filters.place ? placesWithin([filters.place], locations) : null;
 
-  const shown = filterIssues(issuesInScope(issuesData.data, scope), filters, placeSet).sort((a, b) =>
-    b.code.localeCompare(a.code)
-  );
+  // Every other filter applies first, so each tab's count matches what it would show.
+  const beforeTabs = filterIssues(issuesInScope(issuesData.data, scope), { ...filters, review: '' }, placeSet);
+  const tabCount = (value: string) =>
+    value === '' ? beforeTabs.length : beforeTabs.filter((issue) => reviewState(issue) === value).length;
+  const shown = beforeTabs
+    .filter((issue) => filters.review === '' || reviewState(issue) === filters.review)
+    .sort((a, b) => b.code.localeCompare(a.code));
+  const datesSet = filters.from !== '' || filters.to !== '';
+  const showDates = moreOpen || datesSet;
 
   const rows = shown.map((issue) => {
     const ofIssue = recommendationsData.data.filter((recommendation) => recommendation.issueId === issue.id);
@@ -90,7 +112,9 @@ function IssuesPage() {
     };
   });
 
+  const rowById = new Map(rows.map((row) => [row.id, row]));
   const filtered = JSON.stringify(filters) !== JSON.stringify(noIssueFilters);
+  const filteredBeyondTab = JSON.stringify({ ...filters, review: '' }) !== JSON.stringify(noIssueFilters);
 
   function change(name: keyof IssueFilterValues, value: string) {
     setFilters((current) => ({ ...current, [name]: value }));
@@ -144,56 +168,107 @@ function IssuesPage() {
         <ApiErrorNotice error={issuesData.error ?? recommendationsData.error} />
       )}
 
-      <div className="issue-filters">
-        <Search
-          id="issueSearch"
-          size="md"
-          labelText="Search"
-          placeholder="Search by code, place or cause"
-          value={filters.search}
-          onChange={(event) => change('search', event.target.value)}
-        />
-        <Select id="issueTypeFilter" labelText="Type" value={filters.issueType} onChange={(event) => change('issueType', event.target.value)}>
-          <SelectItem value="" text="All types" />
-          {Object.entries(issueTypeLabels).map(([value, text]) => (
-            <SelectItem key={value} value={value} text={text} />
-          ))}
-        </Select>
-        <Select id="issuePlaceFilter" labelText="Place" value={filters.place} onChange={(event) => change('place', event.target.value)}>
-          <SelectItem value="" text="All places" />
-          {placeOptions.map((location) => (
-            <SelectItem key={location.id} value={location.name} text={location.name} />
-          ))}
-        </Select>
-        <Select id="issueReviewFilter" labelText="Review" value={filters.review} onChange={(event) => change('review', event.target.value)}>
-          <SelectItem value="" text="Any" />
-          {Object.entries(reviewLabels).map(([value, text]) => (
-            <SelectItem key={value} value={value} text={text} />
-          ))}
-        </Select>
-        <TextInput
-          id="issueFrom"
-          type="date"
-          labelText="Logged from"
-          value={filters.from}
-          max={filters.to || today}
-          onChange={(event) => change('from', event.target.value)}
-        />
-        <TextInput
-          id="issueTo"
-          type="date"
-          labelText="Logged to"
-          value={filters.to}
-          min={filters.from}
-          max={today}
-          onChange={(event) => change('to', event.target.value)}
-        />
-        {filtered && (
-          <Button kind="ghost" size="md" onClick={() => setFilters(noIssueFilters)}>
-            Clear filters
-          </Button>
+      <section className="issues-list" aria-label="Issues list">
+        <div className="issues-list__tabs" role="tablist" aria-label="Review">
+          {reviewTabs.map((tab) => {
+            const selected = filters.review === tab.value;
+            return (
+              <button
+                key={tab.value || 'all'}
+                type="button"
+                role="tab"
+                aria-selected={selected}
+                className={`issues-list__tab${selected ? ' issues-list__tab--on' : ''}`}
+                onClick={() => change('review', tab.value)}
+              >
+                {tab.label}
+                <span className="issues-list__count">{tabCount(tab.value)}</span>
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="issue-filters">
+          <Search
+            id="issueSearch"
+            size="md"
+            labelText="Search"
+            placeholder="Search by code, place or cause"
+            value={filters.search}
+            onChange={(event) => change('search', event.target.value)}
+          />
+          <Select
+            id="issueTypeFilter"
+            labelText="Type"
+            hideLabel
+            value={filters.issueType}
+            onChange={(event) => change('issueType', event.target.value)}
+          >
+            <SelectItem value="" text="All types" />
+            {Object.entries(issueTypeLabels).map(([value, text]) => (
+              <SelectItem key={value} value={value} text={text} />
+            ))}
+          </Select>
+          <Select
+            id="issuePlaceFilter"
+            labelText="Place"
+            hideLabel
+            value={filters.place}
+            onChange={(event) => change('place', event.target.value)}
+          >
+            <SelectItem value="" text="All places" />
+            {placeOptions.map((location) => (
+              <SelectItem key={location.id} value={location.name} text={location.name} />
+            ))}
+          </Select>
+          <span className="issue-filters__actions">
+            <Button
+              kind="ghost"
+              size="md"
+              aria-expanded={showDates}
+              aria-controls="issueDates"
+              renderIcon={showDates ? ChevronUp : ChevronDown}
+              disabled={datesSet}
+              onClick={() => setMoreOpen((open) => !open)}
+            >
+              More filters (dates)
+            </Button>
+            {filteredBeyondTab && (
+              <Button
+                kind="ghost"
+                size="md"
+                onClick={() => {
+                  setFilters({ ...noIssueFilters, review: filters.review });
+                  pager.setPage(1);
+                }}
+              >
+                Clear filters
+              </Button>
+            )}
+          </span>
+        </div>
+
+        {showDates && (
+          <div id="issueDates" className="issue-filters issue-filters--dates">
+            <TextInput
+              id="issueFrom"
+              type="date"
+              labelText="Logged from"
+              value={filters.from}
+              max={filters.to || today}
+              onChange={(event) => change('from', event.target.value)}
+            />
+            <TextInput
+              id="issueTo"
+              type="date"
+              labelText="Logged to"
+              value={filters.to}
+              min={filters.from}
+              max={today}
+              onChange={(event) => change('to', event.target.value)}
+            />
+          </div>
         )}
-      </div>
 
       {issuesData.loading || recommendationsData.loading ? (
         <DataTableSkeleton columnCount={6} rowCount={4} />
@@ -231,13 +306,21 @@ function IssuesPage() {
                             return (
                               <TableCell key={cellKey} {...cellProps}>
                                 {cell.info.header === 'code' ? (
-                                  <Link className="cds--link" to={`/issues/${row.id}`}>
-                                    {cell.value}
-                                  </Link>
+                                  <span className="issues-list__issue">
+                                    <Link className="issues-list__code" to={`/issues/${row.id}`}>
+                                      {cell.value}
+                                    </Link>
+                                    <span className="issues-list__detail">
+                                      <span className={typeClasses[rowById.get(row.id)?.issueType ?? ''] ?? ''}>
+                                        {rowById.get(row.id)?.issueType}
+                                      </span>{' '}
+                                      · {rowById.get(row.id)?.loggedAt}
+                                    </span>
+                                  </span>
                                 ) : cell.info.header === 'review' ? (
                                   cell.value === 'Pending review' && canReview ? (
-                                    <Link className="cds--link" to={`/issues/${row.id}/review`}>
-                                      Review case
+                                    <Link className="issues-list__review" to={`/issues/${row.id}/review`}>
+                                      Review case <ArrowRight size={16} aria-hidden="true" />
                                     </Link>
                                   ) : (
                                     <Tag
@@ -247,6 +330,8 @@ function IssuesPage() {
                                       {cell.value}
                                     </Tag>
                                   )
+                                ) : cell.info.header === 'stillOpen' && cell.value > 0 ? (
+                                  <span className="issues-list__open">{cell.value}</span>
                                 ) : (
                                   cell.value
                                 )}
@@ -264,6 +349,7 @@ function IssuesPage() {
           )}
         </DataTable>
       )}
+      </section>
     </div>
   );
 }

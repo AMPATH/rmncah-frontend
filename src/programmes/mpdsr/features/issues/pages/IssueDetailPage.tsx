@@ -1,6 +1,6 @@
-import { useNavigate, useParams } from 'react-router';
+import { Link, useNavigate, useParams } from 'react-router';
 import { Button, DataTableSkeleton, InlineNotification, Tag } from '@carbon/react';
-import { Edit, TaskApproved } from '@carbon/icons-react';
+import { ArrowLeft, Checkmark, Edit, TaskApproved } from '@carbon/icons-react';
 import { useCurrentUser } from '../../../context/currentUserContext';
 import { can } from '../../../auth/permissions';
 import { issuesInScope } from '../../../auth/scope';
@@ -27,6 +27,49 @@ function orDash(value: string | undefined): string {
   return value && value.trim() !== '' ? value : '—';
 }
 
+// Text colour class per issue type, as on the Issues list.
+const typeClasses: Record<string, string> = {
+  maternal: 'issue-detail__type--maternal',
+  perinatal: 'issue-detail__type--perinatal',
+  'near-miss': 'issue-detail__type--near-miss',
+};
+
+interface ProgressStep {
+  label: string;
+  detail: string;
+  done: boolean;
+}
+
+// Where the case stands: logged, notified, reviewed, then every recommendation closed.
+function progressOf(issue: StoredIssue, recommendations: StoredRecommendation[]): ProgressStep[] {
+  const closed = recommendations.filter((recommendation) => recommendation.status === 'Closed').length;
+  const reviewed = isReviewed(issue);
+  return [
+    { label: 'Logged', detail: issue.dateLogged, done: true },
+    {
+      label: 'Notified',
+      detail: orDash(issue.dateOfNotification) === '—' ? 'Not yet' : issue.dateOfNotification,
+      done: orDash(issue.dateOfNotification) !== '—',
+    },
+    {
+      label: 'Reviewed',
+      detail: reviewed
+        ? orDash(issue.review?.reviewDate) !== '—'
+          ? (issue.review?.reviewDate ?? '')
+          : (issue.review?.completedAt ?? '').slice(0, 10)
+        : issue.cancelled
+          ? 'Cancelled'
+          : 'Waiting',
+      done: reviewed,
+    },
+    {
+      label: 'Recommendations closed',
+      detail: recommendations.length === 0 ? 'None yet' : `${closed} of ${recommendations.length}`,
+      done: recommendations.length > 0 && closed === recommendations.length,
+    },
+  ];
+}
+
 function IssueDetailPage() {
   const { code = '' } = useParams();
   const navigate = useNavigate();
@@ -37,6 +80,7 @@ function IssueDetailPage() {
   const issue = issuesInScope(issuesData.data, scope).find((item) => item.code === code);
   const ofIssue = recommendationsData.data.filter((recommendation) => recommendation.issueId === issue?.id);
   const recommendations = ofIssue.map(toTableRow);
+  const steps = issue ? progressOf(issue, ofIssue) : [];
   const nameOf = (id: string) => users.find((user) => user.id === id)?.fullName ?? 'Unknown user';
 
   if (issuesData.loading || recommendationsData.loading) {
@@ -62,6 +106,9 @@ function IssueDetailPage() {
 
   return (
     <div className="page">
+      <Link className="issue-detail__back" to="/issues">
+        <ArrowLeft size={16} aria-hidden="true" /> Issues
+      </Link>
       <div className="page-header">
         <div>
           <h1 className="issue-detail__title">
@@ -71,7 +118,8 @@ function IssueDetailPage() {
             )}
           </h1>
           <p className="page-subtitle">
-            {issueTypeLabels[issue.issueType] ?? issue.issueType} · {issue.loggedAt} · logged {issue.dateLogged}
+            <span className={typeClasses[issue.issueType] ?? ''}>{issueTypeLabels[issue.issueType] ?? issue.issueType}</span> ·{' '}
+            {issue.loggedAt} · logged {issue.dateLogged}
           </p>
         </div>
         <div className="form-actions">
@@ -102,15 +150,22 @@ function IssueDetailPage() {
         />
       )}
 
-      {!issue.cancelled && !isReviewed(issue) && can(currentUser, 'issue.review') && (
-        <InlineNotification
-          kind="info"
-          lowContrast
-          hideCloseButton
-          title="Waiting for your case review"
-          subtitle="Review the case: confirm the cause and contributing factors, and check each recommendation and who is responsible."
-        />
-      )}
+      <section className="issue-detail__progress" aria-label="Progress">
+        <ol>
+          {steps.map((step, index) => (
+            <li key={step.label} className={step.done ? 'issue-detail__step issue-detail__step--done' : 'issue-detail__step'}>
+              <span className="issue-detail__marker" aria-hidden="true">
+                {step.done ? <Checkmark size={14} /> : index + 1}
+              </span>
+              <span className="issue-detail__step-label">
+                {step.label}
+                <span className="cds--visually-hidden">{step.done ? ', done' : ', not yet'}</span>
+              </span>
+              <span className="issue-detail__step-detail">{step.detail}</span>
+            </li>
+          ))}
+        </ol>
+      </section>
 
       {issue.review && isReviewed(issue) && (
         <section className="form-card issue-detail__review">
@@ -147,52 +202,55 @@ function IssueDetailPage() {
           />
         </section>
 
-        <section className="form-card">
-          <h2 className="form-section-title">Dates</h2>
-          <InfoList
-            items={[
-              { label: 'Date of death', value: orDash(issue.dateOfDeath) },
-              { label: 'Date of notification', value: orDash(issue.dateOfNotification) },
-              { label: 'Date of audit', value: orDash(issue.dateOfAudit) },
-              { label: 'Date logged', value: issue.dateLogged },
-            ]}
-          />
+        <div className="issue-detail__side">
+          <section className="form-card">
+            <h2 className="form-section-title">Dates</h2>
+            <InfoList
+              items={[
+                { label: 'Date of death', value: orDash(issue.dateOfDeath) },
+                { label: 'Date of notification', value: orDash(issue.dateOfNotification) },
+                { label: 'Date of audit', value: orDash(issue.dateOfAudit) },
+                { label: 'Date logged', value: issue.dateLogged },
+              ]}
+            />
 
-          {issue.nearMiss && (
-            <>
-              <h2 className="form-section-title issue-detail__subtitle">Near miss</h2>
-              <InfoList
-                items={[
-                  { label: 'Date of complication', value: orDash(issue.nearMiss.dateOfComplication) },
-                  { label: 'Period of complication', value: orDash(issue.nearMiss.periodOfComplication) },
-                  { label: 'Date of admission', value: orDash(issue.nearMiss.dateOfAdmission) },
-                  { label: 'Date of discharge', value: issue.nearMiss.dateOfDischarge || 'Not yet' },
-                  { label: 'Parity', value: orDash(issue.nearMiss.parity) },
-                  { label: 'Gestation (weeks)', value: orDash(issue.nearMiss.gestationWeeks) },
-                  { label: 'Clinical summary', value: orDash(issue.nearMiss.clinicalSummary) },
-                ]}
-              />
-            </>
-          )}
+            {issue.nearMiss && (
+              <>
+                <h2 className="form-section-title issue-detail__subtitle">Near miss</h2>
+                <InfoList
+                  items={[
+                    { label: 'Date of complication', value: orDash(issue.nearMiss.dateOfComplication) },
+                    { label: 'Period of complication', value: orDash(issue.nearMiss.periodOfComplication) },
+                    { label: 'Date of admission', value: orDash(issue.nearMiss.dateOfAdmission) },
+                    { label: 'Date of discharge', value: issue.nearMiss.dateOfDischarge || 'Not yet' },
+                    { label: 'Parity', value: orDash(issue.nearMiss.parity) },
+                    { label: 'Gestation (weeks)', value: orDash(issue.nearMiss.gestationWeeks) },
+                    { label: 'Clinical summary', value: orDash(issue.nearMiss.clinicalSummary) },
+                  ]}
+                />
+              </>
+            )}
+          </section>
 
-          <h2 className="form-section-title issue-detail__subtitle">Contributing factors</h2>
-          {issue.contributingFactors.length === 0 ? (
-            <p className="empty-note">None recorded.</p>
-          ) : (
-            <div className="issue-detail__factors">
-              {issue.contributingFactors.map((factor) => (
-                <Tag key={factor} type="cool-gray">
-                  {factor}
-                </Tag>
-              ))}
-            </div>
-          )}
+          <section className="form-card">
+            <h2 className="form-section-title">Contributing factors</h2>
+            {issue.contributingFactors.length === 0 ? (
+              <p className="empty-note">None recorded.</p>
+            ) : (
+              <div className="issue-detail__factors">
+                {issue.contributingFactors.map((factor) => (
+                  <Tag key={factor} type="cool-gray">
+                    {factor}
+                  </Tag>
+                ))}
+              </div>
+            )}
 
-          <h2 className="form-section-title issue-detail__subtitle">Comments</h2>
-          <p className="issue-detail__comments">{orDash(issue.comments)}</p>
-        </section>
+            <h2 className="form-section-title issue-detail__subtitle">Comments</h2>
+            <p className="issue-detail__comments">{orDash(issue.comments)}</p>
+          </section>
+        </div>
       </div>
-
 
       <RecommendationsTable
         recommendations={recommendations}
