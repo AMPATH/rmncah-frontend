@@ -3,7 +3,7 @@ import { Document } from '@carbon/icons-react';
 import { useCurrentUser } from '../../../context/currentUserContext';
 import { formatDateTime } from '../../../utils/dates';
 import type { EvidenceFile } from '../services/evidenceService';
-import { fileSizeText } from '../services/evidenceService';
+import { fileSizeText, opensInBrowser } from '../services/evidenceService';
 import { evidenceDownloadUrl } from '../services/backendRecommendationService';
 import '../recommendations.scss';
 
@@ -11,10 +11,12 @@ function EvidenceList({ files }: { files: EvidenceFile[] }) {
   const { users } = useCurrentUser();
   const [openFailed, setOpenFailed] = useState('');
 
-  // Files open through a short-lived link, fetched when clicked.
+  // Files open through a short-lived link, fetched when clicked. A PDF or picture opens in a new
+  // tab to read; any other file downloads, so no empty tab is left behind.
   async function openBackendFile(file: EvidenceFile) {
     setOpenFailed('');
-    const tab = window.open('', '_blank');
+    // The tab is opened straight away, during the click, so the browser doesn't block it.
+    const tab = opensInBrowser(file.type) ? window.open('', '_blank') : null;
     try {
       const url = await evidenceDownloadUrl(file.backendId);
       if (tab) tab.location.href = url;
