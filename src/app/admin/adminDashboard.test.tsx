@@ -18,6 +18,12 @@ vi.mock('./services/platformApi', () => ({
   orgAssignmentsOf: vi.fn(),
 }));
 
+// The overview's charts draw with SVG measurements jsdom doesn't have, so they are left out here.
+vi.mock('./components/OverviewCharts', () => ({
+  StatusChart: () => null,
+  AddedChart: () => null,
+}));
+
 import * as api from './services/platformApi';
 import { platformRoutes } from './routes';
 
