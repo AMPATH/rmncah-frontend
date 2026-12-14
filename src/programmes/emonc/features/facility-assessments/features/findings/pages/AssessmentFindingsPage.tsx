@@ -4,7 +4,7 @@ import { Button } from '@carbon/react'
 
 import type {
   BackendAssessmentSection,
-  BackendFacility,
+  MentorAssignedFacility,
   BackendFacilityAssessment,
 } from '../../../data/assessment-backend.types'
 
@@ -25,20 +25,21 @@ import type {
 } from '../data/findings.types'
 
 import '../styles/findings.scss'
-import FacilityTrainingNeedsPage, {
+
+import FacilityTrainingNeedsPage from '../../training-needs/pages/FacilityTrainingNeedsPage'
+import {
   createTrainingNeedDraft,
-} from '../../training-needs/pages/FacilityTrainingNeedsPage'
-import type {
-  TrainingNeedDraft,
-} from '../../training-needs/pages/FacilityTrainingNeedsPage'
+  type TrainingNeedDraft,
+} from '../../training-needs/data/training-needs.types'
 
 type AnswersBySection = Record<string, Record<string, unknown>>
 
 interface AssessmentFindingsPageProps {
   assessment: BackendFacilityAssessment
-  facility?: BackendFacility
+  facility?: MentorAssignedFacility
   sections: BackendAssessmentSection[]
   answersBySection: AnswersBySection
+  organizationAssignmentId: string
   onBack: () => void
 }
 
@@ -100,9 +101,7 @@ function getSectionTitle(
 }
 
 function getQuestionText(finding: AssessmentFinding): string {
-  return (
-    finding.question?.question ?? 'Not linked to a questionnaire item.'
-  )
+  return finding.question?.question ?? 'Not linked to a questionnaire item.'
 }
 
 function getStatusLabel(status: FindingStatus): string {
@@ -127,18 +126,19 @@ export default function AssessmentFindingsPage({
   facility,
   sections,
   answersBySection,
+  organizationAssignmentId,
   onBack,
 }: AssessmentFindingsPageProps) {
   const [activeTab, setActiveTab] = useState<WorkspaceTab>('findings')
+
   const [findings, setFindings] = useState<AssessmentFinding[]>([])
   const [recommendations, setRecommendations] = useState<
     AssessmentRecommendation[]
   >([])
+
   const [trainingNeedDraftOverrides, setTrainingNeedDraftOverrides] =
     useState<Record<string, TrainingNeedDraft>>({})
 
-  // Derive blank drafts from actual API recommendations and overlay edits.
-  // This avoids synchronising React state in an effect.
   const trainingNeedDrafts = useMemo(
     () =>
       Object.fromEntries(
@@ -150,6 +150,7 @@ export default function AssessmentFindingsPage({
       ),
     [recommendations, trainingNeedDraftOverrides],
   )
+
   const [selectedFindingId, setSelectedFindingId] = useState<string | null>(
     null,
   )
@@ -159,6 +160,7 @@ export default function AssessmentFindingsPage({
   const [sourceFilter, setSourceFilter] = useState<SourceFilter>('ALL')
   const [sectionFilter, setSectionFilter] = useState('ALL')
   const [sortBy, setSortBy] = useState<FindingSort>('updated')
+
   const [collapsedSections, setCollapsedSections] = useState<Set<string>>(
     () => new Set(),
   )
@@ -180,33 +182,58 @@ export default function AssessmentFindingsPage({
   const [recommendationTargetDate, setRecommendationTargetDate] = useState('')
   const [recommendationFormOpen, setRecommendationFormOpen] = useState(false)
 
-  // Load findings and recommendations for the selected assessment.
-  // The cancellation guard prevents stale requests from updating state.
   useEffect(() => {
     let cancelled = false
 
     async function loadWorkspace() {
       try {
+        await Promise.resolve()
+
+        if (cancelled) return
+
+        setLoading(true)
+        setFindings([])
+        setRecommendations([])
+        setSelectedFindingId(null)
+        setTrainingNeedDraftOverrides({})
+        setEditingFinding(false)
+        setRecommendationFormOpen(false)
+        setError('')
+
+        if (!organizationAssignmentId?.trim()) {
+          throw new Error(
+            'An active EmONC Mentor facility assignment is required.',
+          )
+        }
+
+        if (
+          assessment.status !== 'SUBMITTED' &&
+          assessment.status !== 'COMPLETED'
+        ) {
+          throw new Error(
+            'Findings are available after the facility assessment has been submitted.',
+          )
+        }
+
         const [findingRecords, recommendationRecords] = await Promise.all([
-          getAssessmentFindings(assessment.id),
-          getAssessmentRecommendations(assessment.id),
+          getAssessmentFindings(assessment.id, organizationAssignmentId),
+          getAssessmentRecommendations(assessment.id, organizationAssignmentId),
         ])
 
         if (cancelled) return
 
-        setError('')
         setFindings(findingRecords)
         setRecommendations(recommendationRecords)
-
-        setSelectedFindingId((current) => {
-          if (current && findingRecords.some((item) => item.id === current)) {
-            return current
-          }
-
-          return findingRecords[0]?.id ?? null
-        })
+        setSelectedFindingId(findingRecords[0]?.id ?? null)
       } catch (loadError) {
         if (cancelled) return
+
+        setFindings([])
+        setRecommendations([])
+        setSelectedFindingId(null)
+        setTrainingNeedDraftOverrides({})
+        setEditingFinding(false)
+        setRecommendationFormOpen(false)
 
         setError(
           loadError instanceof Error
@@ -225,7 +252,7 @@ export default function AssessmentFindingsPage({
     return () => {
       cancelled = true
     }
-  }, [assessment.id])
+  }, [assessment.id, assessment.status, organizationAssignmentId])
 
   const selectedFinding =
     findings.find((finding) => finding.id === selectedFindingId) ?? null
@@ -336,10 +363,14 @@ export default function AssessmentFindingsPage({
     setError('')
 
     try {
-      const updated = await updateAssessmentFinding(selectedFinding.id, {
-        title: editTitle.trim(),
-        description: editDescription.trim(),
-      })
+      const updated = await updateAssessmentFinding(
+        selectedFinding.id,
+        {
+          title: editTitle.trim(),
+          description: editDescription.trim(),
+        },
+        organizationAssignmentId,
+      )
 
       setFindings((current) =>
         current.map((finding) =>
@@ -374,6 +405,7 @@ export default function AssessmentFindingsPage({
     try {
       const updated = await markAssessmentFindingAddressed(
         selectedFinding.id,
+        organizationAssignmentId,
       )
 
       setFindings((current) =>
@@ -381,6 +413,7 @@ export default function AssessmentFindingsPage({
           finding.id === updated.id ? updated : finding,
         ),
       )
+
       setEditingFinding(false)
     } catch (addressError) {
       setError(
@@ -405,15 +438,18 @@ export default function AssessmentFindingsPage({
     setError('')
 
     try {
-      const created = await createAssessmentRecommendation({
-        findingId: selectedFinding.id,
-        title: recommendationTitle.trim(),
-        description: recommendationDescription.trim(),
-        priority: recommendationPriority,
-        ...(recommendationTargetDate
-          ? { targetDate: recommendationTargetDate }
-          : {}),
-      })
+      const created = await createAssessmentRecommendation(
+        {
+          findingId: selectedFinding.id,
+          title: recommendationTitle.trim(),
+          description: recommendationDescription.trim(),
+          priority: recommendationPriority,
+          ...(recommendationTargetDate
+            ? { targetDate: recommendationTargetDate }
+            : {}),
+        },
+        organizationAssignmentId,
+      )
 
       setRecommendations((current) => [...current, created])
       setRecommendationTitle('')
@@ -443,6 +479,7 @@ export default function AssessmentFindingsPage({
       const updated = await updateAssessmentRecommendationStatus(
         recommendationId,
         status,
+        organizationAssignmentId,
       )
 
       setRecommendations((current) =>
@@ -481,7 +518,8 @@ export default function AssessmentFindingsPage({
 
   const selectedRecommendations = selectedFinding
     ? recommendations.filter(
-        (recommendation) => recommendation.findingId === selectedFinding.id,
+        (recommendation) =>
+          recommendation.findingId === selectedFinding.id,
       )
     : []
 
@@ -506,7 +544,9 @@ export default function AssessmentFindingsPage({
           <p className="emonc-findings__breadcrumb">
             FACILITY ASSESSMENTS / ASSESSMENT DETAILS / FINDINGS
           </p>
+
           <h1>Findings</h1>
+
           <p>
             {facility?.name ?? 'Facility'}
             {' · '}
@@ -526,22 +566,28 @@ export default function AssessmentFindingsPage({
         </div>
       </header>
 
-      <section className="emonc-findings__summary" aria-label="Findings summary">
+      <section
+        className="emonc-findings__summary"
+        aria-label="Findings summary"
+      >
         <article>
           <span>Total findings</span>
           <strong>{findings.length}</strong>
           <small>Recorded in this assessment</small>
         </article>
+
         <article>
           <span>Open</span>
           <strong>{openCount}</strong>
           <small>Awaiting action</small>
         </article>
+
         <article>
           <span>Addressed</span>
           <strong>{addressedCount}</strong>
           <small>Marked addressed</small>
         </article>
+
         <article>
           <span>Sections</span>
           <strong>{sectionCount}</strong>
@@ -549,7 +595,10 @@ export default function AssessmentFindingsPage({
         </article>
       </section>
 
-      <nav className="emonc-findings__tabs" aria-label="Assessment workspace">
+      <nav
+        className="emonc-findings__tabs"
+        aria-label="Assessment workspace"
+      >
         <button
           type="button"
           className={activeTab === 'findings' ? 'is-active' : ''}
@@ -557,6 +606,7 @@ export default function AssessmentFindingsPage({
         >
           Findings <span>{findings.length}</span>
         </button>
+
         <button
           type="button"
           className={activeTab === 'recommendations' ? 'is-active' : ''}
@@ -564,6 +614,7 @@ export default function AssessmentFindingsPage({
         >
           Recommendations <span>{recommendations.length}</span>
         </button>
+
         <button
           type="button"
           className={activeTab === 'training-needs' ? 'is-active' : ''}
@@ -580,15 +631,25 @@ export default function AssessmentFindingsPage({
       )}
 
       {loading ? (
-        <div className="emonc-findings__empty">Loading findings...</div>
+        <div className="emonc-findings__empty">
+          Loading findings...
+        </div>
+      ) : error ? (
+        <div className="emonc-findings__empty">
+          <strong>Unable to display this assessment's findings.</strong>
+          <p>Check the assignment and assessment access, then try again.</p>
+        </div>
       ) : activeTab === 'findings' ? (
         <div className="emonc-findings__layout">
           <section className="emonc-findings__register">
             <div className="emonc-findings__register-heading">
               <div>
                 <h2>Findings register</h2>
-                <p>Review gaps identified during this facility assessment.</p>
+                <p>
+                  Review gaps identified during this facility assessment.
+                </p>
               </div>
+
               <span>{filteredFindings.length} shown</span>
             </div>
 
@@ -637,6 +698,7 @@ export default function AssessmentFindingsPage({
                   onChange={(event) => setSectionFilter(event.target.value)}
                 >
                   <option value="ALL">All sections</option>
+
                   {sections.map((section) => (
                     <option value={section.id} key={section.id}>
                       {section.title}
@@ -671,7 +733,9 @@ export default function AssessmentFindingsPage({
                   const section = sections.find(
                     (item) => item.id === sectionId,
                   )
+
                   const collapsed = collapsedSections.has(sectionId)
+
                   const heading =
                     section?.title ??
                     (sectionId === 'unlinked'
@@ -693,6 +757,7 @@ export default function AssessmentFindingsPage({
                           <strong>{heading}</strong>
                           {section?.code && <small>{section.code}</small>}
                         </span>
+
                         <span>
                           {group.length}{' '}
                           {group.length === 1 ? 'finding' : 'findings'}
@@ -721,6 +786,7 @@ export default function AssessmentFindingsPage({
                                 <strong>
                                   {finding.question?.code ?? finding.title}
                                 </strong>
+
                                 <small>
                                   {finding.source === 'AUTOMATIC'
                                     ? 'Automatic finding'
@@ -728,11 +794,13 @@ export default function AssessmentFindingsPage({
                                   {' · '}
                                   {finding.title}
                                 </small>
+
                                 <span>
                                   {finding.question?.question?.trim() ||
                                     finding.description}
                                 </span>
                               </span>
+
                               <span
                                 className={`emonc-findings__status emonc-findings__status--${finding.status.toLowerCase()}`}
                               >
@@ -753,7 +821,9 @@ export default function AssessmentFindingsPage({
             {!selectedFinding ? (
               <div className="emonc-findings__empty">
                 <strong>Select a finding</strong>
-                <p>Choose a finding from the register to review its details.</p>
+                <p>
+                  Choose a finding from the register to review its details.
+                </p>
               </div>
             ) : (
               <>
@@ -762,6 +832,7 @@ export default function AssessmentFindingsPage({
                     <span>FINDING DETAILS</span>
                     <h2>{selectedFinding.title}</h2>
                   </div>
+
                   <span
                     className={`emonc-findings__status emonc-findings__status--${selectedFinding.status.toLowerCase()}`}
                   >
@@ -779,6 +850,7 @@ export default function AssessmentFindingsPage({
                         maxLength={255}
                       />
                     </label>
+
                     <label>
                       Description
                       <textarea
@@ -789,6 +861,7 @@ export default function AssessmentFindingsPage({
                         }
                       />
                     </label>
+
                     <div className="emonc-findings__actions">
                       <Button
                         kind="secondary"
@@ -797,6 +870,7 @@ export default function AssessmentFindingsPage({
                       >
                         Cancel
                       </Button>
+
                       <Button
                         disabled={
                           saving ||
@@ -825,12 +899,14 @@ export default function AssessmentFindingsPage({
                             : 'Manual'}
                         </strong>
                       </div>
+
                       <div>
                         <span>Section</span>
                         <strong>
                           {getSectionTitle(selectedFinding, sections)}
                         </strong>
                       </div>
+
                       <div>
                         <span>Question</span>
                         <strong>
@@ -852,11 +928,14 @@ export default function AssessmentFindingsPage({
                           ? getAnswerText(selectedResponse)
                           : 'Not linked to a questionnaire item.'}
                       </p>
-                      <small>Read-only · Original assessment response</small>
+                      <small>
+                        Read-only · Original assessment response
+                      </small>
                     </div>
 
                     <div className="emonc-findings__detail-block">
                       <span>RECOMMENDATIONS</span>
+
                       {selectedRecommendations.length === 0 ? (
                         <p>
                           No recommendations have been recorded for this
@@ -876,6 +955,7 @@ export default function AssessmentFindingsPage({
                           ))}
                         </ul>
                       )}
+
                       <Button
                         kind="ghost"
                         size="sm"
@@ -896,6 +976,7 @@ export default function AssessmentFindingsPage({
                       >
                         Edit finding
                       </Button>
+
                       {selectedFinding.status === 'OPEN' && (
                         <Button
                           disabled={saving}
@@ -921,9 +1002,12 @@ export default function AssessmentFindingsPage({
                 does not automatically address its finding.
               </p>
             </div>
+
             <Button
               disabled={!selectedFinding}
-              onClick={() => setRecommendationFormOpen((open) => !open)}
+              onClick={() =>
+                setRecommendationFormOpen((open) => !open)
+              }
             >
               {recommendationFormOpen ? 'Close form' : 'Add recommendation'}
             </Button>
@@ -941,6 +1025,7 @@ export default function AssessmentFindingsPage({
               <p>
                 Linked finding: <strong>{selectedFinding.title}</strong>
               </p>
+
               <label>
                 Recommendation title
                 <input
@@ -951,6 +1036,7 @@ export default function AssessmentFindingsPage({
                   maxLength={255}
                 />
               </label>
+
               <label>
                 Description
                 <textarea
@@ -961,6 +1047,7 @@ export default function AssessmentFindingsPage({
                   }
                 />
               </label>
+
               <div className="emonc-findings__recommendation-fields">
                 <label>
                   Priority
@@ -977,6 +1064,7 @@ export default function AssessmentFindingsPage({
                     <option value="HIGH">High</option>
                   </select>
                 </label>
+
                 <label>
                   Target date (optional)
                   <input
@@ -988,13 +1076,16 @@ export default function AssessmentFindingsPage({
                   />
                 </label>
               </div>
+
               <div className="emonc-findings__actions">
                 <Button
                   kind="secondary"
+                  disabled={saving}
                   onClick={() => setRecommendationFormOpen(false)}
                 >
                   Cancel
                 </Button>
+
                 <Button
                   disabled={
                     saving ||
@@ -1030,16 +1121,24 @@ export default function AssessmentFindingsPage({
                       <span className="emonc-findings__recommendation-kicker">
                         LINKED FINDING
                       </span>
-                      <p>{linkedFinding?.title ?? 'Finding unavailable'}</p>
+
+                      <p>
+                        {linkedFinding?.title ?? 'Finding unavailable'}
+                      </p>
+
                       <h3>{recommendation.title}</h3>
                       <p>{recommendation.description}</p>
+
                       <div className="emonc-findings__recommendation-meta">
-                        <span>Priority: {recommendation.priority}</span>
+                        <span>
+                          Priority: {recommendation.priority}
+                        </span>
                         <span>
                           Target: {formatDate(recommendation.targetDate)}
                         </span>
                       </div>
                     </div>
+
                     <label>
                       Status
                       <select
@@ -1065,7 +1164,7 @@ export default function AssessmentFindingsPage({
         </section>
       ) : null}
 
-      <div hidden={loading || activeTab !== 'training-needs'}>
+      <div hidden={loading || activeTab !== 'training-needs' || Boolean(error)}>
         <FacilityTrainingNeedsPage
           facilityId={assessment.facilityId}
           facilityName={facility?.name ?? 'Facility'}

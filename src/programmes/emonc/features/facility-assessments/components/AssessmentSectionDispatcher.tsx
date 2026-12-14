@@ -1,7 +1,7 @@
 
 import type {
   BackendAssessmentSection,
-  BackendFacility,
+  MentorAssignedFacility,
 } from '../data/assessment-backend.types'
 
 import AssessmentSectionRenderer from './AssessmentSectionRenderer'
@@ -22,7 +22,7 @@ interface AssessmentSectionDispatcherProps {
   section: BackendAssessmentSection
   answers: Record<string, unknown>
   onAnswerChange: (questionId: string, answer: unknown) => void
-  facility?: BackendFacility
+  facility?: MentorAssignedFacility
   readOnly: boolean
 }
 

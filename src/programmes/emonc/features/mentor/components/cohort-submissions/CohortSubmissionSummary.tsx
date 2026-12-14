@@ -1,57 +1,46 @@
-import { useMemo } from 'react'
-import { Document, CheckmarkFilled, Pending, WarningAlt } from '@carbon/icons-react'
 
-import type { MentorCohortSubmission } from '../../types/mentor.types.ts'
+import {
+  Document,
+  CheckmarkFilled,
+  Pending,
+  Group,
+} from '@carbon/icons-react'
+
+import type {
+  MentorCohortReportsResponse,
+} from '../../services/mentor-cohort-report.service'
 
 interface CohortSubmissionSummaryProps {
-  submissions: MentorCohortSubmission[]
+  summary: MentorCohortReportsResponse['summary']
 }
 
 function CohortSubmissionSummary({
-  submissions,
+  summary,
 }: CohortSubmissionSummaryProps) {
-  const summary = useMemo(() => {
-    return {
-      total: submissions.length,
-      ready: submissions.filter(
-        (item) =>
-          item.completionPercentage === 100 &&
-          item.competentMentees === item.menteesCount &&
-          item.completedModules === item.totalModules,
-      ).length,
-      submitted: submissions.filter((item) =>
-        ['Submitted', 'Under Review', 'Approved'].includes(item.status),
-      ).length,
-      returned: submissions.filter(
-        (item) => item.status === 'Returned',
-      ).length,
-    }
-  }, [submissions])
-
   const items = [
     {
       label: 'Total cohorts',
-      value: summary.total,
+      value: summary.totalCohorts,
       description: 'Cohorts assigned to you',
       icon: Document,
     },
     {
-      label: 'Ready for submission',
-      value: summary.ready,
-      description: 'All completion requirements met',
+      label: 'Active cohorts',
+      value: summary.activeCohorts,
+      description: 'Currently active cohorts',
       icon: CheckmarkFilled,
     },
     {
-      label: 'Submitted',
-      value: summary.submitted,
-      description: 'Sent for County Mentor review',
+      label: 'Completed cohorts',
+      value: summary.completedCohorts,
+      description: 'Cohorts marked as completed',
       icon: Pending,
     },
     {
-      label: 'Returned',
-      value: summary.returned,
-      description: 'Require your attention',
-      icon: WarningAlt,
+      label: 'Total mentees',
+      value: summary.totalMentees,
+      description: 'Mentees across your cohorts',
+      icon: Group,
     },
   ]
 

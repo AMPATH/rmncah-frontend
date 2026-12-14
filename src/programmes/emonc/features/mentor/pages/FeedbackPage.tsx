@@ -1,21 +1,23 @@
+import {
+  useEffect,
+  useMemo,
+  useState,
+} from 'react'
 
-import { useMemo, useState } from 'react'
+import { Button } from '@carbon/react'
 
 import FeedbackSummary from '../components/feedback/FeedbackSummary'
 import FeedbackFilters from '../components/feedback/FeedbackFilters'
 import FeedbackList from '../components/feedback/FeedbackList'
 import FeedbackDetails from '../components/feedback/FeedbackDetails'
 
-import {
-  mentorFeedbackData,
-} from '../data/mentorFeedbackData'
+import { getMentorFeedback } from '../services/mentor-feedback.service'
 
 import type {
-  MentorFeedback,
-  FeedbackCategory,
-  FeedbackDirection,
-  FeedbackStatus,
-} from '../data/mentorFeedbackData'
+  MentorFeedbackRecord,
+  MentorFeedbackCategory,
+  MentorFeedbackStatus,
+} from '../types/mentor-feedback.types'
 
 import '../styles/mentor-feedback.scss'
 
@@ -23,28 +25,58 @@ interface FeedbackPageProps {
   title: string
 }
 
+function getErrorMessage(error: unknown): string {
+  return error instanceof Error && error.message
+    ? error.message
+    : 'Unable to load your feedback submissions. Please try again.'
+}
+
 function FeedbackPage({ title }: FeedbackPageProps) {
-  const [feedback, setFeedback] = useState<MentorFeedback[]>(
-    mentorFeedbackData,
-  )
+  const [feedback, setFeedback] = useState<MentorFeedbackRecord[]>([])
+
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+  const [retryCount, setRetryCount] = useState(0)
 
   const [searchTerm, setSearchTerm] = useState('')
 
-  const [selectedDirection, setSelectedDirection] = useState<
-    'All' | FeedbackDirection
-  >('All')
-
   const [selectedStatus, setSelectedStatus] = useState<
-    'All' | FeedbackStatus
+    'All' | MentorFeedbackStatus
   >('All')
 
   const [selectedCategory, setSelectedCategory] = useState<
-    'All' | FeedbackCategory
+    'All' | MentorFeedbackCategory
   >('All')
 
   const [selectedFeedbackId, setSelectedFeedbackId] = useState<
     string | null
   >(null)
+
+  useEffect(() => {
+    let cancelled = false
+
+    getMentorFeedback()
+      .then((records) => {
+        if (!cancelled) {
+          setFeedback(records)
+          setError(null)
+        }
+      })
+      .catch((requestError: unknown) => {
+        if (!cancelled) {
+          setError(getErrorMessage(requestError))
+        }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setLoading(false)
+        }
+      })
+
+    return () => {
+      cancelled = true
+    }
+  }, [retryCount])
 
   const filteredFeedback = useMemo(() => {
     const normalizedSearch = searchTerm.trim().toLowerCase()
@@ -52,13 +84,13 @@ function FeedbackPage({ title }: FeedbackPageProps) {
     return feedback.filter((item) => {
       const matchesSearch =
         item.subject.toLowerCase().includes(normalizedSearch) ||
-        item.message.toLowerCase().includes(normalizedSearch) ||
-        item.sender.toLowerCase().includes(normalizedSearch) ||
-        item.cohortName.toLowerCase().includes(normalizedSearch)
-
-      const matchesDirection =
-        selectedDirection === 'All' ||
-        item.direction === selectedDirection
+        item.description.toLowerCase().includes(normalizedSearch) ||
+        (item.cohort?.name ?? '')
+          .toLowerCase()
+          .includes(normalizedSearch) ||
+        (item.trainingModule?.title ?? '')
+          .toLowerCase()
+          .includes(normalizedSearch)
 
       const matchesStatus =
         selectedStatus === 'All' ||
@@ -70,7 +102,6 @@ function FeedbackPage({ title }: FeedbackPageProps) {
 
       return (
         matchesSearch &&
-        matchesDirection &&
         matchesStatus &&
         matchesCategory
       )
@@ -78,7 +109,6 @@ function FeedbackPage({ title }: FeedbackPageProps) {
   }, [
     feedback,
     searchTerm,
-    selectedDirection,
     selectedStatus,
     selectedCategory,
   ])
@@ -87,18 +117,12 @@ function FeedbackPage({ title }: FeedbackPageProps) {
     (item) => item.id === selectedFeedbackId,
   )
 
-  function handleRespond(id: string, response: string) {
-    setFeedback((currentFeedback) =>
-      currentFeedback.map((item) =>
-        item.id === id
-          ? {
-              ...item,
-              response,
-              status: 'In Progress',
-            }
-          : item,
-      ),
-    )
+  function handleRetry() {
+    setLoading(true)
+    setError(null)
+    setFeedback([])
+    setSelectedFeedbackId(null)
+    setRetryCount((current) => current + 1)
   }
 
   function handleBack() {
@@ -116,18 +140,38 @@ function FeedbackPage({ title }: FeedbackPageProps) {
           <h1>{title}</h1>
 
           <p>
-            Review feedback, respond to recommendations and track
-            follow-up actions related to your mentorship activities.
+            View feedback submissions and responses from your
+            County Mentor/RH.
           </p>
         </div>
       </div>
 
-      {selectedFeedback ? (
+      {loading ? (
+        <div
+          className="mentor-feedback-state"
+          role="status"
+          aria-live="polite"
+        >
+          <p>Loading your feedback submissions...</p>
+        </div>
+      ) : error ? (
+        <section
+          className="mentor-feedback-state mentor-feedback-state--error"
+          role="alert"
+        >
+          <h3>Unable to load feedback</h3>
+
+          <p>{error}</p>
+
+          <Button kind="primary" onClick={handleRetry}>
+            Try again
+          </Button>
+        </section>
+      ) : selectedFeedback ? (
         <FeedbackDetails
           key={selectedFeedback.id}
           feedback={selectedFeedback}
           onBack={handleBack}
-          onRespond={handleRespond}
         />
       ) : (
         <>
@@ -136,40 +180,40 @@ function FeedbackPage({ title }: FeedbackPageProps) {
           <section className="mentor-feedback-workspace">
             <div className="mentor-feedback-workspace__header">
               <div>
-                <h2>Feedback and communication</h2>
+                <h2>My feedback submissions</h2>
+
                 <p>
-                  View feedback received and submissions made by you.
+                  View feedback submitted by you and its review status.
                 </p>
               </div>
 
               <span className="feedback-record-count">
-                {filteredFeedback.length} records
+                {filteredFeedback.length}{' '}
+                {filteredFeedback.length === 1
+                  ? 'record'
+                  : 'records'}
               </span>
             </div>
 
             <FeedbackFilters
               searchTerm={searchTerm}
-              selectedDirection={selectedDirection}
               selectedStatus={selectedStatus}
               selectedCategory={selectedCategory}
               onSearchChange={setSearchTerm}
-              onDirectionChange={setSelectedDirection}
               onStatusChange={setSelectedStatus}
               onCategoryChange={setSelectedCategory}
             />
 
             <FeedbackList
               feedback={filteredFeedback}
-              onView={(item) => setSelectedFeedbackId(item.id)}
+              hasRecords={feedback.length > 0}
+              onView={(item) =>
+                setSelectedFeedbackId(item.id)
+              }
             />
           </section>
         </>
       )}
-
-      <p className="mentor-feedback-demo-notice">
-        Demonstration data: responses are held in local page state and
-        are not saved to the backend.
-      </p>
     </div>
   )
 }

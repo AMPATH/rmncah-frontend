@@ -14,7 +14,6 @@ import {
   deleteBackendDraftAssessment,
   getBackendAssessment,
   getBackendAssessmentTemplate,
-  getBackendFacilities,
   getBackendFacilityAssessmentHistory,
   getBackendSectionResponses,
   saveBackendSectionResponses,
@@ -25,8 +24,8 @@ import type {
   BackendAssessmentResponse,
   BackendAssessmentSection,
   BackendAssessmentTemplate,
-  BackendFacility,
   BackendFacilityAssessment,
+  MentorAssignedFacility,
 } from "../data/assessment-backend.types";
 
 import "../styles/facility-assessments.scss";
@@ -56,8 +55,9 @@ function getSubmissionIssues(error: unknown): SubmissionIssue[] {
     return [];
   }
 
-  const incompleteSections = (responseBody as { incompleteSections?: unknown })
-    .incompleteSections;
+  const incompleteSections = (responseBody as {
+    incompleteSections?: unknown;
+  }).incompleteSections;
 
   if (!Array.isArray(incompleteSections)) {
     return [];
@@ -132,8 +132,6 @@ function getAnswerableQuestions(section: BackendAssessmentSection) {
 
 /**
  * Return every section supplied by the active database template.
- *
- * Do not filter MPDSR or any other section here.
  * Section order and question order follow the database.
  */
 function getAssessmentSections(
@@ -183,10 +181,6 @@ function getAssessmentProgress(
   );
 }
 
-function getFacilityCounty(facility?: BackendFacility): string {
-  return facility?.subCounty?.county?.name ?? "County not recorded";
-}
-
 function getAssessmentStatusLabel(status: string): string {
   switch (status) {
     case "DRAFT":
@@ -210,11 +204,14 @@ function getResponseAnswers(
 }
 
 /**
- * Find the signed-in user's EmONC Mentor assignment
- * for this specific facility.
+ * Resolve the signed-in user's EmONC Mentor assignment
+ * for one specific facility.
  *
- * Do not use a generic "first Mentor assignment" helper:
- * the assignment must match the assessment's facility.
+ * The assignment must match:
+ * - Facility level
+ * - Facility ID
+ * - MENTOR role
+ * - EMONC module
  */
 function getMentorAssignmentForFacility(
   user: {
@@ -239,13 +236,52 @@ function getMentorAssignmentForFacility(
   return assignment?.organizationAssignmentId ?? null;
 }
 
+/**
+ * Build the facility selector from authenticated EmONC Mentor assignments.
+ *
+ * No generic facilities endpoint is called.
+ * Facility names and IDs come directly from the signed-in user's places.
+ */
+function getMentorAssignedFacilities(
+  user: {
+    places?: {
+      organizationAssignmentId: string;
+      level: string;
+      place: { id: string; name: string } | null;
+      roles: { code: string; module: string }[];
+    }[];
+  } | null,
+): MentorAssignedFacility[] {
+  if (!user?.places) return [];
+
+  return user.places
+    .filter(
+      (assignment) =>
+        assignment.level === "FACILITY" &&
+        assignment.place !== null &&
+        assignment.organizationAssignmentId.trim().length > 0 &&
+        assignment.roles.some(
+          (role) => role.code === "MENTOR" && role.module === "EMONC",
+        ),
+    )
+    .map((assignment) => ({
+      id: assignment.place!.id,
+      name: assignment.place!.name,
+      organizationAssignmentId: assignment.organizationAssignmentId,
+    }))
+    .sort((a, b) => a.name.localeCompare(b.name));
+}
+
 export default function FacilityAssessmentsPage({
   title,
 }: FacilityAssessmentsPageProps) {
   const { state } = useAuth();
   const user = state.status === "signedIn" ? state.user : null;
 
-  const [facilities, setFacilities] = useState<BackendFacility[]>([]);
+  const activeFacilities = useMemo(
+    () => getMentorAssignedFacilities(user),
+    [user],
+  );
 
   const [template, setTemplate] = useState<BackendAssessmentTemplate | null>(
     null,
@@ -298,32 +334,20 @@ export default function FacilityAssessmentsPage({
     return getAssessmentSections(assessmentTemplate);
   }, [selectedAssessment?.template, template]);
 
-  const activeFacilities = useMemo(
-    () =>
-      facilities
-        .filter(
-          (facility) =>
-            facility.isActive &&
-            Boolean(getMentorAssignmentForFacility(user, facility.id)),
-        )
-        .sort((a, b) => a.name.localeCompare(b.name)),
-    [facilities, user],
-  );
-
   const selectedFacility = useMemo(
     () =>
-      facilities.find(
+      activeFacilities.find(
         (facility) => facility.id === selectedAssessment?.facilityId,
       ),
-    [facilities, selectedAssessment],
+    [activeFacilities, selectedAssessment],
   );
 
   const facilityForDeletion = useMemo(
     () =>
-      facilities.find(
+      activeFacilities.find(
         (facility) => facility.id === assessmentToDelete?.facilityId,
       ),
-    [facilities, assessmentToDelete],
+    [activeFacilities, assessmentToDelete],
   );
 
   const currentSection = sections[selectedSectionIndex];
@@ -341,26 +365,34 @@ export default function FacilityAssessmentsPage({
   const readOnly =
     selectedAssessment !== null && selectedAssessment.status !== "DRAFT";
 
+  // Resolve the exact assignment for the selected assessment.
+  // This assignment is used for findings and assessment requests.
+  const findingsAssignmentId = useMemo(() => {
+    if (!selectedAssessment) return null;
+
+    return getMentorAssignmentForFacility(
+      user,
+      selectedAssessment.facilityId,
+    );
+  }, [user, selectedAssessment]);
+
   const loadHistory = useCallback(
     async (
-      facilityList: BackendFacility[],
+      facilityList: MentorAssignedFacility[],
     ): Promise<BackendFacilityAssessment[]> => {
       setHistoryError("");
 
+      if (facilityList.length === 0) {
+        return [];
+      }
+
       const results = await Promise.allSettled(
-        facilityList.map(async (facility) => {
-          const assignmentId = getMentorAssignmentForFacility(
-            user,
+        facilityList.map((facility) =>
+          getBackendFacilityAssessmentHistory(
             facility.id,
-          );
-
-          if (!assignmentId) return [];
-
-          return getBackendFacilityAssessmentHistory(
-            facility.id,
-            assignmentId,
-          );
-        }),
+            facility.organizationAssignmentId,
+          ),
+        ),
       );
 
       const failedFacilities: string[] = [];
@@ -387,7 +419,7 @@ export default function FacilityAssessmentsPage({
           new Date(b.startedAt).getTime() - new Date(a.startedAt).getTime(),
       );
     },
-    [user],
+    [],
   );
 
   const refreshHistory = useCallback(async () => {
@@ -395,10 +427,14 @@ export default function FacilityAssessmentsPage({
     setAssessments(records);
   }, [activeFacilities, loadHistory]);
 
-  function canDeleteAssessment(assessment: BackendFacilityAssessment): boolean {
+  function canDeleteAssessment(
+    assessment: BackendFacilityAssessment,
+  ): boolean {
     return (
       assessment.status === "DRAFT" &&
-      Boolean(getMentorAssignmentForFacility(user, assessment.facilityId))
+      Boolean(
+        getMentorAssignmentForFacility(user, assessment.facilityId),
+      )
     );
   }
 
@@ -431,7 +467,6 @@ export default function FacilityAssessmentsPage({
       return;
     }
 
-    // Recheck status immediately before sending the request.
     if (assessmentToDelete.status !== "DRAFT") {
       setDeleteError("Only unfinished draft assessments can be deleted.");
       return;
@@ -453,7 +488,10 @@ export default function FacilityAssessmentsPage({
     setDeleteError("");
 
     try {
-      await deleteBackendDraftAssessment(assessmentToDelete.id, assignmentId);
+      await deleteBackendDraftAssessment(
+        assessmentToDelete.id,
+        assignmentId,
+      );
 
       setAssessmentToDelete(null);
       setDeleteError("");
@@ -474,43 +512,46 @@ export default function FacilityAssessmentsPage({
     let active = true;
 
     async function load() {
+      // Defer state updates until after the effect has completed.
+      await Promise.resolve();
+
+      if (!active) return;
+
       setLoading(true);
       setError("");
+      setHistoryError("");
       setSubmissionIssues([]);
 
+      if (!user) {
+        setTemplate(null);
+        setAssessments([]);
+        setLoading(false);
+        setError("Sign in with an EmONC Mentor account to access Facility Assessments.");
+        return;
+      }
+
       try {
-        const [facilityList, activeTemplate] = await Promise.all([
-          getBackendFacilities(),
-          getBackendAssessmentTemplate(),
-        ]);
+        const activeTemplate = await getBackendAssessmentTemplate();
 
         if (!active) return;
 
-        const sortedFacilities = facilityList
-          .filter(
-            (facility) =>
-              facility.isActive &&
-              Boolean(getMentorAssignmentForFacility(user, facility.id)),
-          )
-          .sort((a, b) => a.name.localeCompare(b.name));
-
-        setFacilities(sortedFacilities);
         setTemplate(activeTemplate);
 
-        const histories = await loadHistory(sortedFacilities);
+        const histories = await loadHistory(activeFacilities);
 
         if (!active) return;
 
         setAssessments(histories);
       } catch (loadError) {
-        setHistoryError("");
-        if (active) {
-          setError(
-            loadError instanceof Error
-              ? loadError.message
-              : "Unable to load Facility Assessment data.",
-          );
-        }
+        if (!active) return;
+
+        setTemplate(null);
+        setAssessments([]);
+        setError(
+          loadError instanceof Error
+            ? loadError.message
+            : "Unable to load Facility Assessment data.",
+        );
       } finally {
         if (active) {
           setLoading(false);
@@ -523,7 +564,7 @@ export default function FacilityAssessmentsPage({
     return () => {
       active = false;
     };
-  }, [user, loadHistory]);
+  }, [user, activeFacilities, loadHistory]);
 
   async function startAssessment() {
     if (!facilityId) {
@@ -546,7 +587,10 @@ export default function FacilityAssessmentsPage({
     setDirtySectionIds(new Set());
 
     try {
-      const created = await createBackendAssessment(facilityId, assignmentId);
+      const created = await createBackendAssessment(
+        facilityId,
+        assignmentId,
+      );
 
       await openAssessment(created);
       await refreshHistory();
@@ -679,7 +723,6 @@ export default function FacilityAssessmentsPage({
       return;
     }
 
-    // Capture the sections being saved for this request.
     const sectionsToSave = sections.filter((section) =>
       dirtySectionIds.has(section.id),
     );
@@ -718,7 +761,6 @@ export default function FacilityAssessmentsPage({
 
       setSelectedAssessment(updated);
 
-      // Clear dirty state only after all section saves and refresh succeed.
       setDirtySectionIds((current) => {
         const next = new Set(current);
         sectionsToSave.forEach((section) => next.delete(section.id));
@@ -727,7 +769,6 @@ export default function FacilityAssessmentsPage({
 
       await refreshHistory();
     } catch (saveError) {
-      // Keep dirty sections so the user can retry the save.
       setError(
         saveError instanceof Error
           ? saveError.message
@@ -803,7 +844,6 @@ export default function FacilityAssessmentsPage({
 
       await refreshHistory();
     } catch (submitError) {
-      // Do not discard dirty state if saving or submission fails.
       const issues = getSubmissionIssues(submitError);
 
       setSubmissionIssues(issues);
@@ -855,13 +895,33 @@ export default function FacilityAssessmentsPage({
     );
   }
 
+  // Findings use the exact facility assignment associated with this assessment.
   if (selectedAssessment && workspaceView === "findings") {
+    if (!findingsAssignmentId) {
+      return (
+        <main className="facility-assessments">
+          <p role="alert">
+            Your active EmONC Mentor facility assignment could not be found.
+            You cannot access findings for this assessment.
+          </p>
+
+          <Button
+            kind="secondary"
+            onClick={() => setWorkspaceView("assessment")}
+          >
+            Back to assessment
+          </Button>
+        </main>
+      );
+    }
+
     return (
       <AssessmentFindingsPage
         assessment={selectedAssessment}
         facility={selectedFacility}
         sections={sections}
         answersBySection={answersBySection}
+        organizationAssignmentId={findingsAssignmentId}
         onBack={() => setWorkspaceView("assessment")}
       />
     );
@@ -894,8 +954,6 @@ export default function FacilityAssessmentsPage({
             <h1>{selectedFacility?.name ?? "Facility assessment"}</h1>
 
             <p>
-              {getFacilityCounty(selectedFacility)}
-              {" · "}
               Started {formatDate(selectedAssessment.startedAt)}
             </p>
           </div>
@@ -1000,8 +1058,8 @@ export default function FacilityAssessmentsPage({
                   {!sectionIsDisplayed && (
                     <p className="facility-assessments__submission-warning">
                       This section is not included in the questionnaire
-                      currently displayed. Please check the assessment template
-                      configuration.
+                      currently displayed. Please check the assessment
+                      template configuration.
                     </p>
                   )}
 
@@ -1133,7 +1191,7 @@ export default function FacilityAssessmentsPage({
         <div>
           <h2>Start a facility assessment</h2>
 
-          <p>Select a registered facility to begin a new assessment.</p>
+          <p>Select a facility assigned to your EmONC Mentor account.</p>
         </div>
 
         <div className="facility-assessments__start-fields">
@@ -1147,7 +1205,7 @@ export default function FacilityAssessmentsPage({
 
               {activeFacilities.map((facility) => (
                 <option value={facility.id} key={facility.id}>
-                  {facility.name} — {getFacilityCounty(facility)}
+                  {facility.name}
                 </option>
               ))}
             </select>
@@ -1162,6 +1220,12 @@ export default function FacilityAssessmentsPage({
         </div>
       </section>
 
+      {activeFacilities.length === 0 && (
+        <p className="facility-assessments__notice" role="status">
+          No EmONC Mentor facility assignments are available on your account.
+        </p>
+      )}
+
       {error && (
         <p className="facility-assessments__error" role="alert">
           {error}
@@ -1170,7 +1234,7 @@ export default function FacilityAssessmentsPage({
 
       <AssessmentHistory
         assessments={assessments}
-        facilities={facilities}
+        facilities={activeFacilities}
         loadingAssessment={loadingAssessment}
         historyError={historyError}
         canDeleteAssessment={canDeleteAssessment}

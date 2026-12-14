@@ -1,7 +1,8 @@
+
 import type {
   BackendAssessmentQuestion,
   BackendAssessmentSection,
-  BackendFacility,
+  MentorAssignedFacility,
 } from '../data/assessment-backend.types'
 
 type AnswerValue = unknown
@@ -12,7 +13,7 @@ interface AssessmentSectionRendererProps {
   section: BackendAssessmentSection
   answers: AnswerMap
   onAnswerChange: (questionId: string, answer: AnswerValue) => void
-  facility?: BackendFacility
+  facility?: MentorAssignedFacility
   readOnly?: boolean
 }
 
@@ -118,7 +119,6 @@ function getDisplayLabel(part: Config, fallback: string): string {
   return String(part.label ?? part.title ?? part.question ?? fallback)
 }
 
-// Returns the first value that is a non-empty string, otherwise undefined.
 function readText(...values: unknown[]): string | undefined {
   for (const value of values) {
     if (typeof value === 'string' && value.trim() !== '') return value.trim()
@@ -130,7 +130,6 @@ function getPartKey(part: Config, fallback: string): string {
   return String(part.key ?? part.code ?? fallback)
 }
 
-// Looks for a group name stored on a single composite part.
 function getPartGroupLabel(part: Config): string | undefined {
   if (part.group !== null && typeof part.group === 'object') {
     const group = asObject(part.group)
@@ -146,9 +145,6 @@ function getPartGroupLabel(part: Config): string | undefined {
   )
 }
 
-// Finds the size of a block of labels that repeats through the whole list,
-// e.g. [A, B, C, A, B, C, A, B, C] -> 3. Blocks must be at least 3 long
-// so small composites (for example Day/Night pairs) are never regrouped.
 function findRepeatingBlockSize(labels: string[]): number | null {
   const total = labels.length
 
@@ -163,15 +159,6 @@ function findRepeatingBlockSize(labels: string[]): number | null {
   return null
 }
 
-/**
- * Works out whether a composite question's parts belong to separate groups.
- * It only uses information that is already in the template, in this order:
- *   1. an explicit `config.groups` list (each group naming its part keys)
- *   2. a group name stored on every part (label/title/name/key)
- *   3. the part labels repeating in equal blocks (e.g. 5 labels x 3)
- * Returns null when no grouping is found, so the question renders flat
- * exactly as before.
- */
 function getCompositeGroups(
   question: BackendAssessmentQuestion,
   parts: Config[],
@@ -179,12 +166,11 @@ function getCompositeGroups(
   if (parts.length < 2) return null
 
   const nestedConfig = asObject(getQuestionConfig(question).config)
-
-  // 1. Explicit groups declared in the template
   const declared = asArray(nestedConfig.groups).map(asObject)
 
   if (declared.length > 1) {
     const partsByKey = new Map<string, Config>()
+
     parts.forEach((part, index) => {
       partsByKey.set(getPartKey(part, String(index)), part)
     })
@@ -197,6 +183,7 @@ function getCompositeGroups(
           const entry = asObject(item)
           return String(entry.key ?? entry.code ?? '')
         }
+
         return String(item)
       })
 
@@ -213,11 +200,9 @@ function getCompositeGroups(
 
     const covered = groups.reduce((sum, group) => sum + group.parts.length, 0)
 
-    // Only trust the declared groups if every part is placed exactly once
     if (groups.length > 1 && covered === parts.length) return groups
   }
 
-  // 2. A group name stored on each part
   const partGroupLabels = parts.map(getPartGroupLabel)
 
   if (partGroupLabels.every((label) => label !== undefined)) {
@@ -231,6 +216,7 @@ function getCompositeGroups(
         buckets.set(label, [])
         order.push(label)
       }
+
       buckets.get(label)?.push(part)
     })
 
@@ -243,10 +229,10 @@ function getCompositeGroups(
     }
   }
 
-  // 3. Part labels that repeat in equal blocks (no group names available)
   const labels = parts.map((part, index) =>
     getDisplayLabel(part, getPartKey(part, String(index))).trim().toLowerCase(),
   )
+
   const blockSize = findRepeatingBlockSize(labels)
 
   if (blockSize !== null) {
@@ -283,40 +269,36 @@ function getInputValue(value: unknown, type: 'date' | 'time'): string {
   return match?.[1] ?? raw
 }
 
-function FacilityDetails({ facility }: { facility?: BackendFacility }) {
+function FacilityDetails({
+  facility,
+}: {
+  facility?: MentorAssignedFacility
+}) {
   if (!facility) return null
 
-  const details = [
-    { label: 'Facility name', value: facility.name },
-    { label: 'MFL code', value: facility.mflCode || 'Not recorded' },
-    { label: 'Facility level', value: facility.level || 'Not recorded' },
-    { label: 'Facility type', value: facility.type || 'Not recorded' },
-    { label: 'Ownership', value: facility.ownership || 'Not recorded' },
-    { label: 'County', value: facility.subCounty?.county?.name || 'Not recorded' },
-    { label: 'Sub-county', value: facility.subCounty?.name || 'Not recorded' },
-  ]
-
   return (
-    <section className="assessment-profile-details" aria-label="Selected facility details">
+    <section
+      className="assessment-profile-details"
+      aria-label="Selected facility details"
+    >
       <div className="assessment-profile-details__heading">
         <div>
           <h3>Selected facility</h3>
-          <p>Facility details are taken from the registered facility record.</p>
+          <p>Facility assigned to your EmONC mentorship account.</p>
         </div>
-        <span>Facility record</span>
+        <span>Assigned facility</span>
       </div>
 
       <div className="assessment-profile-details__grid">
-        {details.map((detail) => (
-          <div className="assessment-profile-details__item" key={detail.label}>
-            <span>{detail.label}</span>
-            <strong>{detail.value}</strong>
-          </div>
-        ))}
+        <div className="assessment-profile-details__item">
+          <span>Facility name</span>
+          <strong>{facility.name}</strong>
+        </div>
       </div>
     </section>
   )
 }
+
 function ChoiceControl({
   id,
   label,
@@ -662,8 +644,6 @@ function QuestionResponse({
       )
     }
 
-    // Same rendering and same answer shape for every part, grouped or not:
-    // the answer is still { ...current, [key]: nextValue }
     const renderPart = (part: Config, index: number) => {
       const key = String(part.key ?? part.code ?? index)
 
@@ -780,7 +760,7 @@ function FacilityProfile({
 }: {
   questions: BackendAssessmentQuestion[]
   answers: AnswerMap
-  facility?: BackendFacility
+  facility?: MentorAssignedFacility
   onAnswerChange: (questionId: string, answer: unknown) => void
   readOnly: boolean
 }) {
@@ -839,7 +819,8 @@ export default function AssessmentSectionRenderer({
     .filter((question) => question.isAnswerable)
     .sort((a, b) => a.order - b.order)
 
-  const isFacilityProfile = section.title.trim().toLowerCase() === 'facility profile'
+  const isFacilityProfile =
+    section.title.trim().toLowerCase() === 'facility profile'
 
   return (
     <section className="assessment-questionnaire-section">

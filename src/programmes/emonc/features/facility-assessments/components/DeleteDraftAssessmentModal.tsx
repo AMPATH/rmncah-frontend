@@ -1,13 +1,14 @@
+
 import { Modal } from "@carbon/react";
 
 import type {
-  BackendFacility,
+  MentorAssignedFacility,
   BackendFacilityAssessment,
 } from "../data/assessment-backend.types";
 
 interface DeleteDraftAssessmentModalProps {
   assessment: BackendFacilityAssessment | null;
-  facility?: BackendFacility;
+  facility?: MentorAssignedFacility;
   deleting: boolean;
   error: string;
   onClose: () => void;
@@ -58,7 +59,7 @@ export default function DeleteDraftAssessmentModal({
         <dl>
           <div>
             <dt>Facility</dt>
-            <dd>{facility?.name ?? "Unknown facility"}</dd>
+            <dd>{facility?.name ?? "Facility assignment unavailable"}</dd>
           </div>
 
           <div>
@@ -73,8 +74,8 @@ export default function DeleteDraftAssessmentModal({
         </dl>
 
         <p>
-          All responses, findings and recommendations associated with this draft
-          will also be permanently deleted. This action cannot be undone.
+          All responses, findings and recommendations associated with this
+          draft will also be permanently deleted. This action cannot be undone.
         </p>
 
         {error && (

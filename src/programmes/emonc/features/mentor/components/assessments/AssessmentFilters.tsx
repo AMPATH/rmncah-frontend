@@ -1,16 +1,13 @@
 
 import { Search, Button } from '@carbon/react'
 
-
 interface AssessmentFiltersProps {
   searchTerm: string
   selectedCohort: string
-  selectedType: string
   selectedStatus: string
   cohortOptions: string[]
   onSearchChange: (value: string) => void
   onCohortChange: (value: string) => void
-  onTypeChange: (value: string) => void
   onStatusChange: (value: string) => void
   onClear: () => void
 }
@@ -18,19 +15,16 @@ interface AssessmentFiltersProps {
 export default function AssessmentFilters({
   searchTerm,
   selectedCohort,
-  selectedType,
   selectedStatus,
   cohortOptions,
   onSearchChange,
   onCohortChange,
-  onTypeChange,
   onStatusChange,
   onClear,
 }: AssessmentFiltersProps) {
   const hasFilters =
     searchTerm !== '' ||
     selectedCohort !== 'All cohorts' ||
-    selectedType !== 'All types' ||
     selectedStatus !== 'All statuses'
 
   return (
@@ -38,8 +32,8 @@ export default function AssessmentFilters({
       <div className="assessment-filters__search">
         <Search
           size="lg"
-          labelText="Search assessments"
-          placeholder="Search mentee, module or facility"
+          labelText="Search mentees"
+          placeholder="Search mentee or facility"
           value={searchTerm}
           onChange={(event) => onSearchChange(event.target.value)}
         />
@@ -62,30 +56,17 @@ export default function AssessmentFilters({
       </div>
 
       <div className="assessment-filters__field">
-        <label htmlFor="assessment-type">Assessment type</label>
-        <select
-          id="assessment-type"
-          value={selectedType}
-          onChange={(event) => onTypeChange(event.target.value)}
-        >
-          <option>All types</option>
-          <option value="Theory">Theory</option>
-          <option value="Practical">Practical</option>
-        </select>
-      </div>
-
-      <div className="assessment-filters__field">
-        <label htmlFor="assessment-status">Status</label>
+        <label htmlFor="assessment-status">Learning status</label>
         <select
           id="assessment-status"
           value={selectedStatus}
           onChange={(event) => onStatusChange(event.target.value)}
         >
           <option>All statuses</option>
-          <option value="Scheduled">Scheduled</option>
-          <option value="In Progress">In Progress</option>
+          <option value="Not started">Not started</option>
+          <option value="In progress">In progress</option>
           <option value="Completed">Completed</option>
-          <option value="Cancelled">Cancelled</option>
+          <option value="Status unavailable">Status unavailable</option>
         </select>
       </div>
 

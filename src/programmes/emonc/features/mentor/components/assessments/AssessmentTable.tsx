@@ -1,38 +1,33 @@
 
 import { Button, Tag } from '@carbon/react'
-import type { MentorAssessment } from '../../types/mentor.types.ts'
+import type { MentorMenteeProgress } from '../../services/mentor-mentee-progress.service.ts'
 
 interface AssessmentTableProps {
-  assessments: MentorAssessment[]
-  onView: (assessment: MentorAssessment) => void
+  assessments: MentorMenteeProgress[]
+  onView: (assessment: MentorMenteeProgress) => void
 }
 
-function getStatusType(status: MentorAssessment['status']) {
+function getStatusType(status: MentorMenteeProgress['status']) {
   switch (status) {
     case 'Completed':
       return 'green'
-    case 'In Progress':
+    case 'In progress':
       return 'blue'
-    case 'Scheduled':
+    case 'Not started':
       return 'purple'
-    case 'Cancelled':
-      return 'red'
     default:
       return 'gray'
   }
 }
 
-function getOutcomeType(outcome: MentorAssessment['outcome']) {
-  switch (outcome) {
-    case 'Competent':
-      return 'green'
-    case 'Needs Support':
-      return 'red'
-    case 'Pending':
-      return 'gray'
-    default:
-      return 'gray'
-  }
+function formatDate(value: string | null): string {
+  if (!value) return '—'
+
+  const date = new Date(value)
+
+  return Number.isNaN(date.getTime())
+    ? '—'
+    : date.toLocaleDateString('en-GB')
 }
 
 export default function AssessmentTable({
@@ -42,9 +37,9 @@ export default function AssessmentTable({
   if (assessments.length === 0) {
     return (
       <div className="assessment-empty">
-        <h3>No assessments found</h3>
+        <h3>No mentee progress found</h3>
         <p>
-          Try adjusting your search or filters to find an assessment.
+          There are no matching learning records for the selected filters.
         </p>
       </div>
     )
@@ -57,11 +52,9 @@ export default function AssessmentTable({
           <tr>
             <th>Mentee</th>
             <th>Cohort / Facility</th>
-            <th>Module</th>
-            <th>Type</th>
-            <th>Date</th>
+            <th>Progress</th>
+            <th>Last updated</th>
             <th>Status</th>
-            <th>Outcome</th>
             <th>Action</th>
           </tr>
         </thead>
@@ -75,29 +68,25 @@ export default function AssessmentTable({
 
               <td>
                 <div>{assessment.cohortName}</div>
-                <small>{assessment.facility}</small>
-              </td>
-
-              <td>{assessment.moduleTitle}</td>
-
-              <td>{assessment.assessmentType}</td>
-
-              <td>
-                {new Date(
-                  `${assessment.scheduledDate}T00:00:00`,
-                ).toLocaleDateString('en-GB')}
+                <small>{assessment.facility ?? '—'}</small>
               </td>
 
               <td>
-                <Tag type={getStatusType(assessment.status)}>
-                  {assessment.status}
-                </Tag>
+                {assessment.progressPercentage === null
+                  ? '—'
+                  : `${assessment.progressPercentage}%`}
               </td>
 
+              <td>{formatDate(assessment.lastUpdated)}</td>
+
               <td>
-                <Tag type={getOutcomeType(assessment.outcome)}>
-                  {assessment.outcome}
-                </Tag>
+                {assessment.status ? (
+                  <Tag type={getStatusType(assessment.status)}>
+                    {assessment.status}
+                  </Tag>
+                ) : (
+                  <Tag type="gray">No progress</Tag>
+                )}
               </td>
 
               <td>

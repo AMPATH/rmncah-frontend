@@ -300,16 +300,29 @@ export interface MentorAssignedMentee {
 }
 
 /**
- * Learning material joined to its published curriculum module and section.
+ * Mentor Learning Resources — backend-integrated contract.
+ *
+ * Resources are obtained from active learning materials belonging to
+ * modules assigned to the signed-in mentor's cohorts.
+ *
+ * Uploaded E-books and Slides are retrieved through the authenticated
+ * backend download endpoint. Their private file URLs are never exposed.
+ *
+ * Videos use their external URL.
  */
+export type MentorLearningResourceType =
+  | 'E-book'
+  | 'Slides'
+  | 'Video'
+
 export interface MentorLearningResource {
   id: string
   title: string
   description: string
-  type: 'E-book' | 'Slides' | 'Video'
+  type: MentorLearningResourceType
   moduleTitle: string
-  sectionTitle?: string
   fileName: string
   fileSize: string
-  resourceUrl: string
+  externalUrl: string
+  canDownload: boolean
 }

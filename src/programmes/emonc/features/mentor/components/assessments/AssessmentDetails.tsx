@@ -1,28 +1,49 @@
 
 import { Button, Tag } from '@carbon/react'
 
-import type { MentorAssessment } from '../../types/mentor.types.ts'
+import type { MentorMenteeProgress } from '../../services/mentor-mentee-progress.service.ts'
 
 interface AssessmentDetailsProps {
-  assessment: MentorAssessment
+  assessment: MentorMenteeProgress
   onClose: () => void
-  onEdit: () => void
+}
+
+function formatDate(value: string | null): string {
+  if (!value) return '—'
+
+  const date = new Date(value)
+
+  return Number.isNaN(date.getTime())
+    ? '—'
+    : date.toLocaleDateString('en-GB')
+}
+
+function getStatusType(status: MentorMenteeProgress['status']) {
+  switch (status) {
+    case 'Completed':
+      return 'green'
+    case 'In progress':
+      return 'blue'
+    case 'Not started':
+      return 'purple'
+    default:
+      return 'gray'
+  }
 }
 
 export default function AssessmentDetails({
   assessment,
   onClose,
-  onEdit,
 }: AssessmentDetailsProps) {
   return (
     <section className="assessment-details">
       <div className="assessment-details__header">
         <div>
           <span className="assessment-details__eyebrow">
-            ASSESSMENT RECORD
+            MENTEE LEARNING PROGRESS
           </span>
           <h2>{assessment.menteeName}</h2>
-          <p>{assessment.moduleTitle}</p>
+          <p>{assessment.cohortName}</p>
         </div>
 
         <Button kind="ghost" size="sm" onClick={onClose}>
@@ -31,22 +52,32 @@ export default function AssessmentDetails({
       </div>
 
       <div className="assessment-details__tags">
-        <Tag type="blue">{assessment.assessmentType}</Tag>
-        <Tag type="gray">{assessment.status}</Tag>
-        <Tag
-          type={
-            assessment.outcome === 'Competent'
-              ? 'green'
-              : assessment.outcome === 'Needs Support'
-                ? 'red'
-                : 'gray'
-          }
-        >
-          {assessment.outcome}
+        {assessment.status ? (
+          <Tag type={getStatusType(assessment.status)}>
+            {assessment.status}
+          </Tag>
+        ) : (
+          <Tag type="gray">No progress recorded</Tag>
+        )}
+
+        <Tag type="blue">
+          {assessment.progressPercentage === null
+            ? 'Progress unavailable'
+            : `${assessment.progressPercentage}%`}
         </Tag>
       </div>
 
       <div className="assessment-details__grid">
+        <div>
+          <span>Mentee</span>
+          <strong>{assessment.menteeName}</strong>
+        </div>
+
+        <div>
+          <span>Email</span>
+          <strong>{assessment.email || '—'}</strong>
+        </div>
+
         <div>
           <span>Cohort</span>
           <strong>{assessment.cohortName}</strong>
@@ -54,41 +85,44 @@ export default function AssessmentDetails({
 
         <div>
           <span>Facility</span>
-          <strong>{assessment.facility}</strong>
+          <strong>{assessment.facility ?? '—'}</strong>
         </div>
 
         <div>
-          <span>Assessment date</span>
+          <span>Assignment</span>
           <strong>
-            {new Date(
-              `${assessment.scheduledDate}T00:00:00`,
-            ).toLocaleDateString('en-GB')}
+            {assessment.assignmentId ?? 'No progress record'}
           </strong>
         </div>
 
         <div>
-          <span>Assessor</span>
-          <strong>{assessment.assessor}</strong>
+          <span>Progress</span>
+          <strong>
+            {assessment.progressPercentage === null
+              ? '—'
+              : `${assessment.progressPercentage}%`}
+          </strong>
         </div>
 
         <div>
-          <span>Follow-up required</span>
-          <strong>{assessment.followUpRequired ? 'Yes' : 'No'}</strong>
+          <span>Started</span>
+          <strong>{formatDate(assessment.startedAt)}</strong>
         </div>
-      </div>
 
-      <div className="assessment-details__notes">
-        <h3>Assessment notes</h3>
-        <p>{assessment.notes || 'No assessment notes recorded.'}</p>
+        <div>
+          <span>Completed</span>
+          <strong>{formatDate(assessment.completedAt)}</strong>
+        </div>
+
+        <div>
+          <span>Last updated</span>
+          <strong>{formatDate(assessment.lastUpdated)}</strong>
+        </div>
       </div>
 
       <div className="assessment-details__footer">
         <Button kind="secondary" onClick={onClose}>
           Close details
-        </Button>
-
-        <Button onClick={onEdit}>
-          Update assessment
         </Button>
       </div>
     </section>

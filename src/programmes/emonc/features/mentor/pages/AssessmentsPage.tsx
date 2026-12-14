@@ -1,18 +1,15 @@
 
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 
 import AssessmentSummary from '../components/assessments/AssessmentSummary'
 import AssessmentFilters from '../components/assessments/AssessmentFilters'
 import AssessmentTable from '../components/assessments/AssessmentTable'
 import AssessmentDetails from '../components/assessments/AssessmentDetails'
-import AssessmentForm from '../components/assessments/AssessmentForm'
 
-import { mentorAssessmentsData } from '../../../data/demo/mentorship/mentorAssessmentsData'
-
-import type {
-  MentorAssessment,
-  MentorAssessmentFormValues,
-} from '../types/mentor.types.ts'
+import {
+  getMentorMenteeProgress,
+  type MentorMenteeProgress,
+} from '../services/mentor-mentee-progress.service.ts'
 
 import '../styles/mentor-assessments.scss'
 
@@ -20,98 +17,123 @@ interface AssessmentsPageProps {
   title: string
 }
 
+function getErrorMessage(error: unknown): string {
+  if (error instanceof Error && error.message) {
+    return error.message
+  }
+
+  return 'Unable to load mentee learning progress. Please try again later.'
+}
+
 function AssessmentsPage({ title }: AssessmentsPageProps) {
-  const [assessments, setAssessments] = useState<MentorAssessment[]>(
-    mentorAssessmentsData,
-  )
+  const [assessments, setAssessments] =
+    useState<MentorMenteeProgress[] | null>(null)
+
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
 
   const [searchTerm, setSearchTerm] = useState('')
   const [selectedCohort, setSelectedCohort] = useState('All cohorts')
-  const [selectedType, setSelectedType] = useState('All types')
   const [selectedStatus, setSelectedStatus] = useState('All statuses')
 
   const [selectedAssessmentId, setSelectedAssessmentId] =
     useState<string | null>(null)
 
-  const [isEditing, setIsEditing] = useState(false)
+  useEffect(() => {
+    let active = true
+
+    async function loadProgress() {
+      try {
+        const data = await getMentorMenteeProgress()
+
+        if (active) {
+          setAssessments(data)
+          setError(null)
+        }
+      } catch (requestError: unknown) {
+        if (active) {
+          setAssessments(null)
+          setError(getErrorMessage(requestError))
+        }
+      } finally {
+        if (active) {
+          setLoading(false)
+        }
+      }
+    }
+
+    void loadProgress()
+
+    return () => {
+      active = false
+    }
+  }, [])
+
+  const availableAssessments = useMemo(
+    () => assessments ?? [],
+    [assessments],
+  )
 
   const cohortOptions = useMemo(
-    () => [
-      ...new Set(assessments.map((item) => item.cohortName)),
-    ],
-    [assessments],
+    () =>
+      [
+        ...new Set(
+          availableAssessments.flatMap(
+            (assessment) => assessment.cohortNames,
+          ),
+        ),
+      ].filter(Boolean),
+    [availableAssessments],
   )
 
   const filteredAssessments = useMemo(() => {
     const query = searchTerm.trim().toLowerCase()
 
-    return assessments.filter((assessment) => {
+    return availableAssessments.filter((assessment) => {
       const matchesSearch =
         query === '' ||
         assessment.menteeName.toLowerCase().includes(query) ||
-        assessment.moduleTitle.toLowerCase().includes(query) ||
-        assessment.facility.toLowerCase().includes(query)
+        assessment.email.toLowerCase().includes(query) ||
+        assessment.cohortName.toLowerCase().includes(query) ||
+        (assessment.facility ?? '').toLowerCase().includes(query)
 
       const matchesCohort =
         selectedCohort === 'All cohorts' ||
-        assessment.cohortName === selectedCohort
-
-      const matchesType =
-        selectedType === 'All types' ||
-        assessment.assessmentType === selectedType
+        assessment.cohortNames.includes(selectedCohort)
 
       const matchesStatus =
         selectedStatus === 'All statuses' ||
         assessment.status === selectedStatus
 
-      return (
-        matchesSearch &&
-        matchesCohort &&
-        matchesType &&
-        matchesStatus
-      )
+      return matchesSearch && matchesCohort && matchesStatus
     })
   }, [
-    assessments,
+    availableAssessments,
     searchTerm,
     selectedCohort,
-    selectedType,
     selectedStatus,
   ])
 
-  const selectedAssessment = assessments.find(
-    (item) => item.id === selectedAssessmentId,
+  const selectedAssessment = useMemo(
+    () =>
+      availableAssessments.find(
+        (assessment) => assessment.id === selectedAssessmentId,
+      ) ?? null,
+    [availableAssessments, selectedAssessmentId],
   )
 
   function handleClearFilters() {
     setSearchTerm('')
     setSelectedCohort('All cohorts')
-    setSelectedType('All types')
     setSelectedStatus('All statuses')
   }
 
-  function handleView(assessment: MentorAssessment) {
+  function handleView(assessment: MentorMenteeProgress) {
     setSelectedAssessmentId(assessment.id)
-    setIsEditing(false)
-  }
-
-  function handleSave(values: MentorAssessmentFormValues) {
-    if (!selectedAssessmentId) return
-
-    setAssessments((current) =>
-      current.map((assessment) =>
-        assessment.id === selectedAssessmentId
-          ? { ...assessment, ...values }
-          : assessment,
-      ),
-    )
-
-    setIsEditing(false)
   }
 
   function handleCloseDetails() {
     setSelectedAssessmentId(null)
-    setIsEditing(false)
   }
 
   return (
@@ -120,8 +142,8 @@ function AssessmentsPage({ title }: AssessmentsPageProps) {
         <div>
           <h1>{title}</h1>
           <p>
-            Assess mentee knowledge and practical competencies across your
-            assigned cohorts.
+            Monitor learning progress for mentees across your assigned
+            cohorts.
           </p>
         </div>
       </header>
@@ -131,54 +153,76 @@ function AssessmentsPage({ title }: AssessmentsPageProps) {
       <section className="mentor-assessments__directory">
         <div className="mentor-assessments__section-heading">
           <div>
-            <h2>Assessment directory</h2>
+            <h2>Mentee learning progress</h2>
             <p>
-              Review assessment records and monitor competency outcomes.
+              Review individual mentee progress records across your
+              assigned cohorts.
             </p>
           </div>
 
           <span>
-            {filteredAssessments.length}{' '}
-            {filteredAssessments.length === 1 ? 'record' : 'records'}
+            {assessments === null
+              ? '—'
+              : `${filteredAssessments.length} ${
+                  filteredAssessments.length === 1
+                    ? 'record'
+                    : 'records'
+                }`}
           </span>
         </div>
 
         <AssessmentFilters
           searchTerm={searchTerm}
           selectedCohort={selectedCohort}
-          selectedType={selectedType}
           selectedStatus={selectedStatus}
           cohortOptions={cohortOptions}
           onSearchChange={setSearchTerm}
           onCohortChange={setSelectedCohort}
-          onTypeChange={setSelectedType}
           onStatusChange={setSelectedStatus}
           onClear={handleClearFilters}
         />
 
-        <AssessmentTable
-          assessments={filteredAssessments}
-          onView={handleView}
-        />
+        {loading ? (
+          <div className="assessment-empty">
+            <p>Loading mentee learning progress...</p>
+          </div>
+        ) : error ? (
+          <div className="assessment-empty" role="alert">
+            <h3>Unable to load mentee progress</h3>
+            <p>{error}</p>
+          </div>
+        ) : assessments?.length === 0 ? (
+          <div className="assessment-empty">
+            <h3>No mentees found</h3>
+            <p>
+              There are currently no mentees assigned to your cohorts.
+            </p>
+          </div>
+        ) : (
+          <AssessmentTable
+            assessments={filteredAssessments}
+            onView={handleView}
+          />
+        )}
       </section>
 
       {selectedAssessment && (
-        <div className="assessment-overlay">
-          <div className="assessment-overlay__panel">
-            {isEditing ? (
-              <AssessmentForm
-                key={selectedAssessment.id}
-                assessment={selectedAssessment}
-                onSave={handleSave}
-                onCancel={() => setIsEditing(false)}
-              />
-            ) : (
-              <AssessmentDetails
-                assessment={selectedAssessment}
-                onClose={handleCloseDetails}
-                onEdit={() => setIsEditing(true)}
-              />
-            )}
+        <div
+          className="assessment-overlay"
+          role="presentation"
+          onClick={handleCloseDetails}
+        >
+          <div
+            className="assessment-overlay__panel"
+            role="dialog"
+            aria-modal="true"
+            aria-label={`${selectedAssessment.menteeName} learning progress`}
+            onClick={(event) => event.stopPropagation()}
+          >
+            <AssessmentDetails
+              assessment={selectedAssessment}
+              onClose={handleCloseDetails}
+            />
           </div>
         </div>
       )}

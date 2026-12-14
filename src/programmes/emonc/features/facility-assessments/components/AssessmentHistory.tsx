@@ -1,13 +1,14 @@
+
 import { Button } from "@carbon/react";
 
 import type {
-  BackendFacility,
+  MentorAssignedFacility,
   BackendFacilityAssessment,
 } from "../data/assessment-backend.types";
 
 interface AssessmentHistoryProps {
   assessments: BackendFacilityAssessment[];
-  facilities: BackendFacility[];
+  facilities: MentorAssignedFacility[];
   loadingAssessment: boolean;
   historyError: string;
   canDeleteAssessment: (assessment: BackendFacilityAssessment) => boolean;
@@ -27,10 +28,6 @@ function formatDate(value?: string | null): string {
     month: "short",
     year: "numeric",
   }).format(date);
-}
-
-function getFacilityCounty(facility?: BackendFacility): string {
-  return facility?.subCounty?.county?.name ?? "County not recorded";
 }
 
 function getStatusLabel(status: string): string {
@@ -74,7 +71,9 @@ export default function AssessmentHistory({
 
       {assessments.length === 0 ? (
         <div className="facility-assessments__empty">
-          {historyError ? "No assessment records could be loaded." : "No facility assessments have been started."}
+          {historyError
+            ? "No assessment records could be loaded."
+            : "No facility assessments have been started."}
         </div>
       ) : (
         <div className="facility-assessments__table-wrap">
@@ -82,7 +81,6 @@ export default function AssessmentHistory({
             <thead>
               <tr>
                 <th>Facility</th>
-                <th>County</th>
                 <th>Started</th>
                 <th>Status</th>
                 <th>Responses</th>
@@ -97,13 +95,14 @@ export default function AssessmentHistory({
                 );
 
                 const isDraft = assessment.status === "DRAFT";
-                const mayDelete = isDraft && canDeleteAssessment(assessment);
+                const mayDelete =
+                  isDraft && canDeleteAssessment(assessment);
 
                 return (
                   <tr key={assessment.id}>
-                    <td>{facility?.name ?? "Facility no longer available"}</td>
-
-                    <td>{getFacilityCounty(facility)}</td>
+                    <td>
+                      {facility?.name ?? "Facility assignment unavailable"}
+                    </td>
 
                     <td>{formatDate(assessment.startedAt)}</td>
 
