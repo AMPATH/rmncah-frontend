@@ -10,7 +10,6 @@ import EmONCTopbar from '../layout/topbar/EmONCTopbar'
 import type { UserRole } from '../config/roles'
 import { getEmoncRoles } from '../config/roleAccess'
 import { navigationByRole } from '../config/navigation'
-import { initializeDemoData } from '../data/seed/seed-initializer'
 
 // County Mentor pages
 import CountyMentorOverviewPage from '../features/county-mentor/pages/OverviewPage'
@@ -81,13 +80,6 @@ function App() {
   const { state } = useAuth()
 
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false)
-
-  // Keep the existing EmONC demo-data initialization.
-  useEffect(() => {
-    const seedResult = initializeDemoData()
-
-    console.info('[EmONC] Demo data initialization:', seedResult)
-  }, [])
 
   // Derive EmONC access exclusively from the authenticated user.
   const user = state.status === 'signedIn' ? state.user : null
