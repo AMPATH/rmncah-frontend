@@ -59,7 +59,7 @@ const authHeader = (fetchMock: ReturnType<typeof vi.fn>, call: number) =>
 
 describe('authApi', () => {
   beforeEach(() => {
-    localStorage.clear();
+    sessionStorage.clear();
   });
 
   afterEach(() => {
@@ -73,8 +73,8 @@ describe('authApi', () => {
     );
 
     expect((await login(user.email, 'password1')).firstName).toBe('Test');
-    expect(localStorage.getItem('rmncah.accessToken')).toBe('a1');
-    expect(localStorage.getItem('rmncah.refreshToken')).toBe('r1');
+    expect(sessionStorage.getItem('rmncah.accessToken')).toBe('a1');
+    expect(sessionStorage.getItem('rmncah.refreshToken')).toBe('r1');
   });
 
   it('adds the roles the backend says the user holds', async () => {
@@ -127,8 +127,8 @@ describe('authApi', () => {
       status: 404,
     });
 
-    expect(localStorage.getItem('rmncah.accessToken')).toBeNull();
-    expect(localStorage.getItem('rmncah.refreshToken')).toBeNull();
+    expect(sessionStorage.getItem('rmncah.accessToken')).toBeNull();
+    expect(sessionStorage.getItem('rmncah.refreshToken')).toBeNull();
   });
 
   it('collects platform roles and the roles held at every place', () => {
@@ -203,8 +203,8 @@ describe('authApi', () => {
   });
 
   it('renews an expired access token and tries again', async () => {
-    localStorage.setItem('rmncah.accessToken', 'a1');
-    localStorage.setItem('rmncah.refreshToken', 'r1');
+    sessionStorage.setItem('rmncah.accessToken', 'a1');
+    sessionStorage.setItem('rmncah.refreshToken', 'r1');
 
     const fetchMock = mockFetch(
       fail(401, 'Unauthorized'),
@@ -215,11 +215,11 @@ describe('authApi', () => {
 
     expect((await loadCurrentUser())?.id).toBe('1');
     expect(authHeader(fetchMock, 2)).toBe('Bearer a2');
-    expect(localStorage.getItem('rmncah.refreshToken')).toBe('r2');
+    expect(sessionStorage.getItem('rmncah.refreshToken')).toBe('r2');
   });
 
   it('treats a refused refresh as no session', async () => {
-    localStorage.setItem('rmncah.refreshToken', 'old');
+    sessionStorage.setItem('rmncah.refreshToken', 'old');
 
     mockFetch(
       fail(401, 'Unauthorized'),
@@ -227,11 +227,11 @@ describe('authApi', () => {
     );
 
     expect(await loadCurrentUser()).toBeNull();
-    expect(localStorage.getItem('rmncah.refreshToken')).toBeNull();
+    expect(sessionStorage.getItem('rmncah.refreshToken')).toBeNull();
   });
 
   it('shares one refresh between requests that fail together', async () => {
-    localStorage.setItem('rmncah.refreshToken', 'r1');
+    sessionStorage.setItem('rmncah.refreshToken', 'r1');
 
     const fetchMock = mockFetch(ok(tokens(2)));
 
@@ -245,8 +245,8 @@ describe('authApi', () => {
   });
 
   it('signs out locally even when the server cannot be reached', async () => {
-    localStorage.setItem('rmncah.accessToken', 'a1');
-    localStorage.setItem('rmncah.refreshToken', 'r1');
+    sessionStorage.setItem('rmncah.accessToken', 'a1');
+    sessionStorage.setItem('rmncah.refreshToken', 'r1');
 
     vi.stubGlobal(
       'fetch',
@@ -255,17 +255,17 @@ describe('authApi', () => {
 
     await logout();
 
-    expect(localStorage.getItem('rmncah.refreshToken')).toBeNull();
+    expect(sessionStorage.getItem('rmncah.refreshToken')).toBeNull();
   });
 
   it('clears the tokens after a password change', async () => {
-    localStorage.setItem('rmncah.accessToken', 'a1');
-    localStorage.setItem('rmncah.refreshToken', 'r1');
+    sessionStorage.setItem('rmncah.accessToken', 'a1');
+    sessionStorage.setItem('rmncah.refreshToken', 'r1');
 
     mockFetch(ok({ message: 'Password changed' }));
 
     await changePassword('Old-passw0rd!', 'New-passw0rd!');
 
-    expect(localStorage.getItem('rmncah.accessToken')).toBeNull();
+    expect(sessionStorage.getItem('rmncah.accessToken')).toBeNull();
   });
 });
