@@ -1,4 +1,4 @@
-import { Content, Theme } from '@carbon/react';
+import { Button, Content, InlineNotification, Theme } from '@carbon/react';
 import { Fragment, useState } from 'react';
 import { Outlet, useLocation } from 'react-router';
 import MPDSRTopbar from './topbar/MPDSRTopbar';
@@ -10,20 +10,39 @@ import { canAny } from '../../auth/permissions';
 import { permissionsForPath } from '../../auth/pageAccess';
 import NoAccess from './NoAccess';
 import ApiErrorNotice from '../shared/ApiErrorNotice';
+import { reasonOf } from '../../utils/problems';
 import { useDesktopViewport } from '../../hooks/useDesktopViewport';
 import { saveMenuOpen, savedMenuOpen } from '../../utils/menuMemory';
 import './AppLayout.scss';
 
 const pagesWithOwnBackButton = ['/issues/new', '/mpdsr'];
 
+// Some place lists failed: the page still works at the person's own places; this says what's missing.
+function PlacesWarning({ problem, onRetry }: { problem: unknown; onRetry: () => void }) {
+  return (
+    <div className="form-block no-print">
+      <InlineNotification
+        kind="warning"
+        lowContrast
+        hideCloseButton
+        title="Some place lists couldn't be loaded."
+        subtitle={`${reasonOf(problem)} You can keep working at your own places; filters by other places may be incomplete.`}
+      />
+      <Button kind="ghost" size="sm" onClick={onRetry}>
+        Try again
+      </Button>
+    </div>
+  );
+}
+
 function GuardedPage() {
   const { pathname } = useLocation();
-  const { currentUser, ready, setupFailed, reloadSetup } = useCurrentUser();
+  const { currentUser, ready, setupFailed, setupError, placesProblem, reloadSetup } = useCurrentUser();
   const needed = permissionsForPath(pathname);
 
-  // Without the user list, "no MPDSR role" would be wrong: say the server can't be reached.
+  // Nothing at all could be loaded about the places: say why (no answer, not allowed, ...).
   if (ready && setupFailed) {
-    return <ApiErrorNotice onRetry={reloadSetup} />;
+    return <ApiErrorNotice error={setupError} onRetry={reloadSetup} />;
   }
 
   if (ready && currentUser === null) {
@@ -37,6 +56,7 @@ function GuardedPage() {
   }
   return (
     <Fragment key={currentUser?.id}>
+      {ready && placesProblem !== undefined && <PlacesWarning problem={placesProblem} onRetry={reloadSetup} />}
       <Outlet />
     </Fragment>
   );
