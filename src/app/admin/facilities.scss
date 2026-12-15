@@ -1,0 +1,387 @@
+@use '../../styles/tokens' as *;
+
+// Facility management: one box holding the tabs, the filters and the table.
+.facilities__box {
+  @include box;
+  overflow: hidden;
+}
+
+.facility-tabs {
+  display: flex;
+  overflow-x: auto;
+  padding: 0 8px;
+  border-bottom: 1px solid $border;
+
+  &__tab {
+    flex: none;
+    padding: 12px 16px 10px;
+    border-bottom: 3px solid transparent;
+    color: $muted;
+    text-decoration: none;
+
+    &:hover {
+      color: $text;
+    }
+
+    &:focus-visible {
+      outline: 2px solid $primary;
+      outline-offset: -2px;
+    }
+
+    &.active {
+      border-bottom-color: $primary;
+      color: $text;
+      font-weight: 600;
+    }
+  }
+}
+
+.facilities {
+  &__status {
+    display: flex;
+    gap: 8px;
+    padding: 14px 16px 0;
+  }
+
+  &__chip {
+    padding: 4px 14px;
+    border: 1px solid $border;
+    border-radius: 16px;
+    background: $card;
+    color: $text;
+    font: inherit;
+    font-size: 0.875rem;
+    cursor: pointer;
+
+    &:focus-visible {
+      outline: 2px solid $primary;
+      outline-offset: 2px;
+    }
+
+    &--on {
+      border-color: $primary;
+      background: $primary;
+      color: #ffffff;
+    }
+  }
+
+  &__filters {
+    display: grid;
+    grid-template-columns: minmax(12rem, 1.5fr) repeat(4, minmax(10rem, 1fr));
+    gap: 12px;
+    align-items: end;
+    padding: 14px 16px;
+
+    @media (max-width: 66rem) {
+      grid-template-columns: 1fr 1fr;
+
+      .cds--search {
+        grid-column: 1 / -1;
+      }
+    }
+
+    @media (max-width: 36rem) {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  // Units have one filter fewer; on narrow screens they stack like the facility filters.
+  &__filters--units {
+    @media (min-width: 66.01rem) {
+      grid-template-columns: minmax(12rem, 1.5fr) repeat(3, minmax(10rem, 1fr));
+    }
+  }
+
+  &__error {
+    padding: 0 16px;
+  }
+
+  &__link {
+    color: $primary;
+    text-decoration: none;
+
+    &:hover {
+      text-decoration: underline;
+    }
+  }
+
+  &__name {
+    display: inline-block;
+    min-width: 12rem;
+    color: $primary;
+    font-weight: 600;
+    text-decoration: none;
+
+    &:hover {
+      text-decoration: underline;
+    }
+  }
+
+  &__sub {
+    display: block;
+    color: $muted;
+    font-size: 0.75rem;
+  }
+
+  &__actions {
+    width: 3rem;
+  }
+
+  &__count {
+    margin: 0;
+    padding: 12px 16px 0;
+  }
+
+  .page-nav {
+    padding: 0 8px 8px;
+  }
+
+  td {
+    vertical-align: middle;
+  }
+}
+
+// One facility's page.
+.facility {
+  &__title {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+
+    .cds--tag {
+      margin: 0;
+    }
+  }
+
+  &__buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  &__units-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  &__grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr));
+    gap: 16px;
+    align-items: start;
+
+    .platform-card {
+      margin-bottom: 16px;
+    }
+  }
+}
+
+.facility-form__parent p {
+  margin: 4px 0 0;
+}
+
+.facility-form__pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+
+  @media (max-width: 36rem) {
+    grid-template-columns: 1fr;
+  }
+}
+
+.change-history {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 10px 0;
+    border-bottom: 1px solid $border;
+
+    &:last-child {
+      border-bottom: 0;
+    }
+  }
+
+  &__meta {
+    color: $muted;
+    font-size: 0.75rem;
+  }
+}
+
+.deactivate-facility__units {
+  margin-top: 12px;
+  font-weight: 600;
+}
+
+// Bulk import.
+.facility-import {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  padding: 16px;
+
+  .platform-card {
+    margin: 0;
+  }
+
+  &__start,
+  &__counts {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(18rem, 100%), 1fr));
+    gap: 16px;
+  }
+
+  &__start .platform__hint {
+    margin-bottom: 16px;
+  }
+
+  &__preview,
+  &__done {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+
+  .cds--data-table-container {
+    overflow-x: auto;
+  }
+
+  // On a phone the tables scroll sideways rather than squeezing each column.
+  .cds--data-table {
+    min-width: 36rem;
+  }
+
+  @media (max-width: 36rem) {
+    padding: 12px 8px;
+
+    .platform-card {
+      padding: 12px;
+    }
+  }
+
+  &__file {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  &__sheets {
+    margin: 0 0 12px;
+    padding: 0;
+  }
+
+  &__note {
+    color: $muted;
+    font-size: 0.8rem;
+  }
+
+  &__actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 8px;
+
+    &--start {
+      justify-content: flex-start;
+    }
+  }
+}
+
+.import-steps {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: $muted;
+    font-size: 0.875rem;
+    font-weight: 600;
+  }
+
+  &__marker {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 24px;
+    height: 24px;
+    border: 2px solid #a8a8a8;
+    border-radius: 50%;
+    font-size: 0.75rem;
+  }
+
+  &__step--here {
+    color: $primary !important;
+
+    .import-steps__marker {
+      border-color: $primary;
+    }
+  }
+
+  &__step--done {
+    color: $text !important;
+
+    .import-steps__marker {
+      border-color: $primary;
+      background: $primary;
+      color: #ffffff;
+    }
+  }
+
+  @media (max-width: 42rem) {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.import-counts {
+  @include box;
+  padding: 16px 18px;
+
+  h3 {
+    margin: 0 0 10px;
+    font-size: 1rem;
+    font-weight: 600;
+  }
+
+  dl {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px 24px;
+    margin: 0;
+  }
+
+  dt {
+    color: $muted;
+    font-size: 0.75rem;
+  }
+
+  dd {
+    margin: 0;
+    font-size: 1.4rem;
+    font-weight: 600;
+  }
+
+  &__value--new {
+    color: $primary;
+  }
+
+  &__value--bad {
+    color: #a2191f;
+  }
+}
