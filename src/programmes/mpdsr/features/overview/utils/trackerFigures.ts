@@ -73,7 +73,7 @@ export function dateOf(issue: StoredIssue, field: DateField): string {
   return issue[field] || issue.dateLogged;
 }
 
-export function inPeriod(issue: StoredIssue, field: DateField, period: Period): boolean {
+export function inPeriod(issue: StoredIssue, field: DateField, period: Pick<Period, 'from' | 'to'>): boolean {
   const date = dateOf(issue, field);
   return date >= period.from && date <= period.to;
 }
@@ -85,7 +85,7 @@ export function countIn(issues: StoredIssue[], type: TrackedType, field: DateFie
 export function facilityRows(
   issues: StoredIssue[],
   field: DateField,
-  period: Period,
+  period: Pick<Period, 'from' | 'to'>,
   locations: Location[]
 ): FacilityRow[] {
   const rows = new Map<string, FacilityRow>();
