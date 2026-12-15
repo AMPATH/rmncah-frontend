@@ -67,6 +67,7 @@ export interface MentorDashboardStatistic {
 export interface MentorDashboardCohort {
   id: string
   name: string
+  status: string
   facility: string | null
   menteesCount: number | null
   completedCount: number | null
@@ -101,12 +102,20 @@ async function requestData<T>(path: string): Promise<T> {
 }
 
 function isActive(status: string): boolean {
-  return status.toLowerCase() === 'active'
+  return status.trim().toLowerCase() === 'active'
 }
 
-function getActiveMenteeCount(
-  cohorts: ApiCohort[],
-): number | null {
+function formatCohortStatus(status: string): string {
+  const normalized = status.trim().toLowerCase()
+
+  if (!normalized) {
+    return 'Unknown'
+  }
+
+  return normalized.charAt(0).toUpperCase() + normalized.slice(1)
+}
+
+function getActiveMenteeCount(cohorts: ApiCohort[]): number | null {
   if (cohorts.some((cohort) => !Array.isArray(cohort.memberships))) {
     return null
   }
@@ -114,10 +123,8 @@ function getActiveMenteeCount(
   const menteeIds = new Set<string>()
 
   for (const cohort of cohorts) {
-    if (!cohort.memberships) continue
-
-    for (const membership of cohort.memberships) {
-      if (isActive(membership.status)) {
+    for (const membership of cohort.memberships ?? []) {
+      if (isActive(membership.status) && membership.menteeId) {
         menteeIds.add(membership.menteeId)
       }
     }
@@ -146,25 +153,48 @@ function getCohortProgress(
     }
   }
 
-  // First calculate each mentee's average across their assigned modules.
-  // Then average the mentees, so those with more module assignments
-  // do not carry disproportionate weight.
-  const menteeProgress = new Map<string, number[]>()
+  const menteeProgress = new Map<string, ApiProgress[]>()
 
   for (const record of cohortRecords) {
-    const percentage = Number(record.progressPercentage)
+    if (!record.menteeId) {
+      continue
+    }
 
-    if (!Number.isFinite(percentage)) continue
-
-    const values = menteeProgress.get(record.menteeId) ?? []
-    values.push(percentage)
-    menteeProgress.set(record.menteeId, values)
+    const menteeRecords = menteeProgress.get(record.menteeId) ?? []
+    menteeRecords.push(record)
+    menteeProgress.set(record.menteeId, menteeRecords)
   }
 
-  const menteeAverages = Array.from(menteeProgress.values()).map(
-    (values) =>
-      values.reduce((total, value) => total + value, 0) / values.length,
-  )
+  const menteeAverages: number[] = []
+  let completedCount = 0
+  let inProgressCount = 0
+
+  for (const menteeRecords of menteeProgress.values()) {
+    const percentages = menteeRecords
+      .map((record) => Number(record.progressPercentage))
+      .filter(
+        (percentage) =>
+          Number.isFinite(percentage) &&
+          percentage >= 0 &&
+          percentage <= 100,
+      )
+
+    if (percentages.length > 0) {
+      const average =
+        percentages.reduce((total, value) => total + value, 0) /
+        percentages.length
+
+      menteeAverages.push(average)
+    }
+
+    if (menteeRecords.some((record) => record.status === 'completed')) {
+      completedCount += 1
+    } else if (
+      menteeRecords.some((record) => record.status === 'in_progress')
+    ) {
+      inProgressCount += 1
+    }
+  }
 
   const progress =
     menteeAverages.length > 0
@@ -176,12 +206,8 @@ function getCohortProgress(
 
   return {
     progress,
-    completedCount: cohortRecords.filter(
-      (record) => record.status === 'completed',
-    ).length,
-    inProgressCount: cohortRecords.filter(
-      (record) => record.status === 'in_progress',
-    ).length,
+    completedCount,
+    inProgressCount,
   }
 }
 
@@ -216,31 +242,20 @@ function isUpcoming(session: ApiTrainingSession): boolean {
   }
 
   const start = new Date(`${session.startDate}T${session.startTime}`)
+
   return !Number.isNaN(start.getTime()) && start.getTime() >= Date.now()
 }
 
 export async function getMentorDashboardData(): Promise<MentorDashboardData> {
-  // The cohort endpoint is the source of the mentor's cohort scope.
   const cohorts = await requestData<ApiCohort[]>('/emonc/cohorts/mine')
 
   const activeCohorts = cohorts.filter((cohort) =>
     isActive(cohort.status),
   )
 
-  const [progressResult, assignmentsResults] = await Promise.all([
-    Promise.allSettled([
-      Promise.resolve().then(() =>
-        backendRequest<ApiProgress[]>('/emonc/progress/mentor'),
-      ),
-    ]).then((results) => results[0]),
-    Promise.allSettled(
-      activeCohorts.map((cohort) =>
-        requestData<ApiModuleAssignment[]>(
-          `/emonc/cohort-module-assignments/${cohort.id}/modules`,
-        ),
-      ),
-    ),
-  ])
+  const progressResult = await Promise.allSettled([
+    backendRequest<ApiProgress[]>('/emonc/progress/mentor'),
+  ]).then((results) => results[0])
 
   const progressAvailable =
     progressResult.status === 'fulfilled' &&
@@ -250,6 +265,14 @@ export async function getMentorDashboardData(): Promise<MentorDashboardData> {
     progressAvailable && progressResult.status === 'fulfilled'
       ? progressResult.value.data
       : []
+
+  const assignmentsResults = await Promise.allSettled(
+    cohorts.map((cohort) =>
+      requestData<ApiModuleAssignment[]>(
+        `/emonc/cohort-module-assignments/${cohort.id}/modules`,
+      ),
+    ),
+  )
 
   const assignments: Array<{
     cohort: ApiCohort
@@ -266,7 +289,7 @@ export async function getMentorDashboardData(): Promise<MentorDashboardData> {
 
     for (const assignment of result.value) {
       assignments.push({
-        cohort: activeCohorts[index],
+        cohort: cohorts[index],
         assignment,
       })
     }
@@ -297,29 +320,36 @@ export async function getMentorDashboardData(): Promise<MentorDashboardData> {
     }
   })
 
-  upcomingSessions.sort((a, b) => {
-    const first = new Date(`${a.date}T${a.time}`).getTime()
-    const second = new Date(`${b.date}T${b.time}`).getTime()
-    return first - second
+  upcomingSessions.sort((first, second) => {
+    const firstDate = new Date(`${first.date}T${first.time}`).getTime()
+    const secondDate = new Date(`${second.date}T${second.time}`).getTime()
+
+    return firstDate - secondDate
   })
 
-  const cohortsWithProgress = activeCohorts.map((cohort) => {
+  const cohortsWithProgress = cohorts.map((cohort) => {
     const cohortProgress = getCohortProgress(
       cohort.id,
       progressAvailable ? progressRecords : [],
     )
 
+    const activeMenteeIds = Array.isArray(cohort.memberships)
+      ? new Set(
+          cohort.memberships
+            .filter(
+              (membership) =>
+                isActive(membership.status) && membership.menteeId,
+            )
+            .map((membership) => membership.menteeId),
+        )
+      : null
+
     return {
       id: cohort.id,
       name: cohort.name,
+      status: formatCohortStatus(cohort.status),
       facility: cohort.facility?.name ?? null,
-      menteesCount: Array.isArray(cohort.memberships)
-        ? new Set(
-            cohort.memberships
-              .filter((membership) => isActive(membership.status))
-              .map((membership) => membership.menteeId),
-          ).size
-        : null,
+      menteesCount: activeMenteeIds?.size ?? null,
       completedCount: progressAvailable
         ? cohortProgress.completedCount
         : null,
@@ -344,8 +374,8 @@ export async function getMentorDashboardData(): Promise<MentorDashboardData> {
         )
       : null
 
-  const membershipsAvailable = activeCohorts.every(
-    (cohort) => Array.isArray(cohort.memberships),
+  const membershipsAvailable = cohorts.every((cohort) =>
+    Array.isArray(cohort.memberships),
   )
 
   const sessionsAvailable = sessionErrors === 0
@@ -361,20 +391,20 @@ export async function getMentorDashboardData(): Promise<MentorDashboardData> {
       {
         id: 'assigned-mentees',
         label: 'Assigned mentees',
-        value: getActiveMenteeCount(activeCohorts),
-        description: 'Distinct active mentees in your cohorts',
+        value: getActiveMenteeCount(cohorts),
+        description: 'Distinct active mentees across all your cohorts',
       },
       {
         id: 'learning-progress',
         label: 'Learning progress',
         value: progressAvailable ? averageProgress : null,
-        description: 'Average cohort learning progress',
+        description: 'Average learning progress across your cohorts',
       },
       {
         id: 'upcoming-sessions',
         label: 'Upcoming sessions',
         value: sessionsAvailable ? upcomingSessions.length : null,
-        description: 'Scheduled sessions in your active cohorts',
+        description: 'Scheduled sessions across all your cohorts',
       },
     ],
     cohorts: cohortsWithProgress,
