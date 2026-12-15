@@ -1,0 +1,363 @@
+
+.emonc-app {
+  .program-assessment-questions {
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+    width: 100%;
+    color: #242424;
+
+    &__header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 24px;
+
+      > div {
+        min-width: 0;
+      }
+    }
+
+    &__eyebrow {
+      display: block;
+      margin-bottom: 8px;
+      color: #52776b;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.09em;
+    }
+
+    &__title {
+      margin: 0;
+      color: #161616;
+      font-size: 28px;
+      font-weight: 600;
+      line-height: 1.3;
+    }
+
+    &__description {
+      max-width: 680px;
+      margin: 8px 0 0;
+      color: #6f6f6f;
+      font-size: 14px;
+      line-height: 1.6;
+    }
+
+    &__statistics {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 16px;
+    }
+
+    &__stat-card {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 10px;
+      min-height: 104px;
+      padding: 18px;
+      border: 1px solid #e5e5e5;
+      border-radius: 8px;
+      background: #ffffff;
+
+      span {
+        color: #6f6f6f;
+        font-size: 12px;
+      }
+
+      strong {
+        color: #161616;
+        font-size: 25px;
+        font-weight: 600;
+        line-height: 1;
+      }
+    }
+
+    &__directory,
+    &__details {
+      overflow: hidden;
+      border: 1px solid #e5e5e5;
+      border-radius: 8px;
+      background: #ffffff;
+    }
+
+    &__directory-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 22px 24px;
+      border-bottom: 1px solid #e5e5e5;
+
+      h2 {
+        margin: 0;
+        color: #161616;
+        font-size: 17px;
+        font-weight: 600;
+      }
+
+      p {
+        margin: 6px 0 0;
+        color: #6f6f6f;
+        font-size: 13px;
+      }
+    }
+
+    &__record-count {
+      flex-shrink: 0;
+      color: #6f6f6f;
+      font-size: 12px;
+    }
+
+    &__toolbar {
+      display: grid;
+      grid-template-columns:
+        minmax(220px, 1.5fr)
+        minmax(180px, 1fr)
+        minmax(160px, 0.9fr)
+        minmax(150px, 0.8fr);
+      gap: 16px;
+      align-items: end;
+      padding: 20px 24px;
+      border-bottom: 1px solid #e5e5e5;
+
+      > div {
+        min-width: 0;
+      }
+    }
+
+    &__table-container {
+      width: 100%;
+      overflow-x: auto;
+
+      table {
+        min-width: 850px;
+      }
+
+      th {
+        color: #525252;
+        font-size: 12px;
+        font-weight: 600;
+        white-space: nowrap;
+      }
+
+      td {
+        color: #393939;
+        font-size: 12px;
+        vertical-align: middle;
+      }
+    }
+
+    &__record-link {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      min-width: 160px;
+      padding: 0;
+      border: 0;
+      background: transparent;
+      color: #0f62fe;
+      cursor: pointer;
+      text-align: left;
+
+      strong {
+        color: #262626;
+        font-size: 12px;
+        font-weight: 600;
+        line-height: 1.45;
+      }
+
+      span {
+        color: #8d8d8d;
+        font-size: 10px;
+      }
+
+      &:hover strong {
+        color: #0f62fe;
+        text-decoration: underline;
+      }
+
+      &:focus-visible {
+        outline: 2px solid #0f62fe;
+        outline-offset: 3px;
+      }
+    }
+
+    &__selected-row td {
+      background: #edf5ff;
+    }
+
+    &__empty {
+      padding: 32px 20px;
+      color: #6f6f6f;
+      font-size: 13px;
+      text-align: center;
+    }
+
+    &__details {
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+      padding: 24px;
+    }
+
+    &__details-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 20px;
+
+      h2 {
+        margin: 0;
+        color: #161616;
+        font-size: 21px;
+        font-weight: 600;
+      }
+
+      p {
+        margin: 7px 0 0;
+        color: #6f6f6f;
+        font-size: 13px;
+      }
+    }
+
+    &__details-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 10px;
+    }
+
+    &__metadata {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 14px;
+      padding: 18px;
+      border: 1px solid #e5e5e5;
+      border-radius: 6px;
+      background: #f8f8f8;
+
+      > div {
+        display: flex;
+        flex-direction: column;
+        gap: 7px;
+        min-width: 0;
+      }
+
+      span {
+        color: #6f6f6f;
+        font-size: 11px;
+      }
+
+      strong {
+        overflow-wrap: anywhere;
+        color: #262626;
+        font-size: 13px;
+        font-weight: 600;
+      }
+    }
+
+    &__assessment-description {
+      margin: 0;
+      color: #525252;
+      font-size: 13px;
+      line-height: 1.6;
+    }
+
+    &__question-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding-top: 8px;
+
+      h3 {
+        margin: 0;
+        color: #161616;
+        font-size: 16px;
+        font-weight: 600;
+      }
+
+      p {
+        margin: 6px 0 0;
+        color: #6f6f6f;
+        font-size: 12px;
+      }
+    }
+
+    &__question-text {
+      min-width: 220px;
+      max-width: 520px;
+      color: #262626;
+      line-height: 1.55;
+      white-space: normal;
+    }
+
+    &__row-actions {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    &__form {
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+      padding-top: 8px;
+    }
+  }
+}
+
+@media (max-width: 1050px) {
+  .emonc-app {
+    .program-assessment-questions {
+      &__toolbar {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+
+      &__statistics,
+      &__metadata {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+  }
+}
+
+@media (max-width: 640px) {
+  .emonc-app {
+    .program-assessment-questions {
+      gap: 18px;
+
+      &__header,
+      &__details-header,
+      &__question-header {
+        flex-direction: column;
+        align-items: stretch;
+      }
+
+      &__details-actions {
+        justify-content: flex-start;
+      }
+
+      &__toolbar,
+      &__statistics,
+      &__metadata {
+        grid-template-columns: minmax(0, 1fr);
+      }
+
+      &__directory-header {
+        align-items: flex-start;
+        padding: 18px;
+      }
+
+      &__details {
+        padding: 18px;
+      }
+
+      &__title {
+        font-size: 24px;
+      }
+    }
+  }
+}

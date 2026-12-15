@@ -1,4 +1,3 @@
-
 import { useEffect, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 
@@ -25,6 +24,8 @@ import ProgramLeadOverviewPage from '../features/program-lead/pages/OverviewPage
 import TrainingModulesPage from '../features/program-lead/pages/TrainingModulesPage'
 import ModuleSectionsPage from '../features/program-lead/pages/ModuleSectionsPage'
 import LearningMaterialsPage from '../features/program-lead/pages/LearningMaterialsPage'
+import AssessmentQuestionsPage from '../features/program-lead/pages/AssessmentQuestionsPage'
+import ProgramLeadReportsPage from '../features/program-lead/pages/ReportsPage'
 import ModuleLibraryPage from '../features/program-lead/pages/ModuleLibraryPage'
 import ProgramLeadMentorsPage from '../features/program-lead/pages/MentorsPage'
 import ProgramLeadMenteesPage from '../features/program-lead/pages/MenteesPage'
@@ -107,7 +108,6 @@ function App() {
       : availableRoles[0]
 
   // Used only for safe navigation calculations.
-  // The app redirects users without a recognized EmONC role.
   const navigationRole: UserRole = activeRole ?? 'program-lead'
 
   const defaultPath = activeRole
@@ -286,6 +286,20 @@ function App() {
       activePath === '/program-lead/learning-materials'
     ) {
       return <LearningMaterialsPage title={pageTitle} />
+    }
+
+    if (
+      activeRole === 'program-lead' &&
+      activePath === '/program-lead/assessment-questions'
+    ) {
+      return <AssessmentQuestionsPage title={pageTitle} />
+    }
+
+    if (
+      activeRole === 'program-lead' &&
+      activePath === '/program-lead/reports'
+    ) {
+      return <ProgramLeadReportsPage title={pageTitle} user={user} />
     }
 
     if (

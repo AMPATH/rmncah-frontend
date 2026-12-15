@@ -1,5 +1,4 @@
-
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 
 import {
   Button,
@@ -27,12 +26,16 @@ import {
   CheckmarkFilled,
 } from '@carbon/icons-react'
 
-import type {
-  TrainingModule,
-  TrainingSection,
-} from '../../../data/models'
+import type { ProgramLeadTrainingModule } from '../services/program-lead-training-modules.service'
 
-import { useCurriculum } from '../../../data/providers/CurriculumContext'
+import {
+  createProgramLeadModuleSection,
+  deleteProgramLeadModuleSection,
+  getProgramLeadModuleSectionsData,
+  reorderProgramLeadModuleSections,
+  updateProgramLeadModuleSection,
+  type ProgramLeadModuleSection,
+} from '../services/program-lead-module-sections.service'
 
 import '../styles/program-lead-sections.scss'
 
@@ -56,20 +59,26 @@ const formatDate = (date: string) => {
   })
 }
 
+const getErrorMessage = (
+  error: unknown,
+  fallback: string,
+): string => {
+  return error instanceof Error ? error.message : fallback
+}
+
 const ModuleSectionsPage = ({
   title,
 }: ModuleSectionsPageProps) => {
-  const {
-    modules,
-    sections,
-    materials,
-    loading,
-    error,
-    createSection,
-    updateSection,
-    deleteSection,
-    reorderSections,
-  } = useCurriculum()
+  const [modules, setModules] = useState<
+    ProgramLeadTrainingModule[]
+  >([])
+
+  const [sections, setSections] = useState<
+    ProgramLeadModuleSection[]
+  >([])
+
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
 
   const [selectedModuleId, setSelectedModuleId] = useState('')
 
@@ -77,23 +86,17 @@ const ModuleSectionsPage = ({
   const [isSaving, setIsSaving] = useState(false)
 
   const [editingSection, setEditingSection] =
-    useState<TrainingSection | null>(null)
+    useState<ProgramLeadModuleSection | null>(null)
 
   const [sectionToDelete, setSectionToDelete] =
-    useState<TrainingSection | null>(null)
+    useState<ProgramLeadModuleSection | null>(null)
 
   const [sectionTitle, setSectionTitle] = useState('')
   const [sectionDescription, setSectionDescription] = useState('')
 
   const [actionError, setActionError] = useState<string | null>(null)
 
-  /**
-   * Use the selected module when valid.
-   * Otherwise, fall back to the first available module.
-   *
-   * This avoids synchronizing React state inside an effect.
-   */
-  const selectedModule = useMemo<TrainingModule | undefined>(() => {
+  const selectedModule = useMemo(() => {
     return (
       modules.find((module) => module.id === selectedModuleId) ??
       modules[0]
@@ -102,23 +105,26 @@ const ModuleSectionsPage = ({
 
   const activeModuleId = selectedModule?.id ?? ''
 
-  /**
-   * Sections are derived from the shared curriculum records.
-   * Sorting is based on their persisted sequence.
-   */
   const moduleSections = useMemo(() => {
     return sections
-      .filter((section) => section.moduleId === activeModuleId)
-      .sort((a, b) => a.sequence - b.sequence)
+      .filter(
+        (section) =>
+          section.trainingModuleId === activeModuleId,
+      )
+      .sort((a, b) => a.displayOrder - b.displayOrder)
   }, [sections, activeModuleId])
 
   const statistics = useMemo(() => {
     const modulesWithSections = new Set(
-      sections.map((section) => section.moduleId),
+      sections
+        .filter((section) => section.isActive)
+        .map((section) => section.trainingModuleId),
     )
 
     return {
-      totalSections: sections.length,
+      totalSections: sections.filter(
+        (section) => section.isActive,
+      ).length,
       modulesWithSections: modulesWithSections.size,
       modulesWithoutSections: Math.max(
         modules.length - modulesWithSections.size,
@@ -127,7 +133,69 @@ const ModuleSectionsPage = ({
     }
   }, [sections, modules])
 
+  const isModuleEditable = selectedModule?.status === 'Draft'
+
+  const loadData = async () => {
+    const data = await getProgramLeadModuleSectionsData()
+
+    setModules(data.modules)
+    setSections(data.sections)
+  }
+
+  useEffect(() => {
+    let isCurrent = true
+
+    const loadInitialData = async () => {
+      try {
+        const data = await getProgramLeadModuleSectionsData()
+
+        if (!isCurrent) return
+
+        setModules(data.modules)
+        setSections(data.sections)
+        setError(null)
+      } catch (loadError) {
+        if (!isCurrent) return
+
+        setError(
+          getErrorMessage(
+            loadError,
+            'Unable to load training modules and sections.',
+          ),
+        )
+      } finally {
+        if (isCurrent) {
+          setLoading(false)
+        }
+      }
+    }
+
+    void loadInitialData()
+
+    return () => {
+      isCurrent = false
+    }
+  }, [])
+
+  const refreshData = async () => {
+    try {
+      await loadData()
+      setError(null)
+    } catch (refreshError) {
+      setError(
+        getErrorMessage(
+          refreshError,
+          'The latest module section data could not be loaded.',
+        ),
+      )
+
+      throw refreshError
+    }
+  }
+
   const openCreateModal = () => {
+    if (!isModuleEditable) return
+
     setEditingSection(null)
     setSectionTitle('')
     setSectionDescription('')
@@ -135,7 +203,9 @@ const ModuleSectionsPage = ({
     setIsModalOpen(true)
   }
 
-  const openEditModal = (section: TrainingSection) => {
+  const openEditModal = (section: ProgramLeadModuleSection) => {
+    if (!isModuleEditable) return
+
     setEditingSection(section)
     setSectionTitle(section.title)
     setSectionDescription(section.description)
@@ -153,63 +223,69 @@ const ModuleSectionsPage = ({
     setActionError(null)
   }
 
-  /**
-   * Create or update a section through the shared curriculum provider.
-   */
   const handleSaveSection = async () => {
     const trimmedTitle = sectionTitle.trim()
 
-    if (!trimmedTitle || !activeModuleId || isSaving) return
-
-    const now = new Date().toISOString()
+    if (
+      !trimmedTitle ||
+      !activeModuleId ||
+      !isModuleEditable ||
+      isSaving
+    ) {
+      return
+    }
 
     setIsSaving(true)
     setActionError(null)
 
     try {
       if (editingSection) {
-        await updateSection(editingSection.id, {
-          title: trimmedTitle,
-          description: sectionDescription.trim(),
-          updatedAt: now,
-        })
+        await updateProgramLeadModuleSection(
+          editingSection.id,
+          {
+            title: trimmedTitle,
+            description: sectionDescription.trim(),
+          },
+        )
       } else {
-        const newSection: TrainingSection = {
-          id: crypto.randomUUID(),
-          moduleId: activeModuleId,
+        const nextDisplayOrder =
+          moduleSections.reduce(
+            (highest, section) =>
+              Math.max(highest, section.displayOrder),
+            0,
+          ) + 1
+
+        await createProgramLeadModuleSection({
+          trainingModuleId: activeModuleId,
           title: trimmedTitle,
           description: sectionDescription.trim(),
-          sequence: moduleSections.length + 1,
-          createdAt: now,
-          updatedAt: now,
-        }
-
-        await createSection(newSection)
+          displayOrder: nextDisplayOrder,
+        })
       }
 
       setIsModalOpen(false)
       setEditingSection(null)
       setSectionTitle('')
       setSectionDescription('')
+
+      await refreshData()
     } catch (saveError) {
       setActionError(
-        saveError instanceof Error
-          ? saveError.message
-          : 'Unable to save the module section. Please try again.',
+        getErrorMessage(
+          saveError,
+          'Unable to save the module section. Please try again.',
+        ),
       )
     } finally {
       setIsSaving(false)
     }
   }
 
-  /**
-   * Persist section ordering through the shared provider.
-   */
   const handleMoveSection = async (
     sectionId: string,
     direction: 'up' | 'down',
   ) => {
-    if (isSaving) return
+    if (isSaving || !isModuleEditable) return
 
     const currentIndex = moduleSections.findIndex(
       (section) => section.id === sectionId,
@@ -220,11 +296,16 @@ const ModuleSectionsPage = ({
     const nextIndex =
       direction === 'up' ? currentIndex - 1 : currentIndex + 1
 
-    if (nextIndex < 0 || nextIndex >= moduleSections.length) return
+    if (nextIndex < 0 || nextIndex >= moduleSections.length) {
+      return
+    }
 
     const reorderedSections = [...moduleSections]
 
-    const [movedSection] = reorderedSections.splice(currentIndex, 1)
+    const [movedSection] = reorderedSections.splice(
+      currentIndex,
+      1,
+    )
 
     reorderedSections.splice(nextIndex, 0, movedSection)
 
@@ -232,35 +313,32 @@ const ModuleSectionsPage = ({
     setActionError(null)
 
     try {
-      await reorderSections(reorderedSections)
+      await reorderProgramLeadModuleSections(reorderedSections)
+      await refreshData()
     } catch (reorderError) {
       setActionError(
-        reorderError instanceof Error
-          ? reorderError.message
-          : 'Unable to reorder the module sections.',
+        getErrorMessage(
+          reorderError,
+          'Unable to reorder the module sections.',
+        ),
       )
+
+      try {
+        await refreshData()
+      } catch {
+        // The original error is already displayed.
+      }
     } finally {
       setIsSaving(false)
     }
   }
 
-  /**
-   * Delete only sections that have no learning materials attached.
-   * This prevents orphaned material.sectionId references.
-   */
   const handleDeleteSection = async () => {
-    if (!sectionToDelete || isSaving) return
-
-    const linkedMaterials = materials.filter(
-      (material) => material.sectionId === sectionToDelete.id,
-    )
-
-    if (linkedMaterials.length > 0) {
-      setActionError(
-        `This section cannot be deleted because ${linkedMaterials.length} learning material(s) are attached to it. Remove or reassign those materials first.`,
-      )
-
-      setSectionToDelete(null)
+    if (
+      !sectionToDelete ||
+      isSaving ||
+      !isModuleEditable
+    ) {
       return
     }
 
@@ -272,20 +350,29 @@ const ModuleSectionsPage = ({
         (section) => section.id !== sectionToDelete.id,
       )
 
-      await deleteSection(sectionToDelete.id)
+      await deleteProgramLeadModuleSection(sectionToDelete.id)
 
-      // Keep the remaining sections in a continuous sequence.
       if (remainingSections.length > 0) {
-        await reorderSections(remainingSections)
+        await reorderProgramLeadModuleSections(
+          remainingSections,
+        )
       }
 
       setSectionToDelete(null)
+      await refreshData()
     } catch (deleteError) {
       setActionError(
-        deleteError instanceof Error
-          ? deleteError.message
-          : 'Unable to delete the module section.',
+        getErrorMessage(
+          deleteError,
+          'Unable to delete the module section.',
+        ),
       )
+
+      try {
+        await refreshData()
+      } catch {
+        // The original error is already displayed.
+      }
     } finally {
       setIsSaving(false)
     }
@@ -310,7 +397,12 @@ const ModuleSectionsPage = ({
         <Button
           renderIcon={Add}
           onClick={openCreateModal}
-          disabled={!activeModuleId || loading}
+          disabled={
+            !activeModuleId ||
+            loading ||
+            !isModuleEditable ||
+            isSaving
+          }
         >
           Add section
         </Button>
@@ -331,7 +423,7 @@ const ModuleSectionsPage = ({
 
           <div>
             <span>Total sections</span>
-            <strong>{statistics.totalSections}</strong>
+            <strong>{loading ? '—' : statistics.totalSections}</strong>
           </div>
         </div>
 
@@ -342,7 +434,9 @@ const ModuleSectionsPage = ({
 
           <div>
             <span>Modules with sections</span>
-            <strong>{statistics.modulesWithSections}</strong>
+            <strong>
+              {loading ? '—' : statistics.modulesWithSections}
+            </strong>
           </div>
         </div>
 
@@ -353,7 +447,9 @@ const ModuleSectionsPage = ({
 
           <div>
             <span>Modules without sections</span>
-            <strong>{statistics.modulesWithoutSections}</strong>
+            <strong>
+              {loading ? '—' : statistics.modulesWithoutSections}
+            </strong>
           </div>
         </div>
       </section>
@@ -374,7 +470,7 @@ const ModuleSectionsPage = ({
             id="sections-module-selector"
             labelText="Select training module"
             value={activeModuleId}
-            disabled={loading || modules.length === 0}
+            disabled={loading || modules.length === 0 || isSaving}
             onChange={(event) =>
               setSelectedModuleId(event.target.value)
             }
@@ -383,7 +479,7 @@ const ModuleSectionsPage = ({
               <SelectItem
                 key={module.id}
                 value={module.id}
-                text={`${module.id} — ${module.title}`}
+                text={module.title}
               />
             ))}
           </Select>
@@ -392,6 +488,29 @@ const ModuleSectionsPage = ({
         {loading ? (
           <div className="program-sections__empty">
             Loading curriculum sections...
+          </div>
+        ) : error && modules.length === 0 ? (
+          <div className="program-sections__empty">
+            <Document size={30} />
+
+            <strong>Training modules are unavailable</strong>
+
+            <p>
+              The module and section information could not be retrieved.
+              Please try again.
+            </p>
+
+            <Button
+              size="sm"
+              onClick={() => {
+                setLoading(true)
+                void refreshData()
+                  .catch(() => undefined)
+                  .finally(() => setLoading(false))
+              }}
+            >
+              Retry
+            </Button>
           </div>
         ) : modules.length === 0 ? (
           <div className="program-sections__empty">
@@ -409,7 +528,7 @@ const ModuleSectionsPage = ({
               <div className="program-sections__module-summary">
                 <div>
                   <span className="program-sections__module-category">
-                    {selectedModule.category}
+                    TRAINING MODULE
                   </span>
 
                   <h3>{selectedModule.title}</h3>
@@ -420,12 +539,31 @@ const ModuleSectionsPage = ({
                 </div>
 
                 <Tag
-                  type={moduleSections.length > 0 ? 'green' : 'red'}
+                  type={
+                    selectedModule.status === 'Published'
+                      ? 'green'
+                      : moduleSections.length > 0
+                        ? 'blue'
+                        : 'red'
+                  }
                 >
-                  {moduleSections.length > 0
-                    ? 'Sections available'
-                    : 'No sections'}
+                  {selectedModule.status === 'Published'
+                    ? 'Published'
+                    : moduleSections.length > 0
+                      ? 'Sections available'
+                      : 'No sections'}
                 </Tag>
+              </div>
+            )}
+
+            {selectedModule?.status === 'Published' && (
+              <div className="program-sections__notice" role="status">
+                <span />
+
+                <p>
+                  This training module is published. Unpublish it before
+                  creating, editing, deleting or reordering its sections.
+                </p>
               </div>
             )}
 
@@ -460,7 +598,7 @@ const ModuleSectionsPage = ({
                     <TableRow key={section.id}>
                       <TableCell>
                         <span className="program-sections__sequence">
-                          {String(section.sequence).padStart(2, '0')}
+                          {String(section.displayOrder).padStart(2, '0')}
                         </span>
                       </TableCell>
 
@@ -472,7 +610,8 @@ const ModuleSectionsPage = ({
 
                       <TableCell>
                         <span className="program-sections__section-description">
-                          {section.description || 'No description provided'}
+                          {section.description ||
+                            'No description provided'}
                         </span>
                       </TableCell>
 
@@ -488,7 +627,11 @@ const ModuleSectionsPage = ({
                             hasIconOnly
                             renderIcon={ArrowUp}
                             iconDescription="Move section up"
-                            disabled={index === 0 || isSaving}
+                            disabled={
+                              index === 0 ||
+                              isSaving ||
+                              !isModuleEditable
+                            }
                             onClick={() =>
                               handleMoveSection(section.id, 'up')
                             }
@@ -502,7 +645,8 @@ const ModuleSectionsPage = ({
                             iconDescription="Move section down"
                             disabled={
                               index === moduleSections.length - 1 ||
-                              isSaving
+                              isSaving ||
+                              !isModuleEditable
                             }
                             onClick={() =>
                               handleMoveSection(section.id, 'down')
@@ -519,7 +663,9 @@ const ModuleSectionsPage = ({
                             hasIconOnly
                             renderIcon={Edit}
                             iconDescription="Edit section"
-                            disabled={isSaving}
+                            disabled={
+                              isSaving || !isModuleEditable
+                            }
                             onClick={() => openEditModal(section)}
                           />
 
@@ -529,7 +675,9 @@ const ModuleSectionsPage = ({
                             hasIconOnly
                             renderIcon={TrashCan}
                             iconDescription="Delete section"
-                            disabled={isSaving}
+                            disabled={
+                              isSaving || !isModuleEditable
+                            }
                             onClick={() => {
                               setActionError(null)
                               setSectionToDelete(section)
@@ -557,6 +705,7 @@ const ModuleSectionsPage = ({
                             size="sm"
                             renderIcon={Add}
                             onClick={openCreateModal}
+                            disabled={!isModuleEditable || isSaving}
                           >
                             Add first section
                           </Button>
@@ -570,16 +719,6 @@ const ModuleSectionsPage = ({
           </>
         )}
       </section>
-
-      <div className="program-sections__notice">
-        <span />
-
-        <p>
-          Development mode: curriculum sections are currently stored in the
-          local JSON Server development database. Production backend
-          integration is planned.
-        </p>
-      </div>
 
       <Modal
         open={isModalOpen}
@@ -651,8 +790,7 @@ const ModuleSectionsPage = ({
         </p>
 
         <p>
-          A section with attached learning materials cannot be deleted.
-          Those materials must be reassigned or removed first.
+          This action will permanently delete the selected section.
         </p>
       </Modal>
     </div>

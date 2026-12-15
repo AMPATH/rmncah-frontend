@@ -1,5 +1,10 @@
 
-import { useMemo, useState } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+} from 'react'
 import type { ChangeEvent } from 'react'
 
 import {
@@ -21,19 +26,29 @@ import {
 
 import {
   Add,
+  Document,
+  Download,
   Edit,
   TrashCan,
-  Document,
   Video,
-  CheckmarkFilled,
 } from '@carbon/icons-react'
 
 import type {
-  LearningMaterial,
-  LearningMaterialType,
-} from '../../../data/models'
+  ProgramLeadTrainingModule,
+} from '../services/program-lead-training-modules.service'
 
-import { useCurriculum } from '../../../data/providers/CurriculumContext'
+import {
+  createProgramLeadLearningMaterial,
+  deleteProgramLeadLearningMaterial,
+  downloadProgramLeadLearningMaterial,
+  getProgramLeadLearningMaterialsData,
+  updateProgramLeadLearningMaterial,
+} from '../services/program-lead-learning-materials.service'
+
+import type {
+  LearningMaterialType,
+  ProgramLeadLearningMaterial,
+} from '../services/program-lead-learning-materials.service'
 
 import '../styles/program-lead-learning-materials.scss'
 
@@ -41,21 +56,54 @@ interface LearningMaterialsPageProps {
   title: string
 }
 
-const materialTypes: LearningMaterialType[] = [
-  'E-book',
-  'Slides',
-  'Video',
+interface MaterialFormState {
+  title: string
+  description: string
+  type: LearningMaterialType
+  trainingModuleId: string
+  externalUrl: string
+  durationSeconds: string
+  file: File | null
+}
+
+const materialTypes: {
+  value: LearningMaterialType
+  label: string
+}[] = [
+  { value: 'EBOOK', label: 'E-book' },
+  { value: 'SLIDES', label: 'Slides' },
+  { value: 'VIDEO', label: 'Video' },
 ]
 
 const tableHeaders = [
   'Resource',
   'Module',
-  'Section',
   'Type',
-  'File',
+  'File / URL',
   'Last updated',
   'Actions',
 ]
+
+const emptyForm: MaterialFormState = {
+  title: '',
+  description: '',
+  type: 'EBOOK',
+  trainingModuleId: '',
+  externalUrl: '',
+  durationSeconds: '',
+  file: null,
+}
+
+const MAX_FILE_SIZE = 5 * 1024 * 1024
+
+const ALLOWED_FILE_TYPES = [
+  'application/pdf',
+  'application/vnd.ms-powerpoint',
+  'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+]
+
+const ALLOWED_FILE_EXTENSIONS = /\.(pdf|ppt|pptx|docx)$/i
 
 const formatDate = (date: string) => {
   if (!date) return '—'
@@ -73,40 +121,57 @@ const formatDate = (date: string) => {
   })
 }
 
+const formatFileSize = (bytes: number | string | null) => {
+  if (bytes === null || bytes === '') return '—'
+
+  const size = Number(bytes)
+
+  if (!Number.isFinite(size) || size < 0) return '—'
+  if (size < 1024) return `${size} B`
+
+  if (size < 1024 * 1024) {
+    return `${(size / 1024).toFixed(1)} KB`
+  }
+
+  return `${(size / (1024 * 1024)).toFixed(1)} MB`
+}
+
+const formatDuration = (seconds: number | null) => {
+  if (!seconds || seconds < 1) return '—'
+
+  const minutes = Math.floor(seconds / 60)
+  const remainingSeconds = seconds % 60
+
+  if (minutes === 0) return `${remainingSeconds}s`
+
+  return remainingSeconds > 0
+    ? `${minutes}m ${remainingSeconds}s`
+    : `${minutes}m`
+}
+
 const getMaterialTagType = (type: LearningMaterialType) => {
   switch (type) {
-    case 'E-book':
+    case 'EBOOK':
       return 'blue' as const
-    case 'Slides':
+    case 'SLIDES':
       return 'purple' as const
-    case 'Video':
+    case 'VIDEO':
       return 'teal' as const
-    default:
-      return 'gray' as const
   }
 }
+
+const getMaterialLabel = (type: LearningMaterialType) =>
+  materialTypes.find((item) => item.value === type)?.label ?? type
 
 const LearningMaterialsPage = ({
   title,
 }: LearningMaterialsPageProps) => {
-  const {
-    modules,
-    sections,
-    materials,
-    loading,
-    error,
-    createMaterial,
-    updateMaterial,
-    deleteMaterial,
-  } = useCurriculum()
+  const [modules, setModules] = useState<ProgramLeadTrainingModule[]>([])
+  const [materials, setMaterials] = useState<ProgramLeadLearningMaterial[]>([])
 
-  const orderedModules = useMemo(
-    () =>
-      [...modules].sort(
-        (a, b) => (a.sequence ?? 0) - (b.sequence ?? 0),
-      ),
-    [modules],
-  )
+  const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState<string | null>(null)
+  const [actionError, setActionError] = useState<string | null>(null)
 
   const [searchTerm, setSearchTerm] = useState('')
   const [moduleFilter, setModuleFilter] = useState('all')
@@ -114,34 +179,85 @@ const LearningMaterialsPage = ({
 
   const [isModalOpen, setIsModalOpen] = useState(false)
   const [isSaving, setIsSaving] = useState(false)
-  const [actionError, setActionError] = useState<string | null>(null)
 
   const [editingMaterial, setEditingMaterial] =
-    useState<LearningMaterial | null>(null)
+    useState<ProgramLeadLearningMaterial | null>(null)
 
   const [materialToDelete, setMaterialToDelete] =
-    useState<LearningMaterial | null>(null)
+    useState<ProgramLeadLearningMaterial | null>(null)
 
-  const [materialTitle, setMaterialTitle] = useState('')
-  const [materialDescription, setMaterialDescription] = useState('')
-  const [materialType, setMaterialType] =
-    useState<LearningMaterialType>('E-book')
+  const [form, setForm] = useState<MaterialFormState>(emptyForm)
 
-  const [materialModuleId, setMaterialModuleId] = useState('')
-  const [materialSectionId, setMaterialSectionId] = useState('')
+  // Initial load: state updates happen only after the asynchronous request.
+  useEffect(() => {
+    let cancelled = false
 
-  const [fileName, setFileName] = useState('')
-  const [fileSize, setFileSize] = useState('')
-  const [resourceUrl, setResourceUrl] = useState('')
+    const fetchInitialData = async () => {
+      try {
+        const result = await getProgramLeadLearningMaterialsData()
 
-  const availableSections = useMemo(
-    () =>
-      sections
-        .filter(
-          (section) => section.moduleId === materialModuleId,
+        if (cancelled) return
+
+        setModules(result.modules)
+        setMaterials(result.materials)
+        setLoadError(null)
+      } catch (error) {
+        if (cancelled) return
+
+        setLoadError(
+          error instanceof Error
+            ? error.message
+            : 'Unable to load learning materials.',
         )
-        .sort((a, b) => a.sequence - b.sequence),
-    [sections, materialModuleId],
+      } finally {
+        if (!cancelled) {
+          setLoading(false)
+        }
+      }
+    }
+
+    void fetchInitialData()
+
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  // Used by Retry, Save and Delete actions.
+  const loadData = useCallback(async () => {
+    setLoading(true)
+    setLoadError(null)
+
+    try {
+      const result = await getProgramLeadLearningMaterialsData()
+
+      setModules(result.modules)
+      setMaterials(result.materials)
+    } catch (error) {
+      setLoadError(
+        error instanceof Error
+          ? error.message
+          : 'Unable to load learning materials.',
+      )
+    } finally {
+      setLoading(false)
+    }
+  }, [])
+
+  const orderedModules = useMemo(
+    () =>
+      [...modules].sort((a, b) =>
+        a.title.localeCompare(b.title),
+      ),
+    [modules],
+  )
+
+  const draftModules = useMemo(
+    () =>
+      orderedModules.filter(
+        (module) => module.status === 'Draft',
+      ),
+    [orderedModules],
   )
 
   const filteredMaterials = useMemo(() => {
@@ -149,24 +265,19 @@ const LearningMaterialsPage = ({
 
     return materials.filter((material) => {
       const module = modules.find(
-        (item) => item.id === material.moduleId,
-      )
-
-      const section = sections.find(
-        (item) => item.id === material.sectionId,
+        (item) => item.id === material.trainingModuleId,
       )
 
       const matchesSearch =
         normalizedSearch.length === 0 ||
         material.title.toLowerCase().includes(normalizedSearch) ||
-        material.fileName.toLowerCase().includes(normalizedSearch) ||
+        (material.fileName?.toLowerCase().includes(normalizedSearch) ?? false) ||
         material.id.toLowerCase().includes(normalizedSearch) ||
-        (module?.title.toLowerCase().includes(normalizedSearch) ?? false) ||
-        (section?.title.toLowerCase().includes(normalizedSearch) ?? false)
+        (module?.title.toLowerCase().includes(normalizedSearch) ?? false)
 
       const matchesModule =
         moduleFilter === 'all' ||
-        material.moduleId === moduleFilter
+        material.trainingModuleId === moduleFilter
 
       const matchesType =
         typeFilter === 'all' ||
@@ -174,53 +285,49 @@ const LearningMaterialsPage = ({
 
       return matchesSearch && matchesModule && matchesType
     })
-  }, [
-    materials,
-    modules,
-    sections,
-    searchTerm,
-    moduleFilter,
-    typeFilter,
-  ])
+  }, [materials, modules, searchTerm, moduleFilter, typeFilter])
 
   const statistics = useMemo(
     () => ({
       total: materials.length,
       ebooks: materials.filter(
-        (material) => material.type === 'E-book',
+        (item) => item.type === 'EBOOK',
       ).length,
       slides: materials.filter(
-        (material) => material.type === 'Slides',
+        (item) => item.type === 'SLIDES',
       ).length,
       videos: materials.filter(
-        (material) => material.type === 'Video',
+        (item) => item.type === 'VIDEO',
       ).length,
     }),
     [materials],
   )
 
+  const getModule = (moduleId: string) =>
+    modules.find((module) => module.id === moduleId)
+
   const getModuleTitle = (moduleId: string) =>
-    modules.find((module) => module.id === moduleId)?.title ??
-    'Unknown module'
+    getModule(moduleId)?.title ?? 'Unknown module'
 
-  const getSectionTitle = (sectionId: string) => {
-    if (!sectionId) return 'Module-level resource'
+  const isEditable = (material: ProgramLeadLearningMaterial) =>
+    getModule(material.trainingModuleId)?.status === 'Draft'
 
-    return (
-      sections.find((section) => section.id === sectionId)?.title ??
-      'Unknown section'
-    )
+  const updateForm = <K extends keyof MaterialFormState>(
+    key: K,
+    value: MaterialFormState[K],
+  ) => {
+    setForm((current) => ({
+      ...current,
+      [key]: value,
+    }))
   }
 
   const resetForm = () => {
-    setMaterialTitle('')
-    setMaterialDescription('')
-    setMaterialType('E-book')
-    setMaterialModuleId(orderedModules[0]?.id ?? '')
-    setMaterialSectionId('')
-    setFileName('')
-    setFileSize('')
-    setResourceUrl('')
+    setForm({
+      ...emptyForm,
+      trainingModuleId: draftModules[0]?.id ?? '',
+    })
+
     setEditingMaterial(null)
     setActionError(null)
   }
@@ -230,16 +337,24 @@ const LearningMaterialsPage = ({
     setIsModalOpen(true)
   }
 
-  const openEditModal = (material: LearningMaterial) => {
+  const openEditModal = (
+    material: ProgramLeadLearningMaterial,
+  ) => {
     setEditingMaterial(material)
-    setMaterialTitle(material.title)
-    setMaterialDescription(material.description)
-    setMaterialType(material.type)
-    setMaterialModuleId(material.moduleId)
-    setMaterialSectionId(material.sectionId)
-    setFileName(material.fileName)
-    setFileSize(material.fileSize)
-    setResourceUrl(material.resourceUrl)
+
+    setForm({
+      title: material.title,
+      description: material.description ?? '',
+      type: material.type,
+      trainingModuleId: material.trainingModuleId,
+      externalUrl: material.externalUrl ?? '',
+      durationSeconds:
+        material.durationSeconds === null
+          ? ''
+          : String(material.durationSeconds),
+      file: null,
+    })
+
     setActionError(null)
     setIsModalOpen(true)
   }
@@ -254,46 +369,96 @@ const LearningMaterialsPage = ({
   const handleFileSelection = (
     event: ChangeEvent<HTMLInputElement>,
   ) => {
-    const selectedFile = event.target.files?.[0]
+    const selectedFile = event.target.files?.[0] ?? null
 
     if (!selectedFile) return
 
-    const sizeInMB = selectedFile.size / (1024 * 1024)
+    const hasValidType =
+      ALLOWED_FILE_TYPES.includes(selectedFile.type) ||
+      ALLOWED_FILE_EXTENSIONS.test(selectedFile.name)
 
-    setFileName(selectedFile.name)
-
-    setFileSize(
-      sizeInMB < 1
-        ? `${Math.max(1, Math.round(selectedFile.size / 1024))} KB`
-        : `${sizeInMB.toFixed(1)} MB`,
-    )
-  }
-
-  const handleSaveMaterial = async () => {
-    const trimmedTitle = materialTitle.trim()
-    const trimmedUrl = resourceUrl.trim()
-
-    if (
-      !trimmedTitle ||
-      !materialModuleId ||
-      (!fileName.trim() && !trimmedUrl) ||
-      isSaving
-    ) {
+    if (!hasValidType) {
+      setActionError(
+        'Only PDF, PPT, PPTX and DOCX files are supported.',
+      )
+      event.target.value = ''
       return
     }
 
-    const now = new Date().toISOString()
+    if (selectedFile.size > MAX_FILE_SIZE) {
+      setActionError(
+        'The selected file exceeds the 5 MB upload limit.',
+      )
+      event.target.value = ''
+      return
+    }
 
-    const materialData = {
-      title: trimmedTitle,
-      description: materialDescription.trim(),
-      type: materialType,
-      moduleId: materialModuleId,
-      sectionId: materialSectionId,
-      fileName: fileName.trim() || 'External resource',
-      fileSize: fileSize || '—',
-      resourceUrl: trimmedUrl,
-      updatedAt: now,
+    setActionError(null)
+    updateForm('file', selectedFile)
+  }
+
+  const handleSaveMaterial = async () => {
+    if (isSaving) return
+
+    const trimmedTitle = form.title.trim()
+    const trimmedUrl = form.externalUrl.trim()
+    const duration = Number(form.durationSeconds)
+
+    if (!trimmedTitle || !form.trainingModuleId) {
+      setActionError(
+        'Enter a title and select a training module.',
+      )
+      return
+    }
+
+    if (
+      !editingMaterial &&
+      form.type !== 'VIDEO' &&
+      !form.file
+    ) {
+      setActionError(
+        'Select a PDF, PPT, PPTX or DOCX file to upload.',
+      )
+      return
+    }
+
+    if (
+      form.type !== 'VIDEO' &&
+      editingMaterial &&
+      !editingMaterial.fileName &&
+      !form.file
+    ) {
+      setActionError(
+        'This material has no existing file. Select a file before saving.',
+      )
+      return
+    }
+
+    if (form.type === 'VIDEO') {
+      if (!trimmedUrl) {
+        setActionError('Enter an external video URL.')
+        return
+      }
+
+      try {
+        const parsedUrl = new URL(trimmedUrl)
+
+        if (!['http:', 'https:'].includes(parsedUrl.protocol)) {
+          throw new Error('Invalid URL')
+        }
+      } catch {
+        setActionError(
+          'Enter a valid HTTP or HTTPS video URL.',
+        )
+        return
+      }
+
+      if (!Number.isInteger(duration) || duration < 1) {
+        setActionError(
+          'Enter a valid video duration in seconds.',
+        )
+        return
+      }
     }
 
     try {
@@ -301,26 +466,60 @@ const LearningMaterialsPage = ({
       setActionError(null)
 
       if (editingMaterial) {
-        await updateMaterial(
+        await updateProgramLeadLearningMaterial(
           editingMaterial.id,
-          materialData,
+          {
+            title: trimmedTitle,
+            description: form.description.trim(),
+            ...(form.type === 'VIDEO'
+              ? {
+                  externalUrl: trimmedUrl,
+                  durationSeconds: duration,
+                }
+              : {}),
+            ...(form.file
+              ? { file: form.file }
+              : {}),
+          },
         )
       } else {
-        const newMaterial: LearningMaterial = {
-          id: crypto.randomUUID(),
-          ...materialData,
-          createdAt: now,
-        }
+        const nextOrder =
+          materials
+            .filter(
+              (item) =>
+                item.trainingModuleId === form.trainingModuleId,
+            )
+            .reduce(
+              (maximum, item) =>
+                Math.max(maximum, item.displayOrder),
+              0,
+            ) + 1
 
-        await createMaterial(newMaterial)
+        await createProgramLeadLearningMaterial({
+          trainingModuleId: form.trainingModuleId,
+          title: trimmedTitle,
+          description: form.description.trim(),
+          type: form.type,
+          ...(form.type === 'VIDEO'
+            ? {
+                externalUrl: trimmedUrl,
+                durationSeconds: duration,
+              }
+            : {
+                file: form.file ?? undefined,
+              }),
+          displayOrder: nextOrder,
+        })
       }
 
       setIsModalOpen(false)
       resetForm()
-    } catch (err) {
+
+      await loadData()
+    } catch (error) {
       setActionError(
-        err instanceof Error
-          ? err.message
+        error instanceof Error
+          ? error.message
           : 'Unable to save the learning material.',
       )
     } finally {
@@ -335,13 +534,17 @@ const LearningMaterialsPage = ({
       setIsSaving(true)
       setActionError(null)
 
-      await deleteMaterial(materialToDelete.id)
+      await deleteProgramLeadLearningMaterial(
+        materialToDelete.id,
+      )
 
       setMaterialToDelete(null)
-    } catch (err) {
+
+      await loadData()
+    } catch (error) {
       setActionError(
-        err instanceof Error
-          ? err.message
+        error instanceof Error
+          ? error.message
           : 'Unable to delete the learning material.',
       )
     } finally {
@@ -349,16 +552,68 @@ const LearningMaterialsPage = ({
     }
   }
 
-  const handleModuleChange = (moduleId: string) => {
-    setMaterialModuleId(moduleId)
-    setMaterialSectionId('')
+  const handleDownload = async (
+    material: ProgramLeadLearningMaterial,
+  ) => {
+    if (!material.fileName) {
+      setActionError(
+        'This learning material has no uploaded file.',
+      )
+      return
+    }
+
+    try {
+      setActionError(null)
+
+      const downloaded = await downloadProgramLeadLearningMaterial(
+        material.id,
+        material.fileName,
+      )
+
+      if (
+        !(downloaded.blob instanceof Blob) ||
+        downloaded.blob.size === 0
+      ) {
+        throw new Error(
+          'The downloaded file is empty or invalid.',
+        )
+      }
+
+      const objectUrl = URL.createObjectURL(downloaded.blob)
+      const anchor = document.createElement('a')
+
+      anchor.href = objectUrl
+      anchor.download =
+        downloaded.fileName || material.fileName
+      anchor.style.display = 'none'
+
+      document.body.appendChild(anchor)
+      anchor.click()
+      anchor.remove()
+
+      window.setTimeout(() => {
+        URL.revokeObjectURL(objectUrl)
+      }, 1000)
+    } catch (error) {
+      setActionError(
+        error instanceof Error
+          ? error.message
+          : 'Unable to download the learning material.',
+      )
+    }
   }
 
   const isFormValid =
-    materialTitle.trim().length > 0 &&
-    materialModuleId.length > 0 &&
-    (fileName.trim().length > 0 ||
-      resourceUrl.trim().length > 0)
+    form.title.trim().length > 0 &&
+    form.trainingModuleId.length > 0 &&
+    (
+      form.type === 'VIDEO'
+        ? form.externalUrl.trim().length > 0 &&
+          Number.isInteger(Number(form.durationSeconds)) &&
+          Number(form.durationSeconds) > 0
+        : Boolean(form.file) ||
+          Boolean(editingMaterial?.fileName)
+    )
 
   return (
     <div className="program-learning-materials">
@@ -373,30 +628,28 @@ const LearningMaterialsPage = ({
           </h1>
 
           <p className="program-learning-materials__description">
-            Organize e-books, presentation slides and training videos
-            under their relevant modules and learning sections.
+            Upload and manage e-books and presentation slides, and link
+            training videos to their relevant modules.
           </p>
         </div>
 
         <Button
           renderIcon={Add}
           onClick={openCreateModal}
-          disabled={loading || orderedModules.length === 0}
+          disabled={loading || draftModules.length === 0}
         >
           Add learning material
         </Button>
       </header>
 
-      {error && (
+      {loadError && (
         <p role="alert">
-          Unable to load curriculum data: {error}
+          Unable to load learning materials: {loadError}
         </p>
       )}
 
       {actionError && !isModalOpen && !materialToDelete && (
-        <p role="alert">
-          {actionError}
-        </p>
+        <p role="alert">{actionError}</p>
       )}
 
       <section className="program-learning-materials__statistics">
@@ -449,7 +702,6 @@ const LearningMaterialsPage = ({
         <div className="program-learning-materials__directory-header">
           <div>
             <h2>Learning material directory</h2>
-
             <p>
               Browse and manage resources assigned to the training
               programme.
@@ -466,9 +718,11 @@ const LearningMaterialsPage = ({
             <Search
               id="learning-material-search"
               labelText="Search learning materials"
-              placeholder="Search by title, file, module or section"
+              placeholder="Search by title, file or module"
               value={searchTerm}
-              onChange={(event) => setSearchTerm(event.target.value)}
+              onChange={(event) =>
+                setSearchTerm(event.target.value)
+              }
             />
           </div>
 
@@ -477,7 +731,9 @@ const LearningMaterialsPage = ({
               id="learning-material-module-filter"
               labelText="Filter by module"
               value={moduleFilter}
-              onChange={(event) => setModuleFilter(event.target.value)}
+              onChange={(event) =>
+                setModuleFilter(event.target.value)
+              }
             >
               <SelectItem value="all" text="All modules" />
 
@@ -496,15 +752,17 @@ const LearningMaterialsPage = ({
               id="learning-material-type-filter"
               labelText="Filter by type"
               value={typeFilter}
-              onChange={(event) => setTypeFilter(event.target.value)}
+              onChange={(event) =>
+                setTypeFilter(event.target.value)
+              }
             >
               <SelectItem value="all" text="All types" />
 
               {materialTypes.map((type) => (
                 <SelectItem
-                  key={type}
-                  value={type}
-                  text={type}
+                  key={type.value}
+                  value={type.value}
+                  text={type.label}
                 />
               ))}
             </Select>
@@ -535,26 +793,39 @@ const LearningMaterialsPage = ({
 
                   <TableCell>
                     <span className="program-learning-materials__module-name">
-                      {getModuleTitle(material.moduleId)}
-                    </span>
-                  </TableCell>
-
-                  <TableCell>
-                    <span className="program-learning-materials__section-name">
-                      {getSectionTitle(material.sectionId)}
+                      {getModuleTitle(material.trainingModuleId)}
                     </span>
                   </TableCell>
 
                   <TableCell>
                     <Tag type={getMaterialTagType(material.type)}>
-                      {material.type}
+                      {getMaterialLabel(material.type)}
                     </Tag>
                   </TableCell>
 
                   <TableCell>
                     <div className="program-learning-materials__file">
-                      <span>{material.fileName || 'External resource'}</span>
-                      <small>{material.fileSize || '—'}</small>
+                      {material.type === 'VIDEO' ? (
+                        <>
+                          <span>
+                            {material.externalUrl || 'No URL available'}
+                          </span>
+
+                          <small>
+                            Duration: {formatDuration(material.durationSeconds)}
+                          </small>
+                        </>
+                      ) : (
+                        <>
+                          <span>
+                            {material.fileName || 'No file available'}
+                          </span>
+
+                          <small>
+                            {formatFileSize(material.fileSize)}
+                          </small>
+                        </>
+                      )}
                     </div>
                   </TableCell>
 
@@ -564,37 +835,66 @@ const LearningMaterialsPage = ({
 
                   <TableCell>
                     <div className="program-learning-materials__actions">
-                      {material.resourceUrl && (
-                        <a
-                          className="program-learning-materials__resource-link"
-                          href={material.resourceUrl}
-                          target="_blank"
-                          rel="noreferrer"
-                        >
-                          Open
-                        </a>
+                      {!material.isActive && (
+                        <Tag type="gray">Inactive</Tag>
                       )}
 
-                      <Button
-                        kind="ghost"
-                        size="sm"
-                        renderIcon={Edit}
-                        onClick={() => openEditModal(material)}
-                      >
-                        Edit
-                      </Button>
+                      {material.type === 'VIDEO' &&
+                        material.externalUrl && (
+                          <a
+                            className="program-learning-materials__resource-link"
+                            href={material.externalUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                          >
+                            Open
+                          </a>
+                        )}
 
-                      <Button
-                        kind="ghost"
-                        size="sm"
-                        renderIcon={TrashCan}
-                        onClick={() => {
-                          setActionError(null)
-                          setMaterialToDelete(material)
-                        }}
-                      >
-                        Delete
-                      </Button>
+                      {material.type !== 'VIDEO' &&
+                        material.isActive && (
+                          <Button
+                            kind="ghost"
+                            size="sm"
+                            renderIcon={Download}
+                            onClick={() =>
+                              void handleDownload(material)
+                            }
+                          >
+                            Download
+                          </Button>
+                        )}
+
+                      {isEditable(material) ? (
+                        <>
+                          <Button
+                            kind="ghost"
+                            size="sm"
+                            renderIcon={Edit}
+                            onClick={() =>
+                              openEditModal(material)
+                            }
+                          >
+                            Edit
+                          </Button>
+
+                          <Button
+                            kind="ghost"
+                            size="sm"
+                            renderIcon={TrashCan}
+                            onClick={() => {
+                              setActionError(null)
+                              setMaterialToDelete(material)
+                            }}
+                          >
+                            Delete
+                          </Button>
+                        </>
+                      ) : (
+                        <Tag type="gray">
+                          Module published
+                        </Tag>
+                      )}
                     </div>
                   </TableCell>
                 </TableRow>
@@ -609,23 +909,36 @@ const LearningMaterialsPage = ({
                       <h3>
                         {loading
                           ? 'Loading learning materials'
-                          : 'No learning materials found'}
+                          : loadError
+                            ? 'Learning materials unavailable'
+                            : 'No learning materials found'}
                       </h3>
 
                       <p>
                         {loading
-                          ? 'Loading curriculum records from the EmONC database.'
-                          : 'Try changing your search or filters, or add a new learning material.'}
+                          ? 'Loading records from the EmONC backend.'
+                          : loadError
+                            ? 'The learning materials could not be retrieved. Please try again.'
+                            : 'Try changing your search or filters, or add a new learning material to a draft module.'}
                       </p>
 
-                      {!loading && (
+                      {!loading && !loadError && (
                         <Button
                           kind="tertiary"
                           renderIcon={Add}
                           onClick={openCreateModal}
-                          disabled={orderedModules.length === 0}
+                          disabled={draftModules.length === 0}
                         >
                           Add learning material
+                        </Button>
+                      )}
+
+                      {!loading && loadError && (
+                        <Button
+                          kind="tertiary"
+                          onClick={() => void loadData()}
+                        >
+                          Retry
                         </Button>
                       )}
                     </div>
@@ -636,17 +949,6 @@ const LearningMaterialsPage = ({
           </Table>
         </div>
       </section>
-
-      <div className="program-learning-materials__notice">
-        <CheckmarkFilled size={18} />
-
-        <p>
-          <strong>Resource organization:</strong> Materials are associated
-          with their training module and optional learning section.
-          File metadata and resource URLs are saved in the EmONC curriculum
-          database. Actual file uploads require backend storage integration.
-        </p>
-      </div>
 
       <Modal
         open={isModalOpen}
@@ -670,17 +972,17 @@ const LearningMaterialsPage = ({
       >
         <div className="program-learning-materials__form">
           {actionError && (
-            <p role="alert">
-              {actionError}
-            </p>
+            <p role="alert">{actionError}</p>
           )}
 
           <TextInput
             id="material-title"
             labelText="Material title"
             placeholder="Enter a descriptive resource title"
-            value={materialTitle}
-            onChange={(event) => setMaterialTitle(event.target.value)}
+            value={form.title}
+            onChange={(event) =>
+              updateForm('title', event.target.value)
+            }
           />
 
           <TextArea
@@ -688,9 +990,9 @@ const LearningMaterialsPage = ({
             labelText="Description"
             placeholder="Describe what this resource covers"
             rows={3}
-            value={materialDescription}
+            value={form.description}
             onChange={(event) =>
-              setMaterialDescription(event.target.value)
+              updateForm('description', event.target.value)
             }
           />
 
@@ -698,18 +1000,20 @@ const LearningMaterialsPage = ({
             <Select
               id="material-type"
               labelText="Material type"
-              value={materialType}
+              value={form.type}
+              disabled={Boolean(editingMaterial)}
               onChange={(event) =>
-                setMaterialType(
+                updateForm(
+                  'type',
                   event.target.value as LearningMaterialType,
                 )
               }
             >
               {materialTypes.map((type) => (
                 <SelectItem
-                  key={type}
-                  value={type}
-                  text={type}
+                  key={type.value}
+                  value={type.value}
+                  text={type.label}
                 />
               ))}
             </Select>
@@ -717,13 +1021,23 @@ const LearningMaterialsPage = ({
             <Select
               id="material-module"
               labelText="Training module"
-              value={materialModuleId}
+              value={form.trainingModuleId}
+              disabled={Boolean(editingMaterial)}
               onChange={(event) =>
-                handleModuleChange(event.target.value)
+                updateForm(
+                  'trainingModuleId',
+                  event.target.value,
+                )
               }
-              disabled={orderedModules.length === 0}
             >
-              {orderedModules.map((module) => (
+              {(
+                editingMaterial
+                  ? orderedModules.filter(
+                      (module) =>
+                        module.id === form.trainingModuleId,
+                    )
+                  : draftModules
+              ).map((module) => (
                 <SelectItem
                   key={module.id}
                   value={module.id}
@@ -733,69 +1047,92 @@ const LearningMaterialsPage = ({
             </Select>
           </div>
 
-          <Select
-            id="material-section"
-            labelText="Module section (optional)"
-            value={materialSectionId}
-            onChange={(event) =>
-              setMaterialSectionId(event.target.value)
-            }
-          >
-            <SelectItem
-              value=""
-              text="Module-level resource"
-            />
-
-            {availableSections.map((section) => (
-              <SelectItem
-                key={section.id}
-                value={section.id}
-                text={`${section.sequence}. ${section.title}`}
+          {form.type === 'VIDEO' ? (
+            <>
+              <TextInput
+                id="material-resource-url"
+                labelText="Video URL"
+                placeholder="https://example.com/video"
+                value={form.externalUrl}
+                onChange={(event) =>
+                  updateForm(
+                    'externalUrl',
+                    event.target.value,
+                  )
+                }
               />
-            ))}
-          </Select>
 
-          <div className="program-learning-materials__file-field">
-            <label htmlFor="material-file">
-              Select resource file
-            </label>
+              <TextInput
+                id="material-duration"
+                labelText="Video duration (seconds)"
+                type="number"
+                min={1}
+                placeholder="Enter duration in seconds"
+                value={form.durationSeconds}
+                onChange={(event) =>
+                  updateForm(
+                    'durationSeconds',
+                    event.target.value,
+                  )
+                }
+              />
 
-            <input
-              id="material-file"
-              type="file"
-              accept=".pdf,.ppt,.pptx,.mp4,.mov,.webm"
-              onChange={handleFileSelection}
-            />
+              <p className="program-learning-materials__form-note">
+                Video materials are accessed through their external URL.
+                The backend requires a valid URL and duration.
+              </p>
+            </>
+          ) : (
+            <div className="program-learning-materials__file-field">
+              <label htmlFor="material-file">
+                {editingMaterial
+                  ? 'Replace resource file (optional)'
+                  : 'Select resource file'}
+              </label>
 
-            <span>
-              Supported formats: PDF, PPT, PPTX, MP4, MOV and WEBM.
-            </span>
+              <input
+                id="material-file"
+                type="file"
+                accept=".pdf,.ppt,.pptx,.docx,application/pdf,application/vnd.ms-powerpoint,application/vnd.openxmlformats-officedocument.presentationml.presentation,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                onChange={handleFileSelection}
+              />
 
-            {fileName && (
-              <div className="program-learning-materials__selected-file">
-                <Document size={18} />
+              <span>
+                Supported formats: PDF, PPT, PPTX and DOCX. Maximum file size: 5 MB.
+              </span>
 
-                <div>
-                  <strong>{fileName}</strong>
-                  <span>{fileSize}</span>
+              {form.file && (
+                <div className="program-learning-materials__selected-file">
+                  <Document size={18} />
+
+                  <div>
+                    <strong>{form.file.name}</strong>
+                    <span>
+                      {formatFileSize(form.file.size)}
+                    </span>
+                  </div>
                 </div>
-              </div>
-            )}
-          </div>
+              )}
 
-          <TextInput
-            id="material-resource-url"
-            labelText="External resource URL (optional)"
-            placeholder="https://example.com/resource"
-            value={resourceUrl}
-            onChange={(event) => setResourceUrl(event.target.value)}
-          />
+              {!form.file && editingMaterial?.fileName && (
+                <div className="program-learning-materials__selected-file">
+                  <Document size={18} />
 
-          <p className="program-learning-materials__form-note">
-            A file selection saves its name and size as metadata only.
-            The file itself is not uploaded or stored. Alternatively,
-            provide an external resource URL.
-          </p>
+                  <div>
+                    <strong>{editingMaterial.fileName}</strong>
+                    <span>
+                      Existing file · {formatFileSize(editingMaterial.fileSize)}
+                    </span>
+                  </div>
+                </div>
+              )}
+
+              <p className="program-learning-materials__form-note">
+                Leave the file empty when editing to retain the existing
+                uploaded file.
+              </p>
+            </div>
+          )}
         </div>
       </Modal>
 
@@ -818,15 +1155,12 @@ const LearningMaterialsPage = ({
       >
         <p>
           Are you sure you want to delete{' '}
-          <strong>{materialToDelete?.title}</strong>? This action will
-          permanently remove this material record from the EmONC
-          curriculum database.
+          <strong>{materialToDelete?.title}</strong>? This action
+          permanently removes the learning material and its uploaded file.
         </p>
 
         {actionError && (
-          <p role="alert">
-            {actionError}
-          </p>
+          <p role="alert">{actionError}</p>
         )}
       </Modal>
     </div>

@@ -25,6 +25,67 @@ function errorMessage(error: unknown): string {
     : 'Unable to load your assigned mentees.'
 }
 
+async function fetchMentorMentees() {
+  const cohorts = await getMyCohorts()
+
+  const memberships = await Promise.all(
+    cohorts.map(async (assignedCohort) => {
+      const members = await getCohortMentees(assignedCohort.id)
+
+      return members.map(({ mentee }) => ({
+        mentee,
+        cohortName: assignedCohort.name,
+        facilityName: assignedCohort.facility,
+      }))
+    }),
+  )
+
+  const byMenteeId = new Map<string, MentorAssignedMentee>()
+
+  memberships.flat().forEach(
+    ({ mentee, cohortName, facilityName }) => {
+      const existing = byMenteeId.get(mentee.id)
+
+      if (existing) {
+        if (!existing.cohortNames.includes(cohortName)) {
+          existing.cohortNames.push(cohortName)
+        }
+
+        if (
+          facilityName &&
+          facilityName !== 'Unknown facility' &&
+          !existing.facilityNames.includes(facilityName)
+        ) {
+          existing.facilityNames.push(facilityName)
+        }
+
+        return
+      }
+
+      byMenteeId.set(mentee.id, {
+        id: mentee.id,
+        name: `${mentee.firstName} ${mentee.lastName}`.trim(),
+        email: mentee.email,
+        cohortNames: [cohortName],
+        facilityNames:
+          facilityName && facilityName !== 'Unknown facility'
+            ? [facilityName]
+            : [],
+      })
+    },
+  )
+
+  return {
+    mentees: Array.from(byMenteeId.values()).sort((a, b) =>
+      a.name.localeCompare(b.name),
+    ),
+    assignedCohortCount: cohorts.length,
+    assignedCohortNames: cohorts.map(
+      (assignedCohort) => assignedCohort.name,
+    ),
+  }
+}
+
 function MenteesPage({ title }: MenteesPageProps) {
   const [mentees, setMentees] = useState<MentorAssignedMentee[]>([])
   const [assignedCohortCount, setAssignedCohortCount] = useState(0)
@@ -42,62 +103,10 @@ function MenteesPage({ title }: MenteesPageProps) {
     setError('')
 
     try {
-      const cohorts = await getMyCohorts()
-      setAssignedCohortCount(cohorts.length)
-      setAssignedCohortNames(cohorts.map((assignedCohort) => assignedCohort.name))
-
-      const memberships = await Promise.all(
-        cohorts.map(async (assignedCohort) => {
-          const members = await getCohortMentees(assignedCohort.id)
-
-          return members.map(({ mentee }) => ({
-            mentee,
-            cohortName: assignedCohort.name,
-            facilityName: assignedCohort.facility,
-          }))
-        }),
-      )
-
-      const byMenteeId = new Map<string, MentorAssignedMentee>()
-
-      memberships.flat().forEach(
-        ({ mentee, cohortName, facilityName }) => {
-          const existing = byMenteeId.get(mentee.id)
-
-          if (existing) {
-            if (!existing.cohortNames.includes(cohortName)) {
-              existing.cohortNames.push(cohortName)
-            }
-
-            if (
-              facilityName &&
-              facilityName !== 'Unknown facility' &&
-              !existing.facilityNames.includes(facilityName)
-            ) {
-              existing.facilityNames.push(facilityName)
-            }
-
-            return
-          }
-
-          byMenteeId.set(mentee.id, {
-            id: mentee.id,
-            name: `${mentee.firstName} ${mentee.lastName}`.trim(),
-            email: mentee.email,
-            cohortNames: [cohortName],
-            facilityNames:
-              facilityName && facilityName !== 'Unknown facility'
-                ? [facilityName]
-                : [],
-          })
-        },
-      )
-
-      setMentees(
-        Array.from(byMenteeId.values()).sort((a, b) =>
-          a.name.localeCompare(b.name),
-        ),
-      )
+      const result = await fetchMentorMentees()
+      setMentees(result.mentees)
+      setAssignedCohortCount(result.assignedCohortCount)
+      setAssignedCohortNames(result.assignedCohortNames)
     } catch (loadError) {
       setMentees([])
       setAssignedCohortCount(0)
@@ -109,8 +118,32 @@ function MenteesPage({ title }: MenteesPageProps) {
   }, [])
 
   useEffect(() => {
-    void loadMentees()
-  }, [loadMentees])
+    let active = true
+
+    fetchMentorMentees()
+      .then((result) => {
+        if (!active) return
+
+        setMentees(result.mentees)
+        setAssignedCohortCount(result.assignedCohortCount)
+        setAssignedCohortNames(result.assignedCohortNames)
+      })
+      .catch((loadError: unknown) => {
+        if (!active) return
+
+        setMentees([])
+        setAssignedCohortCount(0)
+        setAssignedCohortNames([])
+        setError(errorMessage(loadError))
+      })
+      .finally(() => {
+        if (active) setLoading(false)
+      })
+
+    return () => {
+      active = false
+    }
+  }, [])
 
   const cohortOptions = useMemo(
     () => [...assignedCohortNames].sort(),

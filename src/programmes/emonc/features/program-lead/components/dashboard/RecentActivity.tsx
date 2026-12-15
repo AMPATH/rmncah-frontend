@@ -4,10 +4,12 @@ import type { ProgramActivity } from '../../types/program-lead.types.ts'
 
 interface RecentActivityProps {
   activities: ProgramActivity[]
+  emptyMessage?: string
 }
 
 function RecentActivity({
   activities,
+  emptyMessage = 'Recent activity information is not available.',
 }: RecentActivityProps) {
   return (
     <section className="program-panel recent-activity">
@@ -21,25 +23,31 @@ function RecentActivity({
       </div>
 
       <div className="recent-activity__list">
-        {activities.map((activity) => (
-          <article
-            className="recent-activity__item"
-            key={activity.id}
-          >
-            <span className="recent-activity__indicator" />
+        {activities.length === 0 ? (
+          <p className="program-dashboard__empty">
+            {emptyMessage}
+          </p>
+        ) : (
+          activities.map((activity) => (
+            <article
+              className="recent-activity__item"
+              key={activity.id}
+            >
+              <span className="recent-activity__indicator" />
 
-            <div className="recent-activity__content">
-              <h3>{activity.action}</h3>
+              <div className="recent-activity__content">
+                <h3>{activity.action}</h3>
 
-              <p>{activity.description}</p>
+                <p>{activity.description}</p>
 
-              <div className="recent-activity__meta">
-                <span>{activity.actor}</span>
-                <span>{activity.date}</span>
+                <div className="recent-activity__meta">
+                  <span>{activity.actor}</span>
+                  <span>{activity.date}</span>
+                </div>
               </div>
-            </div>
-          </article>
-        ))}
+            </article>
+          ))
+        )}
       </div>
     </section>
   )

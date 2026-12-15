@@ -1,8 +1,10 @@
 
-import type { ProgramDashboardStatistics } from '../../types/program-lead.types.ts'
+import type {
+  ProgramLeadOverviewStatistics,
+} from '../../types/program-lead.types.ts'
 
 interface ModuleStatusOverviewProps {
-  statistics: ProgramDashboardStatistics
+  statistics: ProgramLeadOverviewStatistics
 }
 
 function ModuleStatusOverview({
@@ -10,8 +12,8 @@ function ModuleStatusOverview({
 }: ModuleStatusOverviewProps) {
   const statuses = [
     {
-      label: 'Completed',
-      count: statistics.completeModules,
+      label: 'Published',
+      count: statistics.publishedModules,
       className: 'completed',
     },
     {
@@ -19,58 +21,63 @@ function ModuleStatusOverview({
       count: statistics.draftModules,
       className: 'draft',
     },
-    {
-      label: 'Incomplete content',
-      count: statistics.incompleteModules,
-      className: 'incomplete',
-    },
   ]
+
+  const total = statistics.totalModules
 
   return (
     <section className="program-panel module-status">
       <div className="program-panel__header">
         <div>
           <h2>Module Status</h2>
-          <p>Overall status of EmONC training modules</p>
+          <p>Publication status of EmONC training modules</p>
         </div>
 
         <span className="module-status__total">
-          {statistics.totalModules} modules
+          {total ?? '—'} modules
         </span>
       </div>
 
-      <div className="module-status__bar">
-        {statuses.map((status) => (
-          <div
-            key={status.label}
-            className={`module-status__segment module-status__segment--${status.className}`}
-            style={{
-              width: `${
-                statistics.totalModules > 0
-                  ? (status.count / statistics.totalModules) * 100
-                  : 0
-              }%`,
-            }}
-          />
-        ))}
-      </div>
-
-      <div className="module-status__legend">
-        {statuses.map((status) => (
-          <div
-            className="module-status__legend-item"
-            key={status.label}
-          >
-            <span
-              className={`module-status__dot module-status__dot--${status.className}`}
-            />
-
-            <span>{status.label}</span>
-
-            <strong>{status.count}</strong>
+      {total === null ? (
+        <p className="program-dashboard__empty">
+          Module status information is currently unavailable.
+        </p>
+      ) : (
+        <>
+          <div className="module-status__bar">
+            {statuses.map((status) => (
+              <div
+                key={status.label}
+                className={`module-status__segment module-status__segment--${status.className}`}
+                style={{
+                  width: `${
+                    total > 0 && status.count !== null
+                      ? (status.count / total) * 100
+                      : 0
+                  }%`,
+                }}
+              />
+            ))}
           </div>
-        ))}
-      </div>
+
+          <div className="module-status__legend">
+            {statuses.map((status) => (
+              <div
+                className="module-status__legend-item"
+                key={status.label}
+              >
+                <span
+                  className={`module-status__dot module-status__dot--${status.className}`}
+                />
+
+                <span>{status.label}</span>
+
+                <strong>{status.count ?? '—'}</strong>
+              </div>
+            ))}
+          </div>
+        </>
+      )}
     </section>
   )
 }

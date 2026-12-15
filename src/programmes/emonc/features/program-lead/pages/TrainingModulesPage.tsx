@@ -1,5 +1,5 @@
 
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 
 import {
   Button,
@@ -9,6 +9,7 @@ import {
   SelectItem,
   Tag,
   TextInput,
+  TextArea,
   Table,
   TableBody,
   TableCell,
@@ -25,10 +26,19 @@ import {
   CheckmarkFilled,
 } from '@carbon/icons-react'
 
-import type { ProgramModule } from '../types/program-lead.types.ts'
-import type { TrainingModule } from '../../../data/models'
+import {
+  createProgramLeadTrainingModule,
+  deleteProgramLeadTrainingModule,
+  getProgramLeadTrainingModules,
+  publishProgramLeadTrainingModule,
+  unpublishProgramLeadTrainingModule,
+  updateProgramLeadTrainingModule,
+} from '../services/program-lead-training-modules.service.ts'
 
-import { useCurriculum } from '../../../data/providers/CurriculumContext'
+import type {
+  ProgramLeadTrainingModule,
+  TrainingModulePayload,
+} from '../services/program-lead-training-modules.service.ts'
 
 import '../styles/program-lead-modules.scss'
 
@@ -37,16 +47,11 @@ interface TrainingModulesPageProps {
   onNavigate: (path: string) => void
 }
 
-type ModuleStatus = ProgramModule['status']
-
-type CurriculumDisplayModule = TrainingModule & {
-  displayOrder: number
-}
+type StatusFilter = 'all' | 'Draft' | 'Published'
 
 const tableHeaders = [
   'Module ID',
   'Training module',
-  'Category',
   'Sections',
   'Materials',
   'Status',
@@ -54,26 +59,17 @@ const tableHeaders = [
   'Actions',
 ]
 
-const getStatusTagType = (status: ModuleStatus) => {
-  switch (status) {
-    case 'Completed':
-      return 'green' as const
-
-    case 'Incomplete content':
-      return 'red' as const
-
-    default:
-      return 'gray' as const
-  }
+const getStatusTagType = (status: ProgramLeadTrainingModule['status']) => {
+  return status === 'Published' ? 'green' as const : 'gray' as const
 }
 
-const formatDate = (date: string) => {
+const formatDate = (date: string | null | undefined) => {
   if (!date) return '—'
 
   const parsedDate = new Date(date)
 
   if (Number.isNaN(parsedDate.getTime())) {
-    return date
+    return '—'
   }
 
   return parsedDate.toLocaleDateString('en-GB', {
@@ -83,109 +79,69 @@ const formatDate = (date: string) => {
   })
 }
 
-const mapTrainingModule = (
-  module: TrainingModule,
-  sections: ReturnType<typeof useCurriculum>['sections'],
-  materials: ReturnType<typeof useCurriculum>['materials'],
-): ProgramModule => {
-  const sectionsCount = sections.filter(
-    (section) => section.moduleId === module.id,
-  ).length
+const formatDuration = (minutes: number | null) => {
+  if (minutes === null || minutes <= 0) return '—'
 
-  const materialsCount = materials.filter(
-    (material) => material.moduleId === module.id,
-  ).length
-
-  let status: ModuleStatus
-
-  if (module.status === 'Draft') {
-    status = 'Draft'
-  } else if (module.status === 'Incomplete content') {
-    status = 'Incomplete content'
-  } else if (sectionsCount > 0 && materialsCount > 0) {
-    status = 'Completed'
-  } else {
-    status = 'Incomplete content'
+  if (minutes < 60) {
+    return `${minutes} minutes`
   }
 
-  return {
-    id: module.id,
-    title: module.title,
-    category: module.category,
-    sectionsCount,
-    materialsCount,
-    status,
-    updatedAt: module.updatedAt,
+  const hours = Math.floor(minutes / 60)
+  const remainingMinutes = minutes % 60
+
+  if (remainingMinutes === 0) {
+    return `${hours} ${hours === 1 ? 'hour' : 'hours'}`
   }
+
+  return `${hours}h ${remainingMinutes}m`
+}
+
+const getErrorMessage = (
+  error: unknown,
+  fallback: string,
+): string => {
+  if (error instanceof Error && error.message) {
+    return error.message
+  }
+
+  return fallback
 }
 
 const TrainingModulesPage = ({
   title,
   onNavigate,
 }: TrainingModulesPageProps) => {
-  const {
-    modules: curriculumModules,
-    sections,
-    materials,
-    loading,
-    error,
-    createModule,
-    updateModule,
-    refresh,
-  } = useCurriculum()
+  const [modules, setModules] = useState<ProgramLeadTrainingModule[]>([])
+  const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState<string | null>(null)
 
   const [searchTerm, setSearchTerm] = useState('')
-  const [statusFilter, setStatusFilter] = useState('all')
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>('all')
 
-  const [isModalOpen, setIsModalOpen] = useState(false)
+  const [isFormModalOpen, setIsFormModalOpen] = useState(false)
   const [isDetailsModalOpen, setIsDetailsModalOpen] = useState(false)
   const [isSaving, setIsSaving] = useState(false)
+  const [isActing, setIsActing] = useState(false)
+
   const [actionError, setActionError] = useState<string | null>(null)
 
   const [editingModule, setEditingModule] =
-    useState<ProgramModule | null>(null)
+    useState<ProgramLeadTrainingModule | null>(null)
 
   const [selectedModuleId, setSelectedModuleId] =
     useState<string | null>(null)
 
   const [moduleTitle, setModuleTitle] = useState('')
-  const [moduleCategory, setModuleCategory] = useState('EmONC')
+  const [moduleDescription, setModuleDescription] = useState('')
+  const [learningObjectives, setLearningObjectives] = useState('')
+  const [estimatedDuration, setEstimatedDuration] = useState('')
 
-  /**
-   * Display the official curriculum in its defined sequence.
-   */
-  const officialModules = useMemo<CurriculumDisplayModule[]>(() => {
-    return curriculumModules
-      .map((module, index) => ({
-        ...module,
-        displayOrder: module.sequence ?? index + 1,
-      }))
-      .sort((a, b) => a.displayOrder - b.displayOrder)
-  }, [curriculumModules])
-
-  /**
-   * Derive the directory from the shared curriculum records.
-   */
-  const modules = useMemo<ProgramModule[]>(() => {
-    return curriculumModules.map((module) =>
-      mapTrainingModule(module, sections, materials),
-    )
-  }, [curriculumModules, sections, materials])
-
-  /**
-   * Resolve the selected module using its database ID.
-   */
   const selectedModule = useMemo(() => {
     if (!selectedModuleId) return null
 
-    return (
-      modules.find((module) => module.id === selectedModuleId) ?? null
-    )
+    return modules.find((module) => module.id === selectedModuleId) ?? null
   }, [modules, selectedModuleId])
 
-  /**
-   * Apply search and status filters.
-   */
   const filteredModules = useMemo(() => {
     const normalizedSearch = searchTerm.trim().toLowerCase()
 
@@ -193,7 +149,7 @@ const TrainingModulesPage = ({
       const matchesSearch =
         normalizedSearch.length === 0 ||
         module.title.toLowerCase().includes(normalizedSearch) ||
-        module.category.toLowerCase().includes(normalizedSearch) ||
+        module.description.toLowerCase().includes(normalizedSearch) ||
         module.id.toLowerCase().includes(normalizedSearch)
 
       const matchesStatus =
@@ -203,149 +159,299 @@ const TrainingModulesPage = ({
     })
   }, [modules, searchTerm, statusFilter])
 
-  /**
-   * Calculate directory statistics.
-   */
-  const statistics = useMemo(() => {
-    return {
-      total: modules.length,
-      completed: modules.filter(
-        (module) => module.status === 'Completed',
-      ).length,
-      drafts: modules.filter(
-        (module) => module.status === 'Draft',
-      ).length,
-      incomplete: modules.filter(
-        (module) => module.status === 'Incomplete content',
-      ).length,
-    }
-  }, [modules])
+  const statistics = useMemo(() => ({
+    total: modules.length,
+    published: modules.filter(
+      (module) => module.status === 'Published',
+    ).length,
+    drafts: modules.filter(
+      (module) => module.status === 'Draft',
+    ).length,
+  }), [modules])
 
-  /**
-   * Open the create module modal.
-   */
-  const openCreateModal = () => {
-    setIsDetailsModalOpen(false)
-    setSelectedModuleId(null)
-
-    setEditingModule(null)
-    setModuleTitle('')
-    setModuleCategory('EmONC')
-    setActionError(null)
-
-    setIsModalOpen(true)
+  const refreshModules = async () => {
+    const result = await getProgramLeadTrainingModules()
+    setModules(result)
+    setLoadError(null)
   }
 
-  /**
-   * Open the edit module modal.
-   */
-  const openEditModal = (module: ProgramModule) => {
+  useEffect(() => {
+    let isMounted = true
+
+    getProgramLeadTrainingModules()
+      .then((result) => {
+        if (!isMounted) return
+
+        setModules(result)
+        setLoadError(null)
+      })
+      .catch((error: unknown) => {
+        if (!isMounted) return
+
+        setLoadError(
+          getErrorMessage(
+            error,
+            'Training modules could not be loaded.',
+          ),
+        )
+      })
+      .finally(() => {
+        if (isMounted) {
+          setLoading(false)
+        }
+      })
+
+    return () => {
+      isMounted = false
+    }
+  }, [])
+
+  const resetForm = () => {
+    setModuleTitle('')
+    setModuleDescription('')
+    setLearningObjectives('')
+    setEstimatedDuration('')
+    setEditingModule(null)
+    setActionError(null)
+  }
+
+  const openCreateModal = () => {
+    resetForm()
     setIsDetailsModalOpen(false)
     setSelectedModuleId(null)
+    setIsFormModalOpen(true)
+  }
 
+  const openEditModal = (module: ProgramLeadTrainingModule) => {
+    if (module.status === 'Published') return
+
+    resetForm()
     setEditingModule(module)
     setModuleTitle(module.title)
-    setModuleCategory(module.category)
-    setActionError(null)
+    setModuleDescription(module.description)
+    setLearningObjectives(module.learningObjectives ?? '')
+    setEstimatedDuration(
+      module.estimatedDurationMinutes === null
+        ? ''
+        : String(module.estimatedDurationMinutes),
+    )
 
-    setIsModalOpen(true)
+    setIsDetailsModalOpen(false)
+    setSelectedModuleId(null)
+    setIsFormModalOpen(true)
   }
 
-  /**
-   * Close the create or edit modal.
-   */
-  const closeModal = () => {
+  const closeFormModal = () => {
     if (isSaving) return
 
-    setIsModalOpen(false)
-    setEditingModule(null)
-    setModuleTitle('')
-    setModuleCategory('EmONC')
-    setActionError(null)
+    setIsFormModalOpen(false)
+    resetForm()
   }
 
-  /**
-   * Save module changes through the shared curriculum provider.
-   */
-  const handleSaveModule = async () => {
+  const buildPayload = (): TrainingModulePayload | null => {
     const trimmedTitle = moduleTitle.trim()
+    const trimmedDescription = moduleDescription.trim()
+    const trimmedObjectives = learningObjectives.trim()
+    const durationValue = estimatedDuration.trim()
 
-    if (!trimmedTitle || isSaving) return
+    if (!trimmedTitle || !trimmedDescription) {
+      setActionError('Module title and description are required.')
+      return null
+    }
 
-    const currentDate = new Date().toISOString()
+    let duration: number | undefined
+
+    if (durationValue) {
+      duration = Number(durationValue)
+
+      if (!Number.isInteger(duration) || duration < 1) {
+        setActionError(
+          'Estimated duration must be a whole number greater than zero.',
+        )
+        return null
+      }
+    }
+
+    const payload: TrainingModulePayload = {
+      title: trimmedTitle,
+      description: trimmedDescription,
+    }
+
+    if (trimmedObjectives) {
+      payload.learningObjectives = trimmedObjectives
+    }
+
+    if (duration !== undefined) {
+      payload.estimatedDurationMinutes = duration
+    }
+
+    return payload
+  }
+
+  const handleSaveModule = async () => {
+    if (isSaving) return
+
+    const payload = buildPayload()
+
+    if (!payload) return
 
     setIsSaving(true)
     setActionError(null)
 
     try {
       if (editingModule) {
-        await updateModule(editingModule.id, {
-          title: trimmedTitle,
-          category: moduleCategory,
-          updatedAt: currentDate,
-        })
+        await updateProgramLeadTrainingModule(
+          editingModule.id,
+          payload,
+        )
       } else {
-        const newModule: TrainingModule = {
-          id: crypto.randomUUID(),
-          title: trimmedTitle,
-          category: moduleCategory,
-          description: '',
-          status: 'Draft',
-          publishedAt: null,
-          createdAt: currentDate,
-          updatedAt: currentDate,
-        }
-
-        await createModule(newModule)
+        await createProgramLeadTrainingModule(payload)
       }
 
-      await refresh()
+      setIsFormModalOpen(false)
+      resetForm()
 
-      setIsModalOpen(false)
-      setEditingModule(null)
-      setModuleTitle('')
-      setModuleCategory('EmONC')
-    } catch (saveError) {
+      try {
+        await refreshModules()
+      } catch (refreshError) {
+        setLoadError(
+          getErrorMessage(
+            refreshError,
+            'The module was saved, but the module list could not be refreshed.',
+          ),
+        )
+      }
+    } catch (error) {
       setActionError(
-        saveError instanceof Error
-          ? saveError.message
-          : 'Unable to save the training module. Please try again.',
+        getErrorMessage(
+          error,
+          'The training module could not be saved.',
+        ),
       )
     } finally {
       setIsSaving(false)
     }
   }
 
-  /**
-   * Open the selected module details modal.
-   */
-  const handleViewModule = (module: ProgramModule) => {
+  const handleViewModule = (module: ProgramLeadTrainingModule) => {
     setSelectedModuleId(module.id)
+    setActionError(null)
     setIsDetailsModalOpen(true)
   }
 
-  /**
-   * Close the module details modal.
-   */
   const closeDetailsModal = () => {
+    if (isActing) return
+
     setIsDetailsModalOpen(false)
     setSelectedModuleId(null)
+    setActionError(null)
   }
 
-  /**
-   * Navigate to module sections.
-   */
+  const handlePublishToggle = async (
+    module: ProgramLeadTrainingModule,
+  ) => {
+    if (isActing) return
+
+    setIsActing(true)
+    setActionError(null)
+
+    try {
+      if (module.status === 'Published') {
+        await unpublishProgramLeadTrainingModule(module.id)
+      } else {
+        await publishProgramLeadTrainingModule(module.id)
+      }
+
+      try {
+        await refreshModules()
+      } catch (refreshError) {
+        setLoadError(
+          getErrorMessage(
+            refreshError,
+            'The module status was updated, but the list could not be refreshed.',
+          ),
+        )
+      }
+    } catch (error) {
+      setActionError(
+        getErrorMessage(
+          error,
+          'The module status could not be updated.',
+        ),
+      )
+    } finally {
+      setIsActing(false)
+    }
+  }
+
+  const handleDeleteModule = async (
+    module: ProgramLeadTrainingModule,
+  ) => {
+    if (module.status === 'Published' || isActing) return
+
+    const confirmed = window.confirm(
+      `Delete "${module.title}"? This action cannot be undone.`,
+    )
+
+    if (!confirmed) return
+
+    setIsActing(true)
+    setActionError(null)
+
+    try {
+      await deleteProgramLeadTrainingModule(module.id)
+
+      setIsDetailsModalOpen(false)
+      setSelectedModuleId(null)
+
+      try {
+        await refreshModules()
+      } catch (refreshError) {
+        setLoadError(
+          getErrorMessage(
+            refreshError,
+            'The module was deleted, but the list could not be refreshed.',
+          ),
+        )
+      }
+    } catch (error) {
+      setActionError(
+        getErrorMessage(
+          error,
+          'The training module could not be deleted.',
+        ),
+      )
+    } finally {
+      setIsActing(false)
+    }
+  }
+
   const openModuleSections = () => {
     closeDetailsModal()
     onNavigate('/program-lead/module-sections')
   }
 
-  /**
-   * Navigate to learning materials.
-   */
   const openLearningMaterials = () => {
     closeDetailsModal()
     onNavigate('/program-lead/learning-materials')
+  }
+
+  const handleRetry = async () => {
+    setLoading(true)
+    setLoadError(null)
+
+    try {
+      await refreshModules()
+    } catch (error) {
+      setLoadError(
+        getErrorMessage(
+          error,
+          'Training modules could not be loaded.',
+        ),
+      )
+    } finally {
+      setLoading(false)
+    }
   }
 
   return (
@@ -373,78 +479,22 @@ const TrainingModulesPage = ({
         </Button>
       </div>
 
-      {error && (
+      {loadError && (
         <div className="program-modules__demo-notice" role="alert">
           <span className="program-modules__demo-indicator" />
-          <p>{error}</p>
-        </div>
-      )}
-
-      {actionError && (
-        <div className="program-modules__demo-notice" role="alert">
-          <span className="program-modules__demo-indicator" />
-          <p>{actionError}</p>
-        </div>
-      )}
-
-      <section className="program-modules__official-curriculum">
-        <div className="program-modules__official-header">
           <div>
-            <span className="program-modules__eyebrow">
-              APPROVED TRAINING FRAMEWORK
-            </span>
-
-            <h2>Official EmONC curriculum</h2>
-
-            <p>
-              The approved training modules from the MNCH Mentorship Guide.
-              This curriculum is loaded from the shared EmONC curriculum
-              database and is also used by the training module directory.
-            </p>
+            <p>{loadError}</p>
+            <Button
+              kind="tertiary"
+              size="sm"
+              onClick={handleRetry}
+              disabled={loading}
+            >
+              Retry
+            </Button>
           </div>
-
-          <span className="program-modules__official-count">
-            {officialModules.length} modules
-          </span>
         </div>
-
-        {loading ? (
-          <div className="program-modules__empty">
-            Loading official curriculum...
-          </div>
-        ) : officialModules.length === 0 ? (
-          <div className="program-modules__empty">
-            No curriculum modules are available.
-          </div>
-        ) : (
-          <ol className="program-modules__official-list">
-            {officialModules.map((module) => (
-              <li
-                key={module.id}
-                className="program-modules__official-item"
-              >
-                <span className="program-modules__official-order">
-                  {String(module.displayOrder).padStart(2, '0')}
-                </span>
-
-                <div className="program-modules__official-copy">
-                  <span className="program-modules__official-id">
-                    {module.id}
-                  </span>
-
-                  <strong>{module.title}</strong>
-
-                  {module.subTrackCount && (
-                    <span className="program-modules__official-subtracks">
-                      {module.subTrackCount} PPH sub-tracks
-                    </span>
-                  )}
-                </div>
-              </li>
-            ))}
-          </ol>
-        )}
-      </section>
+      )}
 
       <section className="program-modules__statistics">
         <div className="program-modules__stat-card">
@@ -458,7 +508,7 @@ const TrainingModulesPage = ({
             </span>
 
             <strong className="program-modules__stat-value">
-              {statistics.total}
+              {loading ? '—' : statistics.total}
             </strong>
           </div>
         </div>
@@ -470,11 +520,11 @@ const TrainingModulesPage = ({
 
           <div>
             <span className="program-modules__stat-label">
-              Completed
+              Published
             </span>
 
             <strong className="program-modules__stat-value">
-              {statistics.completed}
+              {loading ? '—' : statistics.published}
             </strong>
           </div>
         </div>
@@ -490,23 +540,7 @@ const TrainingModulesPage = ({
             </span>
 
             <strong className="program-modules__stat-value">
-              {statistics.drafts}
-            </strong>
-          </div>
-        </div>
-
-        <div className="program-modules__stat-card">
-          <div className="program-modules__stat-icon program-modules__stat-icon--incomplete">
-            <Document size={20} />
-          </div>
-
-          <div>
-            <span className="program-modules__stat-label">
-              Incomplete content
-            </span>
-
-            <strong className="program-modules__stat-value">
-              {statistics.incomplete}
+              {loading ? '—' : statistics.drafts}
             </strong>
           </div>
         </div>
@@ -518,13 +552,15 @@ const TrainingModulesPage = ({
             <h2>Training module directory</h2>
 
             <p>
-              Browse and manage the training content available to the
+              Browse and manage the training modules available to the
               mentorship programme.
             </p>
           </div>
 
           <span className="program-modules__record-count">
-            {filteredModules.length} of {modules.length} modules
+            {loading
+              ? 'Loading modules...'
+              : `${filteredModules.length} of ${modules.length} modules`}
           </span>
         </div>
 
@@ -533,7 +569,7 @@ const TrainingModulesPage = ({
             <Search
               id="module-search"
               labelText="Search modules"
-              placeholder="Search by module name, category or ID"
+              placeholder="Search by module name, description or ID"
               value={searchTerm}
               onChange={(event) => setSearchTerm(event.target.value)}
             />
@@ -544,15 +580,13 @@ const TrainingModulesPage = ({
               id="module-status-filter"
               labelText="Filter by status"
               value={statusFilter}
-              onChange={(event) => setStatusFilter(event.target.value)}
+              onChange={(event) =>
+                setStatusFilter(event.target.value as StatusFilter)
+              }
             >
               <SelectItem value="all" text="All statuses" />
-              <SelectItem value="Completed" text="Completed" />
               <SelectItem value="Draft" text="Draft" />
-              <SelectItem
-                value="Incomplete content"
-                text="Incomplete content"
-              />
+              <SelectItem value="Published" text="Published" />
             </Select>
           </div>
         </div>
@@ -572,9 +606,17 @@ const TrainingModulesPage = ({
             <TableBody>
               {loading ? (
                 <TableRow>
-                  <TableCell colSpan={8}>
+                  <TableCell colSpan={7}>
                     <div className="program-modules__empty">
                       Loading training modules...
+                    </div>
+                  </TableCell>
+                </TableRow>
+              ) : loadError ? (
+                <TableRow>
+                  <TableCell colSpan={7}>
+                    <div className="program-modules__empty">
+                      The module list is unavailable.
                     </div>
                   </TableCell>
                 </TableRow>
@@ -598,11 +640,17 @@ const TrainingModulesPage = ({
                         </button>
                       </TableCell>
 
-                      <TableCell>{module.category}</TableCell>
+                      <TableCell>
+                        {module.sectionsCount === null
+                          ? '—'
+                          : module.sectionsCount}
+                      </TableCell>
 
-                      <TableCell>{module.sectionsCount}</TableCell>
-
-                      <TableCell>{module.materialsCount}</TableCell>
+                      <TableCell>
+                        {module.materialsCount === null
+                          ? '—'
+                          : module.materialsCount}
+                      </TableCell>
 
                       <TableCell>
                         <Tag type={getStatusTagType(module.status)}>
@@ -624,14 +672,16 @@ const TrainingModulesPage = ({
                             View
                           </Button>
 
-                          <Button
-                            kind="ghost"
-                            size="sm"
-                            renderIcon={Edit}
-                            iconDescription="Edit module"
-                            hasIconOnly
-                            onClick={() => openEditModal(module)}
-                          />
+                          {module.status === 'Draft' && (
+                            <Button
+                              kind="ghost"
+                              size="sm"
+                              renderIcon={Edit}
+                              iconDescription="Edit module"
+                              hasIconOnly
+                              onClick={() => openEditModal(module)}
+                            />
+                          )}
                         </div>
                       </TableCell>
                     </TableRow>
@@ -639,25 +689,32 @@ const TrainingModulesPage = ({
 
                   {filteredModules.length === 0 && (
                     <TableRow>
-                      <TableCell colSpan={8}>
+                      <TableCell colSpan={7}>
                         <div className="program-modules__empty">
                           <Document size={28} />
 
-                          <strong>No training modules found</strong>
+                          <strong>
+                            {modules.length === 0
+                              ? 'No training modules available'
+                              : 'No training modules found'}
+                          </strong>
 
                           <p>
-                            Try changing your search or status filter, or
-                            create a new training module.
+                            {modules.length === 0
+                              ? 'There are currently no training modules in the backend.'
+                              : 'Try changing your search or status filter.'}
                           </p>
 
-                          <Button
-                            kind="tertiary"
-                            size="sm"
-                            renderIcon={Add}
-                            onClick={openCreateModal}
-                          >
-                            Create module
-                          </Button>
+                          {modules.length === 0 && (
+                            <Button
+                              kind="tertiary"
+                              size="sm"
+                              renderIcon={Add}
+                              onClick={openCreateModal}
+                            >
+                              Create module
+                            </Button>
+                          )}
                         </div>
                       </TableCell>
                     </TableRow>
@@ -675,8 +732,7 @@ const TrainingModulesPage = ({
 
           <p>
             Modules are organized into sections and supported by learning
-            materials. Add and complete these resources to improve curriculum
-            readiness in the Module Library.
+            materials. Add these resources before publishing a module.
           </p>
         </div>
 
@@ -699,17 +755,6 @@ const TrainingModulesPage = ({
         </div>
       </section>
 
-      <div className="program-modules__demo-notice">
-        <span className="program-modules__demo-indicator" />
-
-        <p>
-          Development mode: curriculum changes are currently stored in the
-          local JSON Server development database. Production backend
-          integration is planned.
-        </p>
-      </div>
-
-      {/* View module details */}
       <Modal
         open={isDetailsModalOpen}
         modalHeading="Training module details"
@@ -725,11 +770,6 @@ const TrainingModulesPage = ({
 
             <div className="program-modules__details-grid">
               <div>
-                <span>Category</span>
-                <strong>{selectedModule.category}</strong>
-              </div>
-
-              <div>
                 <span>Status</span>
                 <Tag type={getStatusTagType(selectedModule.status)}>
                   {selectedModule.status}
@@ -738,12 +778,27 @@ const TrainingModulesPage = ({
 
               <div>
                 <span>Module sections</span>
-                <strong>{selectedModule.sectionsCount}</strong>
+                <strong>
+                  {selectedModule.sectionsCount === null
+                    ? 'Unavailable'
+                    : selectedModule.sectionsCount}
+                </strong>
               </div>
 
               <div>
                 <span>Learning materials</span>
-                <strong>{selectedModule.materialsCount}</strong>
+                <strong>
+                  {selectedModule.materialsCount === null
+                    ? 'Unavailable'
+                    : selectedModule.materialsCount}
+                </strong>
+              </div>
+
+              <div>
+                <span>Estimated duration</span>
+                <strong>
+                  {formatDuration(selectedModule.estimatedDurationMinutes)}
+                </strong>
               </div>
 
               <div>
@@ -752,10 +807,32 @@ const TrainingModulesPage = ({
               </div>
             </div>
 
+            <div className="program-modules__details-copy">
+              <span>Description</span>
+              <p>
+                {selectedModule.description || 'No description provided.'}
+              </p>
+            </div>
+
+            <div className="program-modules__details-copy">
+              <span>Learning objectives</span>
+              <p>
+                {selectedModule.learningObjectives ||
+                  'No learning objectives provided.'}
+              </p>
+            </div>
+
+            {actionError && (
+              <p className="program-modules__action-error" role="alert">
+                {actionError}
+              </p>
+            )}
+
             <div className="program-modules__details-footer">
               <Button
                 kind="tertiary"
                 onClick={openModuleSections}
+                disabled={isActing}
               >
                 Manage module sections
               </Button>
@@ -763,25 +840,53 @@ const TrainingModulesPage = ({
               <Button
                 kind="tertiary"
                 onClick={openLearningMaterials}
+                disabled={isActing}
               >
                 Manage learning materials
               </Button>
 
-              <Button
-                kind="tertiary"
-                renderIcon={Edit}
-                onClick={() => openEditModal(selectedModule)}
-              >
-                Edit module
-              </Button>
+              {selectedModule.status === 'Draft' ? (
+                <>
+                  <Button
+                    kind="tertiary"
+                    renderIcon={Edit}
+                    onClick={() => openEditModal(selectedModule)}
+                    disabled={isActing}
+                  >
+                    Edit module
+                  </Button>
+
+                  <Button
+                    kind="danger--tertiary"
+                    onClick={() => handleDeleteModule(selectedModule)}
+                    disabled={isActing}
+                  >
+                    Delete draft
+                  </Button>
+
+                  <Button
+                    onClick={() => handlePublishToggle(selectedModule)}
+                    disabled={isActing}
+                  >
+                    {isActing ? 'Publishing...' : 'Publish module'}
+                  </Button>
+                </>
+              ) : (
+                <Button
+                  kind="tertiary"
+                  onClick={() => handlePublishToggle(selectedModule)}
+                  disabled={isActing}
+                >
+                  {isActing ? 'Unpublishing...' : 'Unpublish module'}
+                </Button>
+              )}
             </div>
           </div>
         )}
       </Modal>
 
-      {/* Create and edit module */}
       <Modal
-        open={isModalOpen}
+        open={isFormModalOpen}
         modalHeading={
           editingModule ? 'Edit training module' : 'Create training module'
         }
@@ -793,14 +898,16 @@ const TrainingModulesPage = ({
               : 'Create module'
         }
         secondaryButtonText="Cancel"
-        primaryButtonDisabled={!moduleTitle.trim() || isSaving}
-        onRequestClose={closeModal}
+        primaryButtonDisabled={
+          !moduleTitle.trim() || !moduleDescription.trim() || isSaving
+        }
+        onRequestClose={closeFormModal}
         onRequestSubmit={handleSaveModule}
       >
         <div className="program-modules__form">
           <p>
-            Provide the basic information for this training module.
-            You can add sections and learning materials separately.
+            Provide the training module information. You can manage its
+            sections and learning materials separately.
           </p>
 
           <TextInput
@@ -810,33 +917,51 @@ const TrainingModulesPage = ({
             value={moduleTitle}
             onChange={(event) => setModuleTitle(event.target.value)}
             disabled={isSaving}
+            required
           />
 
-          <Select
-            id="training-module-category"
-            labelText="Module category"
-            value={moduleCategory}
-            onChange={(event) => setModuleCategory(event.target.value)}
+          <TextArea
+            id="training-module-description"
+            labelText="Description"
+            placeholder="Describe the purpose and scope of this training module."
+            value={moduleDescription}
+            onChange={(event) => setModuleDescription(event.target.value)}
             disabled={isSaving}
-          >
-            <SelectItem value="EmONC" text="EmONC" />
-            <SelectItem value="Basic EmONC" text="Basic EmONC" />
-            <SelectItem
-              value="Comprehensive EmONC"
-              text="Comprehensive EmONC"
-            />
-            <SelectItem value="Maternal Health" text="Maternal Health" />
-            <SelectItem value="Newborn Health" text="Newborn Health" />
-            <SelectItem value="Other" text="Other" />
-          </Select>
+            rows={4}
+            required
+          />
+
+          <TextArea
+            id="training-module-objectives"
+            labelText="Learning objectives"
+            placeholder="Describe what learners should be able to do after completing this module."
+            value={learningObjectives}
+            onChange={(event) => setLearningObjectives(event.target.value)}
+            disabled={isSaving}
+            rows={4}
+          />
+
+          <TextInput
+            id="training-module-duration"
+            labelText="Estimated duration (minutes)"
+            placeholder="e.g. 120"
+            type="number"
+            min={1}
+            value={estimatedDuration}
+            onChange={(event) => setEstimatedDuration(event.target.value)}
+            disabled={isSaving}
+          />
 
           <div className="program-modules__form-note">
-            New modules start as Draft. Add sections and learning
-            materials to move a module towards content completion.
+            New modules are created as drafts. A module can only be published
+            when it has at least one active section and one active learning
+            material.
           </div>
 
           {actionError && (
-            <p role="alert">{actionError}</p>
+            <p className="program-modules__action-error" role="alert">
+              {actionError}
+            </p>
           )}
         </div>
       </Modal>
