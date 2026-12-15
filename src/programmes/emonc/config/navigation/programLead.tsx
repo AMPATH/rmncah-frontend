@@ -1,3 +1,4 @@
+
 import {
   Dashboard,
   DocumentTasks,
@@ -39,6 +40,11 @@ export const programLeadNavigation: RoleNavigation = {
           label: 'Learning Materials',
           path: '/program-lead/learning-materials',
           icon: <CloudUpload size={20} />,
+        },
+        {
+          label: 'Assessment Questions',
+          path: '/program-lead/assessment-questions',
+          icon: <DocumentTasks size={20} />,
         },
       ],
     },
