@@ -1,4 +1,3 @@
-
 import { useEffect, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 
@@ -26,6 +25,7 @@ import TrainingModulesPage from '../features/program-lead/pages/TrainingModulesP
 import ModuleSectionsPage from '../features/program-lead/pages/ModuleSectionsPage'
 import LearningMaterialsPage from '../features/program-lead/pages/LearningMaterialsPage'
 import AssessmentQuestionsPage from '../features/program-lead/pages/AssessmentQuestionsPage'
+import ProgramLeadReportsPage from '../features/program-lead/pages/ReportsPage'
 import ModuleLibraryPage from '../features/program-lead/pages/ModuleLibraryPage'
 import ProgramLeadMentorsPage from '../features/program-lead/pages/MentorsPage'
 import ProgramLeadMenteesPage from '../features/program-lead/pages/MenteesPage'
@@ -293,6 +293,13 @@ function App() {
       activePath === '/program-lead/assessment-questions'
     ) {
       return <AssessmentQuestionsPage title={pageTitle} />
+    }
+
+    if (
+      activeRole === 'program-lead' &&
+      activePath === '/program-lead/reports'
+    ) {
+      return <ProgramLeadReportsPage title={pageTitle} user={user} />
     }
 
     if (

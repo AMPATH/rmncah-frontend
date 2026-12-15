@@ -1,4 +1,3 @@
-
 import {
   Dashboard,
   DocumentTasks,
@@ -20,6 +19,11 @@ export const programLeadNavigation: RoleNavigation = {
           label: 'Overview',
           path: '/program-lead/overview',
           icon: <Dashboard size={20} />,
+        },
+        {
+          label: 'Reports & Analytics',
+          path: '/program-lead/reports',
+          icon: <Document size={20} />,
         },
       ],
     },
