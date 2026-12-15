@@ -1,21 +1,25 @@
 import { useState } from 'react';
-import { Button, MenuButton, MenuItem } from '@carbon/react';
+import { Button, SkeletonPlaceholder } from '@carbon/react';
 import { Printer } from '@carbon/icons-react';
 import DashboardFilters from '../components/DashboardFilters';
-import StatPanel from '../components/StatPanel';
 import TrendTable from '../components/TrendTable';
+import ReportHeadline from '../components/ReportHeadline';
+import BarList from '../components/BarList';
+import MonthlyChart from '../../overview/components/MonthlyChart';
+import StatusPie from '../../overview/components/StatusPie';
+import DownloadMenu from '../../../components/shared/DownloadMenu';
 import type { DashboardFilterValues } from '../types/dashboard.types';
-import { downloadReport, getReports, reportQuery } from '../services/reportsService';
+import { getReports, reportQuery } from '../services/reportsService';
 import type { Reports } from '../services/reportsService';
-import { reportPanels, trendRows } from '../utils/reportPanels';
-import { showToast } from '../../../components/shared/toast/toast';
+import { caseStatusLabels, caseTypeLabels, trendRows } from '../utils/reportPanels';
+import { delayKey, reportCharts, typeColours } from '../utils/reportCharts';
+import { reportFile } from '../utils/reportExport';
 import { getToday } from '../../../utils/dates';
 import { useApiData } from '../../../hooks/useApiData';
 import ApiErrorNotice from '../../../components/shared/ApiErrorNotice';
 import { useCurrentUser } from '../../../context/currentUserContext';
-import { can } from '../../../auth/permissions';
+import '../../overview/components/Overview.scss';
 import './DashboardPage.scss';
-import { reasonOf } from '../../../utils/problems';
 
 const noFilters: DashboardFilterValues = {
   county: '',
@@ -26,12 +30,15 @@ const noFilters: DashboardFilterValues = {
   period: '',
 };
 
-// Panel titles shown while the figures load.
-const loadingTitles = ['Cases by type', 'Cases by status', 'Top contributing factors'];
+const periodLabels: Record<string, string> = {
+  'this-month': 'This month',
+  'last-3-months': 'Last 3 months',
+  'last-6-months': 'Last 6 months',
+  'this-year': 'This year',
+};
 
 function DashboardPage() {
   const [filters, setFilters] = useState<DashboardFilterValues>(noFilters);
-  const [busy, setBusy] = useState(false);
 
   const { currentUser, locations, scope } = useCurrentUser();
   const placesOfType = (type: string) =>
@@ -48,39 +55,38 @@ function DashboardPage() {
     null,
     [queryKey],
   );
-  const current = reportsData.data?.key === queryKey ? reportsData.data.reports : null;
-  const loading = current === null && !reportsData.failed;
-  const reports = current;
-
-  const panels = reports ? reportPanels(reports) : [];
-  const months = reports ? trendRows(reports.trends.months) : [];
-  const canExport = can(currentUser, 'reports.export');
+  const reports = reportsData.data?.key === queryKey ? reportsData.data.reports : null;
+  const loading = reports === null && !reportsData.failed;
+  const charts = reports ? reportCharts(reports) : null;
+  const filtered = Object.values(filters).some((value) => value !== '');
 
   function handleFilterChange(name: keyof DashboardFilterValues, value: string) {
     setFilters((current) => ({ ...current, [name]: value }));
   }
 
-  async function handleDownload(format: 'xlsx' | 'pdf') {
-    setBusy(true);
-    try {
-      await downloadReport(format, query, `mpdsr-report-${today}.${format}`);
-    } catch (error) {
-      showToast(`Couldn't make the ${format === 'xlsx' ? 'Excel file' : 'PDF'}. ${reasonOf(error)}`, 'error');
-    } finally {
-      setBusy(false);
-    }
+  // The filters in words, for the top of the downloaded file.
+  function filtersInWords() {
+    const nameOf = (id: string) => locations.find((location) => location.id === id)?.name ?? id;
+    const parts = [
+      filters.facility ? nameOf(filters.facility) : filters.subCounty ? nameOf(filters.subCounty) : filters.county ? nameOf(filters.county) : 'All your places',
+      filters.caseType ? caseTypeLabels[filters.caseType] : 'All case types',
+      filters.status ? caseStatusLabels[filters.status] : '',
+      periodLabels[filters.period] ?? 'All time',
+    ];
+    return parts.filter(Boolean).join(' · ');
   }
 
   return (
-    <div className="page">
+    <div className="page reports-page">
       <div className="page-header">
         <h1>Reports</h1>
         <div className="form-actions no-print">
-          {canExport && (
-            <MenuButton kind="tertiary" label={busy ? 'Preparing…' : 'Download'} disabled={busy} menuAlignment="bottom-end">
-              <MenuItem label="Excel (.xlsx)" onClick={() => handleDownload('xlsx')} />
-              <MenuItem label="PDF" onClick={() => handleDownload('pdf')} />
-            </MenuButton>
+          {reports && charts && (
+            <DownloadMenu
+              build={(extension) =>
+                reportFile(reports, charts, { today, madeBy: currentUser?.fullName, filters: filtersInWords() }, extension)
+              }
+            />
           )}
           <Button kind="ghost" renderIcon={Printer} onClick={() => window.print()}>
             Print
@@ -90,7 +96,7 @@ function DashboardPage() {
 
       {reportsData.failed && <ApiErrorNotice error={reportsData.error} onRetry={reportsData.reload} />}
 
-      <div className="no-print">
+      <div className="report-filters no-print">
         <DashboardFilters
           filters={filters}
           counties={placesOfType('county')}
@@ -98,23 +104,69 @@ function DashboardPage() {
           facilities={placesOfType('facility')}
           onFilterChange={handleFilterChange}
         />
+        <Button kind="ghost" size="sm" className="report-filters__clear" disabled={!filtered} onClick={() => setFilters(noFilters)}>
+          Clear filters
+        </Button>
       </div>
 
-      <div className="dashboard-grid">
-        {loading
-          ? loadingTitles.map((title) => <StatPanel key={title} title={title} rows={[]} loading />)
-          : panels.map((panel) => <StatPanel key={panel.title} title={panel.title} rows={panel.rows} note={panel.note} />)}
-      </div>
-
-      {!loading && reports && (
-        <div className="dashboard-places">
-          <TrendTable rows={months} />
+      {loading && (
+        <div className="report-loading" aria-busy="true" aria-label="Loading">
+          {Array.from({ length: 6 }, (_, index) => (
+            <SkeletonPlaceholder key={index} className="report-loading__card" />
+          ))}
         </div>
       )}
 
-      <p className="form-note">
-        Figures come from the server and are limited to your access level.
-      </p>
+      {charts && reports && (
+        <>
+          <ReportHeadline totals={charts.totals} rings={charts.rings} />
+
+          <h2 className="report-section">Cases</h2>
+          <MonthlyChart
+            data={charts.monthly}
+            colours={typeColours}
+            title="Cases by month"
+            note="Last 12 months, by date notified"
+            storageKey="mpdsr.reports.monthlyView"
+            table={<TrendTable rows={trendRows(reports.trends.months)} />}
+          />
+          <div className="report-pair">
+            <StatusPie
+              title="Cases by status"
+              slices={charts.caseStatus}
+              note={`${charts.totals.all} ${charts.totals.all === 1 ? 'case' : 'cases'}`}
+              empty="No cases match these filters."
+            />
+            <BarList title="Top contributing factors" rows={charts.factors} note="Cases with each factor" colourKey={delayKey} />
+          </div>
+
+          <h2 className="report-section">Causes of death</h2>
+          <div className="report-pair">
+            <BarList title="Maternal causes" rows={charts.maternalCauses} note="Final cause, set at the review" />
+            <BarList title="Perinatal causes" rows={charts.perinatalCauses} note="Final cause, set at the review" />
+          </div>
+
+          <h2 className="report-section">Recommendations</h2>
+          <div className="report-pair">
+            <StatusPie
+              title="By status"
+              slices={charts.recommendationStatus}
+              note={`${charts.totalRecommendations} recommendations`}
+            />
+            <StatusPie title="Close-out" slices={charts.closeOut} note={`${charts.totalRecommendations} recommendations`} />
+            <BarList title="By classification" rows={charts.classification} />
+            <BarList title="By level of implementation" rows={charts.level} />
+          </div>
+
+          <h2 className="report-section">Escalations</h2>
+          <div className="report-pair">
+            <BarList title="By reason" rows={charts.escalationReason} note={`${charts.totalEscalations} escalations`} />
+            <BarList title="By status" rows={charts.escalationStatus} />
+          </div>
+        </>
+      )}
+
+      <p className="form-note">Figures come from the server and are limited to your access level.</p>
     </div>
   );
 }
