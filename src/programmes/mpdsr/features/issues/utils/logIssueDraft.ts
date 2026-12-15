@@ -2,6 +2,8 @@ import type { IssueType, Setting } from '../types/issue.types';
 import type { BirthOutcome, NearMissInfo } from '../types/nearMiss.types';
 
 export interface LogIssueDraft {
+  // 2 since Location stopped being a step; older drafts have none.
+  version?: number;
   savedAt: string;
   step: number;
   furthestStep: number;

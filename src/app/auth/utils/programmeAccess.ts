@@ -18,3 +18,14 @@ export function isSystemAdmin(user: AuthUser | null): boolean {
   if (user.platformPermissions?.includes('platform.users.read')) return true;
   return (user.roles ?? []).some((role) => role.code === 'SYSTEM_ADMIN' && role.module === 'PLATFORM');
 }
+
+/**
+ * Where to send someone after sign-in. A saved destination under /platform is
+ * only honoured for a system administrator; everyone else goes to the
+ * programme selection page, which lists only what they can open.
+ */
+export function resolvePostLoginPath(from: string, user: AuthUser | null): string {
+  const isPlatformPath = from === '/platform' || from.startsWith('/platform/');
+  if (isPlatformPath && !isSystemAdmin(user)) return '/';
+  return from;
+}

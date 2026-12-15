@@ -1,7 +1,7 @@
 import { useState, type ComponentType } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 import { InlineNotification, Theme } from '@carbon/react';
-import { ArrowLeft, ChevronDown, Dashboard, Devices, Education, Hospital, Menu, Password, Settings } from '@carbon/icons-react';
+import { ArrowLeft, Building, ChevronDown, Dashboard, Devices, Education, Hospital, Menu, Password, Settings } from '@carbon/icons-react';
 import { savedAdminMenuOpen, saveAdminMenuOpen } from '../utils/adminMenuMemory';
 import { rolesPath, usersPath } from '../utils/adminPaths';
 import { useAuth } from '../../auth/hooks/useAuth';
@@ -16,7 +16,8 @@ interface Section {
   title: string;
   icon: ComponentType<{ size?: number }>;
   // A link with a permission shows only to someone whose platform roles include it.
-  links: { to: string; label: string; permission?: string }[];
+  // A link with "within" stays marked on the pages under it (a facility's own page, say).
+  links: { to: string; label: string; permission?: string; within?: string }[];
 }
 
 // The sidebar: the whole platform first, then each programme, then platform-wide pages.
@@ -37,6 +38,15 @@ const sections: Section[] = [
     links: [
       { to: usersPath('EMONC'), label: 'Users' },
       { to: rolesPath('EMONC'), label: 'Roles' },
+    ],
+  },
+  {
+    title: 'Facilities',
+    icon: Building,
+    links: [
+      { to: '/platform/facilities', label: 'Facilities', permission: 'platform.facilities.read', within: '/platform/facilities/' },
+      { to: '/platform/community-units', label: 'Community Units', permission: 'platform.community_units.read', within: '/platform/community-units/' },
+      { to: '/platform/facilities/import', label: 'Bulk import', permission: 'platform.facilities.import' },
     ],
   },
   {
@@ -66,7 +76,8 @@ function SidebarMenu({ user, onOpenMenu }: { user: AuthUser | null; onOpenMenu?:
       {sections.map((section) => {
         const Icon = section.icon;
         const links = section.links.filter((link) => !link.permission || hasPlatformPermission(user, link.permission));
-        const showing = links.some((link) => link.to === pathname);
+        if (links.length === 0) return null;
+        const showing = links.some((link) => link.to === pathname || (link.within !== undefined && pathname.startsWith(link.within)));
         const open = chosen[section.title] ?? showing;
         const id = `admin-menu-${section.title.toLowerCase()}`;
         return (
@@ -93,7 +104,7 @@ function SidebarMenu({ user, onOpenMenu }: { user: AuthUser | null; onOpenMenu?:
             {open && (
               <div id={id} className="admin-sidebar__sublinks">
                 {links.map((link) => (
-                  <NavLink key={link.to} to={link.to} end className="admin-sidebar__link admin-sidebar__link--sub">
+                  <NavLink key={link.to} to={link.to} end={!link.within} className="admin-sidebar__link admin-sidebar__link--sub">
                     {link.label}
                   </NavLink>
                 ))}
@@ -186,13 +197,18 @@ function PlatformLayout() {
         </div>
         <main className="platform__content">
           {!allowed && (
-            <InlineNotification
-              kind="warning"
-              lowContrast
-              hideCloseButton
-              title="No access"
-              subtitle="Only a system administrator can manage users."
-            />
+            <>
+              <InlineNotification
+                kind="warning"
+                lowContrast
+                hideCloseButton
+                title="No access"
+                subtitle="Only a system administrator can manage users."
+              />
+              <p>
+                <Link to="/">Go to your programmes</Link>
+              </p>
+            </>
           )}
           {allowed && <Outlet />}
         </main>

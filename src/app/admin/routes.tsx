@@ -16,6 +16,8 @@ function page<P extends object>(load: () => Promise<{ default: ComponentType<P> 
 const usersPage = () => import('./pages/PlatformUsersPage');
 const rolesPage = () => import('./pages/RolesPage');
 const roleEditPage = () => import('./pages/RoleEditPage');
+const facilityFormPage = () => import('./pages/FacilityFormPage');
+const unitFormPage = () => import('./pages/CommunityUnitFormPage');
 
 const users = (module?: ModuleCode) => page(usersPage, (Page) => <Page key={module ?? 'ALL'} module={module} />);
 const roles = (module?: ModuleCode) => page(rolesPage, (Page) => <Page key={module ?? 'ALL'} module={module} />);
@@ -39,6 +41,15 @@ export const platformRoutes: RouteObject[] = [
       { path: 'roles', lazy: roles() },
       { path: 'roles/new', lazy: page(roleEditPage, (Page) => <Page />) },
       { path: 'roles/:id', lazy: page(roleEditPage, (Page) => <Page />) },
+      { path: 'facilities', lazy: page(() => import('./pages/FacilitiesPage'), (Page) => <Page />) },
+      { path: 'facilities/new', lazy: page(facilityFormPage, (Page) => <Page />) },
+      { path: 'facilities/import', lazy: page(() => import('./pages/FacilityImportPage'), (Page) => <Page />) },
+      { path: 'facilities/:id', lazy: page(() => import('./pages/FacilityPage'), (Page) => <Page />) },
+      { path: 'facilities/:id/edit', lazy: page(facilityFormPage, (Page) => <Page />) },
+      { path: 'community-units', lazy: page(() => import('./pages/CommunityUnitsPage'), (Page) => <Page />) },
+      { path: 'community-units/new', lazy: page(unitFormPage, (Page) => <Page />) },
+      { path: 'community-units/:id', lazy: page(() => import('./pages/CommunityUnitPage'), (Page) => <Page />) },
+      { path: 'community-units/:id/edit', lazy: page(unitFormPage, (Page) => <Page />) },
     ],
   },
 ];

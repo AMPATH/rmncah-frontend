@@ -1,13 +1,21 @@
 import { describe, expect, it } from 'vitest';
 import { ApiError } from '../api/apiClient';
+import { AuthError } from '../../../app/auth/services/authApi';
 import { problemOf, reasonOf } from './problems';
 
 describe('problems in plain words', () => {
   it('says the server cannot be reached only when it cannot', () => {
     expect(problemOf(new ApiError(0, 'unreachable')).title).toBe("Can't reach the server");
     expect(problemOf(new TypeError('Failed to fetch')).title).toBe("Can't reach the server");
-    expect(problemOf(undefined).title).toBe("Can't reach the server");
     expect(problemOf(new ApiError(403, 'nope')).title).toBe('Not allowed');
+    // A failure with no reason given is not taken for a lost connection.
+    expect(problemOf(undefined).title).toBe("Couldn't load this");
+  });
+
+  it('reads the shared requests (sign-in, place lists) the same way', () => {
+    expect(problemOf(new AuthError(403, 'Forbidden resource')).title).toBe('Not allowed');
+    expect(problemOf(new AuthError(0, 'unreachable')).title).toBe("Can't reach the server");
+    expect(reasonOf(new AuthError(403, 'Forbidden resource'))).toBe("Your role doesn't allow this.");
   });
 
   it('names a missing record and a server fault', () => {

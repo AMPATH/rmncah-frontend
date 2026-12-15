@@ -19,6 +19,10 @@ export interface CurrentUserValue {
   ready: boolean;
   // The places could not be loaded.
   setupFailed: boolean;
+  // Why, for the notice.
+  setupError?: unknown;
+  // Some place lists failed and the person's own places stand in: why, for a warning.
+  placesProblem?: unknown;
   reloadSetup: () => void;
   placeChoice: PlaceChoice;
 }
