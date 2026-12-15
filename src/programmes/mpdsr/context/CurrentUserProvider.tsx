@@ -2,7 +2,9 @@ import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { useApiData } from '../hooks/useApiData';
 import { placesWithin } from '../auth/locations';
-import { getBackendPlaceTree } from '../auth/backendLocations';
+import { getBackendPlaceTree, setOwnPlaces } from '../auth/backendLocations';
+import type { Location } from '../auth/locations';
+import type { AuthUser } from '../../../app/auth/services/authApi';
 import { backendPlaceId, chosenPlace, mpdsrPlaces, userAt } from '../auth/backendIdentity';
 import { setWorkingPlaceId } from '../api/workingPlace';
 import { useAuth } from '../../../app/auth/hooks/useAuth';
@@ -29,18 +31,39 @@ function store(key: string, value: string) {
   }
 }
 
+const TYPE_OF_LEVEL: Record<string, Location['type']> = {
+  COUNTY: 'county',
+  SUB_COUNTY: 'sub-county',
+  FACILITY: 'facility',
+  COMMUNITY: 'community-unit',
+};
+
+// The places in the person's sign-in where they hold an MPDSR role.
+function ownPlacesOf(account: AuthUser | null): Location[] {
+  return (account?.places ?? [])
+    .filter((place) => place.place !== null && place.roles.some((role) => role.module === 'MPDSR'))
+    .map((place) => ({ id: place.place!.id, name: place.place!.name, type: TYPE_OF_LEVEL[place.level], parent: '' }));
+}
+
 async function loadBackendPlaces() {
-  return (await getBackendPlaceTree()).locations;
+  const tree = await getBackendPlaceTree();
+  return { locations: tree.locations, problem: tree.problem };
 }
 
 // The person, their roles and their places come from /auth/me/access. Someone with MPDSR roles
 // at several places works at one at a time, chosen in the top bar.
 export function CurrentUserProvider({ children }: { children: ReactNode }) {
   const { state } = useAuth();
-  const { data: locations, loading, failed, reload } = useApiData(loadBackendPlaces, []);
+  const account = state.status === 'signedIn' ? state.user : null;
+  // Set while rendering, before the place lists load below, so a failed list can fall back to them.
+  setOwnPlaces(ownPlacesOf(account));
+  const { data, loading, failed, error, reload } = useApiData(loadBackendPlaces, {
+    locations: [] as Location[],
+    problem: undefined as unknown,
+  });
+  const locations = data.locations;
   const [chosenId, setChosenId] = useState(() => readStored(PLACE_KEY));
 
-  const account = state.status === 'signedIn' ? state.user : null;
   const places = account ? mpdsrPlaces(account) : [];
   const chosen = chosenPlace(places, chosenId);
   const currentUser = account && chosen ? userAt(account, chosen) : null;
@@ -64,6 +87,8 @@ export function CurrentUserProvider({ children }: { children: ReactNode }) {
         scope: placesWithin(currentUser?.assignedLocations ?? [], locations),
         ready: !loading,
         setupFailed: failed,
+        setupError: error,
+        placesProblem: data.problem,
         reloadSetup: reload,
         placeChoice: { places, chosen, choose },
       }}
