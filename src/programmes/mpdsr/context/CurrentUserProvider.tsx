@@ -57,11 +57,6 @@ export function CurrentUserProvider({ children }: { children: ReactNode }) {
   const account = state.status === 'signedIn' ? state.user : null;
   // Set while rendering, before the place lists load below, so a failed list can fall back to them.
   setOwnPlaces(ownPlacesOf(account));
-  const { data, loading, failed, error, reload } = useApiData(loadBackendPlaces, {
-    locations: [] as Location[],
-    problem: undefined as unknown,
-  });
-  const locations = data.locations;
   const [chosenId, setChosenId] = useState(() => readStored(PLACE_KEY));
 
   const places = account ? mpdsrPlaces(account) : [];
@@ -71,6 +66,14 @@ export function CurrentUserProvider({ children }: { children: ReactNode }) {
   // Set while rendering, not in an effect: the pages below load their data in their own
   // effects, which run before this component's, and each request must carry the place.
   setWorkingPlaceId(backendPlaceId(chosen));
+
+  // The backend answers the place lists for the working place, so they load again on a switch.
+  const { data, loading, failed, error, reload } = useApiData(
+    loadBackendPlaces,
+    { locations: [] as Location[], problem: undefined as unknown },
+    [chosen?.organizationAssignmentId ?? ''],
+  );
+  const locations = data.locations;
 
   function choose(id: string) {
     setChosenId(id);
