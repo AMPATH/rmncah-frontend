@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 
 vi.mock('../auth/backendLocations', () => ({ getBackendPlaceTree: vi.fn(), setOwnPlaces: vi.fn() }));
 
@@ -99,6 +99,14 @@ describe('MPDSR on the backend', () => {
     ).toBeTruthy();
     expect(getWorkingPlaceId()).toBe('oa-2');
     expect(sessionStorage.getItem('mpdsr.workingPlaceId')).toBe('oa-2');
+  });
+
+  it('loads the place lists again for the new place after a switch', async () => {
+    renderAs(account);
+    await screen.findByText(/scope TEST Uasin Gishu Facility 01/);
+    const before = vi.mocked(getBackendPlaceTree).mock.calls.length;
+    fireEvent.click(screen.getByText('Switch'));
+    await waitFor(() => expect(vi.mocked(getBackendPlaceTree).mock.calls.length).toBe(before + 1));
   });
 
   it('has no MPDSR user for someone without an MPDSR role', () => {
