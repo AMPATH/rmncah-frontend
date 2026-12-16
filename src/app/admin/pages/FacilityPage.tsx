@@ -84,12 +84,12 @@ function FacilityPage() {
       <AdminBackButton fallback="/platform/facilities" />
       <div className="platform__title-row">
         <div>
-          <h2 className="facility__title">
+          <h1 className="facility__title">
             {record.name}
             <Tag size="md" type={record.isActive ? 'green' : 'gray'}>
               {record.isActive ? 'Active' : 'Inactive'}
             </Tag>
-          </h2>
+          </h1>
           <p className="platform__hint">
             MFL {record.mflCode} · {place.subCounty}
             {place.county ? `, ${place.county}` : ''}
@@ -119,7 +119,7 @@ function FacilityPage() {
 
       <div className="facility__grid">
         <div className="platform-card">
-          <h3>Details</h3>
+          <h2>Details</h2>
           <dl className="platform-details">
             <dt>County</dt>
             <dd>{place.county || '—'}</dd>
@@ -136,7 +136,7 @@ function FacilityPage() {
 
         {can('platform.audit_logs.read') && (
           <div className="platform-card">
-            <h3>History</h3>
+            <h2>History</h2>
             <ChangeHistory entityType="Facility" entityId={record.id} />
           </div>
         )}
@@ -144,7 +144,7 @@ function FacilityPage() {
 
       <div className="platform-card">
         <div className="facility__units-head">
-          <h3>Community Units{units.firstLoad ? '' : ` (${units.data.total})`}</h3>
+          <h2>Community Units{units.firstLoad ? '' : ` (${units.data.total})`}</h2>
           {record.isActive && can('platform.community_units.create') && (
             <Button kind="ghost" size="sm" renderIcon={Add} onClick={() => navigate(`/platform/community-units/new?facilityId=${record.id}`)}>
               Add Community Unit
