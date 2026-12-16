@@ -10,7 +10,7 @@ const common = { resizable: true, toolbar: { enabled: false } };
 export function StatusChart({ points }: { points: ChartPoint[] }) {
   return (
     <section className="overview-panel" aria-labelledby="status-chart-title">
-      <h3 id="status-chart-title">Accounts by status</h3>
+      <h2 id="status-chart-title">Accounts by status</h2>
       {total(points) === 0 ? (
         <p className="platform__muted">No accounts yet.</p>
       ) : (
@@ -35,7 +35,7 @@ export function AddedChart({ points }: { points: ChartPoint[] }) {
   return (
     <section className="overview-panel" aria-labelledby="added-chart-title">
       <div className="overview-panel__head">
-        <h3 id="added-chart-title">People added per month</h3>
+        <h2 id="added-chart-title">People added per month</h2>
         <span className="platform__muted">Last 6 months</span>
       </div>
       {total(points) === 0 ? (
