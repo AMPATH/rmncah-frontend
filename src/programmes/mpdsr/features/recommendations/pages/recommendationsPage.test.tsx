@@ -19,13 +19,6 @@ const chair = {
 };
 
 // The Overview's charts draw with SVG measurements jsdom doesn't have, so they are left out here.
-vi.mock('../../overview/components/OverviewCharts', () => ({
-  TypeDonut: () => null,
-  StatusDonut: () => null,
-  MonthlyBars: () => null,
-  PlaceBars: () => null,
-}));
-
 vi.mock('../../../context/currentUserContext', () => ({
   useCurrentUser: () => ({
     currentUser: chair,
