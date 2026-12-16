@@ -48,7 +48,7 @@ function RolesPage({ module: fixed }: { module?: ModuleCode }) {
     <section className="platform-roles-page">
       <div className="platform__title-row">
         <div>
-          <h2>{fixed ? `${moduleLabels[fixed]} roles` : 'All roles'}</h2>
+          <h1>{fixed ? `${moduleLabels[fixed]} roles` : 'All roles'}</h1>
           <p className="platform__hint">A role is a set of permissions. Give it to people on their user page.</p>
         </div>
         <Button renderIcon={Add} onClick={() => navigate(newRolePath(fixed))}>
