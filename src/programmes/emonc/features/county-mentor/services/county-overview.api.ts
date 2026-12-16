@@ -1,0 +1,40 @@
+import { backendRequest } from '../../../../../app/auth/services/authApi'
+
+import type {
+  CountyChallengeRecord,
+  CountyFeedbackRecord,
+} from '../types/feedback.types'
+
+export type {
+  CountyChallengeRecord,
+  CountyChallengeStatus,
+  CountyChallengePriority,
+  CountyFeedbackRecord,
+  CountyFeedbackStatus,
+} from '../types/feedback.types'
+
+async function requestArray<T>(path: string): Promise<T[]> {
+  const response = await backendRequest<T[]>(path)
+
+  if (!Array.isArray(response.data)) {
+    throw new Error(
+      `The county overview service returned an invalid response for ${path}.`,
+    )
+  }
+
+  return response.data
+}
+
+export const countyOverviewApi = {
+  getChallenges(): Promise<CountyChallengeRecord[]> {
+    return requestArray<CountyChallengeRecord>(
+      '/emonc/challenges/county',
+    )
+  },
+
+  getFeedback(): Promise<CountyFeedbackRecord[]> {
+    return requestArray<CountyFeedbackRecord>(
+      '/emonc/feedback/county',
+    )
+  },
+}
