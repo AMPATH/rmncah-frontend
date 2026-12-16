@@ -71,7 +71,7 @@ function Steps({ current }: { current: number }) {
 function Counts({ title, items }: { title: string; items: { label: string; value: number; tone?: string }[] }) {
   return (
     <section className="import-counts" aria-label={title}>
-      <h3>{title}</h3>
+      <h2>{title}</h2>
       <dl>
         {items.map((item) => (
           <div key={item.label}>
@@ -168,7 +168,7 @@ function FacilityImportPage() {
     <section className="facilities">
       <div className="platform__title-row">
         <div>
-          <h2>Facility management</h2>
+          <h1>Facility management</h1>
           <p className="platform__hint">Health facilities and their Community Units, across all counties.</p>
         </div>
       </div>
@@ -187,7 +187,7 @@ function FacilityImportPage() {
               {stage === 'upload' && (
                 <div className="facility-import__start">
                   <div className="platform-card">
-                    <h3>1. Get the template</h3>
+                    <h2>1. Get the template</h2>
                     <p className="platform__hint">
                       One workbook with two sheets, <strong>Facilities</strong> and <strong>Community Units</strong>. Units point to their facility by MFL code. County and
                       sub-county codes must already exist.
@@ -197,7 +197,7 @@ function FacilityImportPage() {
                     </BusyButton>
                   </div>
                   <div className="platform-card">
-                    <h3>2. Upload the filled workbook</h3>
+                    <h2>2. Upload the filled workbook</h2>
                     <p className="platform__hint">An .xlsx file up to 10 MB. Nothing is saved yet: you will see a preview first.</p>
                     {busy === 'checking' ? (
                       <InlineLoading description={`Checking ${file?.name ?? 'the workbook'}...`} />
@@ -261,7 +261,7 @@ function FacilityImportPage() {
                   {blockers > 0 && (
                     <div className="platform-card facility-import__problems">
                       <div className="facility__units-head">
-                        <h3>Problems ({blockers})</h3>
+                        <h2>Problems ({blockers})</h2>
                         <Button
                           kind="ghost"
                           size="sm"
@@ -398,7 +398,7 @@ function FacilityImportPage() {
 
           {canSeeHistory && (
             <div className="platform-card facility-import__history">
-              <h3>Past imports</h3>
+              <h2>Past imports</h2>
               {history.firstLoad ? (
                 <DataTableSkeleton columnCount={4} rowCount={3} showHeader={false} showToolbar={false} />
               ) : history.error ? (
