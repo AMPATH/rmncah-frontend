@@ -4,31 +4,39 @@ interface CaseFieldsProps {
   setting: Setting | '';
   issueType: IssueType | '';
   onIssueTypeChange: (value: IssueType | '') => void;
+  showErrors?: boolean;
 }
 
-function CaseFields({ setting, issueType, onIssueTypeChange }: CaseFieldsProps) {
+const choices: { value: IssueType; title: string; detail: string }[] = [
+  { value: 'maternal', title: 'Maternal', detail: 'The mother died' },
+  { value: 'perinatal', title: 'Perinatal', detail: 'The baby died, up to 42 days old' },
+  { value: 'near-miss', title: 'Near miss', detail: 'The mother survived a severe complication' },
+];
+
+// The issue type as tiles: one tap, and what each type means is shown on it.
+function CaseFields({ setting, issueType, onIssueTypeChange, showErrors = false }: CaseFieldsProps) {
+  const shown = choices.filter((choice) => choice.value !== 'near-miss' || setting === 'facility');
   return (
-    <div className="form-row form-row--two">
-      <div className="field">
-        <label htmlFor="issueType">Issue type</label>
-        <select
-          id="issueType"
-          value={issueType}
-          onChange={(event) => onIssueTypeChange(event.target.value as IssueType | '')}
-          required
-        >
-          <option value="">Select issue type</option>
-          <option value="perinatal">Perinatal</option>
-          <option value="maternal">Maternal</option>
-          {setting === 'facility' && <option value="near-miss">Near miss</option>}
-        </select>
-        {setting !== 'facility' && (
-          <span className="field-hint">
-            Near miss is only available when the setting is facility.
-          </span>
-        )}
+    <fieldset className="issue-type">
+      <legend className="issue-type__legend">Issue type</legend>
+      <div className="issue-type__tiles">
+        {shown.map((choice) => (
+          <label key={choice.value} className={issueType === choice.value ? 'issue-type__tile issue-type__tile--on' : 'issue-type__tile'}>
+            <input
+              type="radio"
+              name="issueType"
+              value={choice.value}
+              checked={issueType === choice.value}
+              onChange={() => onIssueTypeChange(choice.value)}
+            />
+            <span className="issue-type__title">{choice.title}</span>
+            <span className="issue-type__detail">{choice.detail}</span>
+          </label>
+        ))}
       </div>
-    </div>
+      {setting !== 'facility' && <span className="field-hint">Near miss is only available when the setting is facility.</span>}
+      {showErrors && issueType === '' && <span className="issue-type__error">Choose the issue type</span>}
+    </fieldset>
   );
 }
 

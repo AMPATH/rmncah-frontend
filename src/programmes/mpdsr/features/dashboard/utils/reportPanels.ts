@@ -27,7 +27,7 @@ export const caseStatusLabels: Record<string, string> = {
   VOIDED: 'Voided',
 };
 
-const assignmentStatusLabels: Record<string, string> = {
+export const assignmentStatusLabels: Record<string, string> = {
   PENDING_ACCEPTANCE: 'Pending acceptance',
   ACTIVE: 'In progress',
   ESCALATED: 'Escalated',
@@ -37,39 +37,39 @@ const assignmentStatusLabels: Record<string, string> = {
   CANCELLED: 'Cancelled',
 };
 
-const completionStatusLabels: Record<string, string> = {
+export const completionStatusLabels: Record<string, string> = {
   NO_SUBMISSION: 'Not yet closed out',
   PENDING: 'Waiting for approval',
   VERIFIED: 'Approved',
   RETURNED: 'Sent back',
 };
 
-const classificationLabels: Record<string, string> = {
+export const classificationLabels: Record<string, string> = {
   IMMEDIATE: 'Immediate (1 month)',
   INTERMEDIATE: 'Intermediate (3 months)',
   LONG_TERM: 'Long term (6 months)',
 };
 
-const levelLabels: Record<string, string> = {
+export const levelLabels: Record<string, string> = {
   COMMUNITY: 'Community',
   FACILITY: 'Facility',
   SUB_COUNTY: 'Sub-county',
   COUNTY: 'County',
 };
 
-const delayLabels: Record<string, string> = {
+export const delayLabels: Record<string, string> = {
   FIRST: '1st delay',
   SECOND: '2nd delay',
   THIRD: '3rd delay',
 };
 
-const escalationTypeLabels: Record<string, string> = {
+export const escalationTypeLabels: Record<string, string> = {
   UNACCEPTED: 'Not accepted in time',
   DECLINED: 'Declined',
   OVERDUE: 'Overdue',
 };
 
-const escalationStatusLabels: Record<string, string> = {
+export const escalationStatusLabels: Record<string, string> = {
   OPEN: 'Open',
   RESOLVED: 'Resolved',
   CANCELLED: 'Cancelled',

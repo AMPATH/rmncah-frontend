@@ -1,5 +1,6 @@
 import { backendRequest } from '../../../app/auth/services/authApi';
 import type { Location } from './locations';
+import { getWorkingPlaceId } from '../api/workingPlace';
 
 // The backend keeps places in separate lists linked by ID. MPDSR's screens work on one list
 // of places, each pointing at its parent by name; these turn one into the other so MPDSR can
@@ -14,6 +15,8 @@ export interface PlaceLists {
 
 export interface PlaceTree {
   locations: Location[];
+  // Why some lists couldn't be loaded; the person's own places stand in for them.
+  problem?: unknown;
   // Places whose parent is not in the lists; left out of the tree.
   orphans: string[];
   // Names used by more than one place. MPDSR links places by name, so these are ambiguous.
@@ -55,21 +58,50 @@ export function buildPlaceTree(lists: PlaceLists): PlaceTree {
 }
 
 // Reads every page of a backend list.
-async function listAll<T>(path: string): Promise<T[]> {
-  const pageOf = (page: number) => backendRequest<T[]>(`${path}?page=${page}&limit=100`);
+async function listAll<T>(path: string, init: RequestInit = {}): Promise<T[]> {
+  const pageOf = (page: number) => backendRequest<T[]>(`${path}?page=${page}&limit=100`, init);
   const first = await pageOf(1);
   const totalPages = first.meta?.totalPages ?? 1;
   const rest = await Promise.all(Array.from({ length: Math.max(0, totalPages - 1) }, (_, index) => pageOf(index + 2)));
   return [first, ...rest].flatMap((reply) => reply.data ?? []);
 }
 
-// Every place from the backend as one MPDSR tree. Not used by the screens yet.
+// The places the signed-in person works at, from their sign-in. Set by the MPDSR setup, and used
+// when a place list can't be loaded, so MPDSR still works at the person's own places.
+let ownPlaces: Location[] = [];
+
+export function setOwnPlaces(places: Location[]) {
+  ownPlaces = places;
+}
+
+// Every place from the backend as one MPDSR tree. A list that fails (say a 403) doesn't stop the
+// rest: the tree is built from the lists that loaded, the person's own places are added, and the
+// reason is kept in problem. Only when nothing at all can be shown does it fail.
 export async function getBackendPlaceTree(): Promise<PlaceTree> {
-  const [counties, subCounties, facilities, communityUnits] = await Promise.all([
+  // The MPDSR lists are answered for the place the person works at, so they must say which.
+  const place = getWorkingPlaceId();
+  const atMyPlace: RequestInit = place ? { headers: { 'x-organization-assignment-id': place } } : {};
+  const results = await Promise.allSettled([
     listAll<PlaceLists['counties'][number]>('/counties'),
     listAll<PlaceLists['subCounties'][number]>('/sub-counties'),
-    listAll<PlaceLists['facilities'][number]>('/facilities'),
-    listAll<PlaceLists['communityUnits'][number]>('/community-units'),
+    listAll<PlaceLists['facilities'][number]>('/facilities/mpdsr', atMyPlace),
+    listAll<PlaceLists['communityUnits'][number]>('/community-units/mpdsr', atMyPlace),
   ]);
-  return buildPlaceTree({ counties, subCounties, facilities, communityUnits });
+  const failure = results.find((result) => result.status === 'rejected');
+  const valueOf = <T,>(result: PromiseSettledResult<T[]>): T[] => (result.status === 'fulfilled' ? result.value : []);
+  const [counties, subCounties, facilities, communityUnits] = results;
+  const tree = buildPlaceTree({
+    counties: valueOf(counties),
+    subCounties: valueOf(subCounties),
+    facilities: valueOf(facilities),
+    communityUnits: valueOf(communityUnits),
+  });
+  if (!failure) return tree;
+  if (ownPlaces.length === 0) throw failure.reason;
+  const known = new Set(tree.locations.map((location) => location.id));
+  return {
+    ...tree,
+    locations: [...tree.locations, ...ownPlaces.filter((own) => !known.has(own.id))],
+    problem: failure.reason,
+  };
 }

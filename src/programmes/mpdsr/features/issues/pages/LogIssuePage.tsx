@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
-import { Button, InlineNotification, ProgressIndicator, ProgressStep } from '@carbon/react';
+import { Button, InlineNotification } from '@carbon/react';
+import { Checkmark, Location as LocationIcon } from '@carbon/icons-react';
 import type { DraftRecommendation, IssueType, Setting } from '../types/issue.types';
 import CaseFields from '../components/log-issue/CaseFields';
 import CauseFields from '../components/log-issue/CauseFields';
@@ -41,7 +42,10 @@ import BusyButton from '../../../../../app/components/BusyButton';
 
 const MAX_PERINATAL_AGE_DAYS = 42;
 
-const steps = ['Location', 'Case', 'Delay and cause', 'Period and dates', 'Recommendations', 'Review'];
+// Where it is logged is not a step: it sits above the steps, and is asked on the first one only when there is a choice.
+const steps = ['Case', 'Delays and cause', 'Dates', 'Recommendations', 'Review'];
+// Drafts saved before Location stopped being a step count one step more.
+const DRAFT_VERSION = 2;
 const lastStep = steps.length - 1;
 
 const labels: Record<string, string> = {
@@ -110,6 +114,7 @@ function LogIssuePage() {
   const roleSetting: Setting | '' =
     currentUser?.role === 'CHP' ? 'community' : currentUser?.role === 'FACILITY_REPORTER' ? 'facility' : '';
   const onlyPlace = loggedAtOptions.length === 1 ? loggedAtOptions[0] : '';
+  const placeFixed = roleSetting !== '' && onlyPlace !== '';
 
   // A CHP always reports from the community and a facility reporter from a facility,
   // and when there is only one place to choose it is chosen for them.
@@ -137,6 +142,7 @@ function LogIssuePage() {
       return;
     }
     saveDraft(draftKey, {
+      version: DRAFT_VERSION,
       savedAt: new Date().toISOString(),
       step,
       furthestStep,
@@ -176,8 +182,9 @@ function LogIssuePage() {
     setBirthOutcome(draft.birthOutcome ?? '');
     setNearMiss({ ...emptyNearMiss, ...draft.nearMiss });
     setRecommendationTexts(draft.recommendationTexts ?? {});
-    setFurthestStep(draft.furthestStep);
-    setStep(draft.step);
+    const shift = draft.version === DRAFT_VERSION ? 0 : 1;
+    setFurthestStep(Math.max(draft.furthestStep - shift, 0));
+    setStep(Math.max(draft.step - shift, 0));
     setOfferedDraft(null);
   }
 
@@ -252,19 +259,25 @@ function LogIssuePage() {
   }
 
   function isStepComplete(index: number) {
-    if (index === 1) {
-      return dateOfBirth !== '' && (!isPerinatal || birthOutcome !== '');
+    if (index === 0) {
+      return (
+        setting !== '' &&
+        (loggedAt !== '' || loggedAtOptions.length === 0) &&
+        issueType !== '' &&
+        dateOfBirth !== '' &&
+        (!isPerinatal || birthOutcome !== '')
+      );
     }
-    if (index === 2) {
+    if (index === 1) {
       return delaysMissing(selectedFactors).length === 0 && !allNotApplicable(selectedFactors);
     }
-    if (index === 3) {
+    if (index === 2) {
       return (
         dateOfNotification !== '' &&
         (isDeath ? dateOfDeath !== '' : Object.keys(nearMissProblems(nearMiss, today)).length === 0)
       );
     }
-    if (index === 4) {
+    if (index === 3) {
       return delaysWithFactors(selectedFactors).every((item) => (recommendationTexts[item.delay] ?? '').trim() !== '');
     }
     return true;
@@ -391,8 +404,15 @@ function LogIssuePage() {
     { label: 'Recommendations', value: delaysWithFactors(selectedFactors).length },
   ];
 
+  // The running summary beside the form: only what has been filled in so far.
+  const notInSummary = ['Setting', 'Logged at', 'Person recorded', 'Date of birth', 'Comments', 'Clinical summary', 'Recommendations'];
+  const summaryItems = reviewItems.filter(
+    (item) => !notInSummary.includes(item.label) && item.value !== '—' && item.value !== 'n/a' && item.value !== '' && !(item.label === 'Gender' && issueType === ''),
+  );
+  const placeLine = [subCounty, county].filter(Boolean).join(', ');
+
   return (
-    <div className="page">
+    <div className="page log-issue">
       <div className="page-header">
         <div>
           <h1>Log issue</h1>
@@ -400,7 +420,22 @@ function LogIssuePage() {
         </div>
       </div>
 
-      {phone ? (
+      {loggedAt !== '' && (
+        <p className="log-issue__place">
+          <LocationIcon size={16} aria-hidden="true" />
+          <span>
+            Logging at <strong>{loggedAt}</strong>
+            {placeLine && ` · ${placeLine}`}
+          </span>
+          {!placeFixed && step > 0 && (
+            <Button kind="ghost" size="sm" onClick={() => goToStep(0)}>
+              Change
+            </Button>
+          )}
+        </p>
+      )}
+
+      {phone && (
         <div className="log-issue__phone-steps" aria-label={`Step ${step + 1} of ${steps.length}`}>
           <p>
             Step {step + 1} of {steps.length} · <strong>{steps[step]}</strong>
@@ -409,20 +444,41 @@ function LogIssuePage() {
             <span style={{ width: `${((step + 1) / steps.length) * 100}%` }} />
           </div>
         </div>
-      ) : (
-        <ProgressIndicator
-          className="log-issue__steps"
-          currentIndex={step}
-          onChange={goToStep}
-          spaceEqually
-        >
-          {steps.map((label, index) => (
-            <ProgressStep key={label} label={label} disabled={index > furthestStep} />
-          ))}
-        </ProgressIndicator>
       )}
 
-      <form onSubmit={handleSubmit} noValidate={step === 4}>
+      <div className="log-issue__layout">
+      {!phone && (
+        <nav className="log-issue__nav" aria-label="Steps">
+          <ol>
+            {steps.map((label, index) => {
+              const done = index < step || (index < furthestStep && isStepComplete(index));
+              const className = [
+                'log-issue__nav-step',
+                index === step ? 'log-issue__nav-step--here' : '',
+                done && index !== step ? 'log-issue__nav-step--done' : '',
+              ].join(' ').trim();
+              return (
+                <li key={label}>
+                  <button
+                    type="button"
+                    className={className}
+                    aria-current={index === step ? 'step' : undefined}
+                    disabled={index > furthestStep}
+                    onClick={() => goToStep(index)}
+                  >
+                    <span className="log-issue__nav-marker" aria-hidden="true">
+                      {done && index !== step ? <Checkmark size={14} /> : index + 1}
+                    </span>
+                    {label}
+                  </button>
+                </li>
+              );
+            })}
+          </ol>
+        </nav>
+      )}
+
+      <form className="log-issue__form" onSubmit={handleSubmit} noValidate={step === 3}>
         {offeredDraft && (
           <div className="form-block">
             <InlineNotification
@@ -448,25 +504,27 @@ function LogIssuePage() {
           </h2>
 
           {step === 0 && (
-            <LocationFields
-              setting={setting}
-              loggedAt={loggedAt}
-              loggedAtOptions={loggedAtOptions}
-              subCounty={subCounty}
-              county={county}
-              onSettingChange={handleSettingChange}
-              onLoggedAtChange={setLoggedAt}
-              settingLocked={roleSetting !== ''}
-              loggedAtLocked={onlyPlace !== ''}
-            />
-          )}
-
-          {step === 1 && (
             <>
+              {!placeFixed && (
+                <div className="log-issue__where">
+                  <LocationFields
+                    setting={setting}
+                    loggedAt={loggedAt}
+                    loggedAtOptions={loggedAtOptions}
+                    subCounty={subCounty}
+                    county={county}
+                    onSettingChange={handleSettingChange}
+                    onLoggedAtChange={setLoggedAt}
+                    settingLocked={roleSetting !== ''}
+                    loggedAtLocked={onlyPlace !== ''}
+                  />
+                </div>
+              )}
               <CaseFields
                 setting={setting}
                 issueType={issueType}
                 onIssueTypeChange={handleIssueTypeChange}
+                showErrors={showErrors}
               />
               <PersonFields
                 issueType={issueType}
@@ -485,7 +543,7 @@ function LogIssuePage() {
             </>
           )}
 
-          {step === 2 && (
+          {step === 1 && (
             <>
               <CauseFields
                 isDeath={isDeath}
@@ -507,7 +565,7 @@ function LogIssuePage() {
             </>
           )}
 
-          {step === 3 && (
+          {step === 2 && (
             <>
               {isDeath ? (
                 <PeriodDetailFields
@@ -540,7 +598,7 @@ function LogIssuePage() {
             </>
           )}
 
-          {step === 4 && (
+          {step === 3 && (
             <RecommendationsStep
               selectedFactors={selectedFactors}
               texts={recommendationTexts}
@@ -549,7 +607,7 @@ function LogIssuePage() {
             />
           )}
 
-          {step === 5 && (
+          {step === 4 && (
             <>
               <DuplicateWarning matches={duplicates} />
               <ReviewStep items={reviewItems} recommendationCount={delayLevels.length} />
@@ -567,6 +625,36 @@ function LogIssuePage() {
           </div>
         </div>
       </form>
+
+      {!phone && (
+        <aside className="log-issue__summary" aria-label="So far">
+          <h2>So far</h2>
+          {summaryItems.length === 0 ? (
+            <p className="log-issue__summary-empty">What you enter shows here.</p>
+          ) : (
+            <dl>
+              {summaryItems.map((item) => (
+                <div key={item.label}>
+                  <dt>{item.label}</dt>
+                  <dd>
+                    {item.label === 'Contributing factors'
+                      ? String(item.value)
+                          .split('; ')
+                          .map((line) => <span key={line} className="log-issue__summary-line">{line}</span>)
+                      : item.value}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          )}
+          {delaysWithFactors(selectedFactors).length > 0 && (
+            <p className="log-issue__summary-note">
+              {delaysWithFactors(selectedFactors).length} {delaysWithFactors(selectedFactors).length === 1 ? 'recommendation' : 'recommendations'} to write
+            </p>
+          )}
+        </aside>
+      )}
+      </div>
     </div>
   );
 }

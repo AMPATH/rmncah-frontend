@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { Navigate, useNavigate } from 'react-router';
+import { Navigate, useNavigate, useSearchParams } from 'react-router';
 import {
   Button,
   DataTableSkeleton,
@@ -48,7 +48,10 @@ function PlaceRecommendations() {
   const issuesData = useApiData<StoredIssue[]>(getIssues, []);
   const recommendationsData = useApiData<StoredRecommendation[]>(getStoredRecommendations, []);
   const [place, setPlace] = useState('');
-  const [focus, setFocus] = useState<ActionKey | ''>('');
+  // The overview's "Needs action" tiles open this list showing only theirs (?focus=overdue).
+  const [searchParams] = useSearchParams();
+  const askedFocus = searchParams.get('focus') ?? '';
+  const [focus, setFocus] = useState<ActionKey | ''>(askedFocus in actionLabels ? (askedFocus as ActionKey) : '');
   const tableRef = useRef<HTMLDivElement>(null);
 
   if (ready && !currentUser) {

@@ -1,19 +1,215 @@
+@use '../../../../../styles/tokens' as *;
+
 .mpdsr-app {
   .dashboard-filters {
     display: grid;
-    grid-template-columns: repeat(6, 1fr);
-    gap: 12px;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  // The filters in one box, with Clear filters at the end.
+  .report-filters {
+    @include box;
+    position: relative;
     margin-bottom: 20px;
+    padding: 12px 14px;
+
+    // Sits on the label row, at the top right of the box.
+    .report-filters__clear {
+      position: absolute;
+      top: 4px;
+      right: 8px;
+      min-height: 0;
+      padding: 2px 8px;
+    }
+
+    .cds--select-input {
+      border: 1px solid $border;
+      border-radius: 6px;
+      background: $card;
+    }
   }
 
-  .dashboard-grid {
+  .report-card {
+    @include box;
+    min-width: 0;
+    padding: 16px 18px;
+  }
+
+  .report-headline {
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: 1.25fr repeat(3, minmax(0, 1fr));
     gap: 16px;
-    margin-bottom: 16px;
+    margin-bottom: 8px;
   }
 
-  .dashboard-places {
-    margin: 16px 0;
+  .report-total {
+    &__label,
+    &__note {
+      margin: 0;
+      color: $muted;
+      font-size: 0.8125rem;
+    }
+
+    &__count {
+      margin: 4px 0 10px;
+      font-size: 2rem;
+      font-weight: 600;
+      line-height: 1.1;
+    }
+
+    &__split {
+      display: flex;
+      height: 6px;
+      margin-bottom: 8px;
+      overflow: hidden;
+      border-radius: 3px;
+      background: #e8ecea;
+    }
+
+    &__note {
+      font-size: 0.75rem;
+    }
+  }
+
+  .report-ring {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+
+    svg {
+      flex: none;
+    }
+
+    &__percent {
+      fill: $text;
+      font-size: 15px;
+      font-weight: 600;
+    }
+
+    p {
+      margin: 0;
+    }
+
+    &__label {
+      color: $muted;
+      font-size: 0.8125rem;
+    }
+
+    &__detail {
+      margin-top: 2px !important;
+      font-size: 0.9rem;
+      font-weight: 600;
+    }
+
+    &__note {
+      color: $muted;
+      font-size: 0.75rem;
+
+      &--alert {
+        color: #a2191f;
+      }
+    }
+  }
+
+  .report-section {
+    margin: 24px 0 10px;
+    color: $muted;
+    font-size: 0.85rem;
+    font-weight: 600;
+  }
+
+  .report-pair {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+    margin-top: 16px;
+
+    .report-section + & {
+      margin-top: 0;
+    }
+  }
+
+  .reports-page .overview-chart {
+    margin: 0;
+  }
+
+  .bar-chart {
+    &__rows {
+      margin: 12px 0 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    &__row {
+      display: grid;
+      grid-template-columns: minmax(0, 46%) minmax(0, 1fr) 2.5rem;
+      align-items: center;
+      gap: 10px;
+      padding: 5px 0;
+      font-size: 0.8125rem;
+    }
+
+    &__label {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    &__track {
+      display: block;
+      height: 12px;
+      overflow: hidden;
+      border-radius: 3px;
+      background: #f2f4f3;
+
+      span {
+        display: block;
+        height: 100%;
+        border-radius: 3px;
+      }
+    }
+
+    &__value {
+      font-weight: 600;
+      text-align: right;
+    }
+  }
+
+  .report-loading {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+
+    &__card {
+      width: 100%;
+      height: 14rem;
+    }
+  }
+
+  @media (max-width: 66rem) {
+    .dashboard-filters {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    .report-headline {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .report-pair {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
+  @media print {
+    .report-pair,
+    .report-headline {
+      break-inside: avoid;
+    }
+
+    .report-card,
+    .overview-chart {
+      break-inside: avoid;
+    }
   }
 }

@@ -105,7 +105,7 @@ function RoleForm({ role, startModule, roles, onSaved }: FormProps) {
     <section className="platform-user">
       <AdminBackButton fallback={rolesPath(draft.module)} />
       <div className="platform__title-row">
-        <h2>{isNew ? 'New role' : role.name}</h2>
+        <h1>{isNew ? 'New role' : role.name}</h1>
         {role && (
           <div>
             {role.isActive === false ? (
@@ -129,7 +129,7 @@ function RoleForm({ role, startModule, roles, onSaved }: FormProps) {
       {error && <InlineNotification kind="error" lowContrast title="That didn't work" subtitle={error} onClose={() => setError('')} />}
 
       <div className="platform-card">
-        <h3>Details</h3>
+        <h2>Details</h2>
         <Stack gap={5}>
           <TextInput
             id="role-name"
@@ -190,7 +190,7 @@ function RoleForm({ role, startModule, roles, onSaved }: FormProps) {
       </div>
 
       <div className="platform-card">
-        <h3>Permissions</h3>
+        <h2>Permissions</h2>
         {permissions === null && <InlineLoading description="Loading permissions..." />}
         {permissions?.error && <InlineNotification kind="error" lowContrast hideCloseButton title="Couldn't load permissions" subtitle={permissions.error} />}
         {permissions && !permissions.error && (

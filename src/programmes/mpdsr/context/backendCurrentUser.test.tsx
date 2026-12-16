@@ -1,12 +1,12 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 
-vi.mock('../auth/backendLocations', () => ({ getBackendPlaceTree: vi.fn() }));
+vi.mock('../auth/backendLocations', () => ({ getBackendPlaceTree: vi.fn(), setOwnPlaces: vi.fn() }));
 
 import { CurrentUserProvider } from './CurrentUserProvider';
 import { useCurrentUser } from './currentUserContext';
-import { getBackendPlaceTree } from '../auth/backendLocations';
+import { getBackendPlaceTree, setOwnPlaces } from '../auth/backendLocations';
 import { getWorkingPlaceId, setWorkingPlaceId } from '../api/workingPlace';
 import { AuthContext, type AuthContextValue } from '../../../app/auth/context/AuthContext';
 import type { AuthUser } from '../../../app/auth/services/authApi';
@@ -37,9 +37,10 @@ const account: AuthUser = {
 };
 
 function Show() {
-  const { currentUser, scope, placeChoice } = useCurrentUser();
+  const { currentUser, scope, placeChoice, placesProblem } = useCurrentUser();
   return (
     <div>
+      {placesProblem !== undefined && <p>places problem</p>}
       <p>{currentUser ? `${currentUser.fullName}, ${currentUser.role}` : 'nobody'}</p>
       <p>{`scope ${[...scope].sort().join(' | ')}`}</p>
       <button onClick={() => placeChoice?.choose('oa-2')}>Switch</button>
@@ -100,9 +101,32 @@ describe('MPDSR on the backend', () => {
     expect(sessionStorage.getItem('mpdsr.workingPlaceId')).toBe('oa-2');
   });
 
+  it('loads the place lists again for the new place after a switch', async () => {
+    renderAs(account);
+    await screen.findByText(/scope TEST Uasin Gishu Facility 01/);
+    const before = vi.mocked(getBackendPlaceTree).mock.calls.length;
+    fireEvent.click(screen.getByText('Switch'));
+    await waitFor(() => expect(vi.mocked(getBackendPlaceTree).mock.calls.length).toBe(before + 1));
+  });
+
   it('has no MPDSR user for someone without an MPDSR role', () => {
     renderAs({ ...account, places: [] });
     expect(screen.getByText('nobody')).toBeTruthy();
     expect(getWorkingPlaceId()).toBe('');
+  });
+
+  it('hands its own places to the place lists, and passes on why some lists failed', async () => {
+    vi.mocked(getBackendPlaceTree).mockResolvedValueOnce({
+      locations: [{ id: 'f1', name: 'TEST Uasin Gishu Facility 01', type: 'facility', parent: '' }],
+      orphans: [],
+      duplicateNames: [],
+      problem: new Error('Forbidden resource'),
+    });
+    renderAs(account);
+    expect(await screen.findByText('places problem')).toBeTruthy();
+    expect(vi.mocked(setOwnPlaces)).toHaveBeenCalledWith([
+      { id: 'f1', name: 'TEST Uasin Gishu Facility 01', type: 'facility', parent: '' },
+      { id: 's1', name: 'AINABKOI', type: 'sub-county', parent: '' },
+    ]);
   });
 });

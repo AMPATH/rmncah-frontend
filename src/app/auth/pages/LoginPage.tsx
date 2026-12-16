@@ -1,9 +1,10 @@
 import { useState, type FormEvent } from 'react';
-import { Link, Navigate, useLocation, useNavigate } from 'react-router';
+import { Link, Navigate, useLocation } from 'react-router';
 import { Form, InlineNotification, PasswordInput, TextInput } from '@carbon/react';
 import { AuthError } from '../services/authApi';
 import { useAuth } from '../hooks/useAuth';
 import { EMAIL_PATTERN } from '../utils/passwordRules';
+import { resolvePostLoginPath } from '../utils/programmeAccess';
 import AuthLayout from '../components/AuthLayout';
 import BusyButton from '../../components/BusyButton';
 
@@ -14,7 +15,6 @@ interface LoginState {
 
 function LoginPage() {
   const { state, signIn } = useAuth();
-  const navigate = useNavigate();
   const location = useLocation();
   const { from = '/', notice = '' } = (location.state as LoginState | null) ?? {};
 
@@ -24,7 +24,9 @@ function LoginPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
-  if (state.status === 'signedIn') return <Navigate to={from} replace />;
+  if (state.status === 'signedIn') {
+    return <Navigate to={resolvePostLoginPath(from, state.user)} replace />;
+  }
 
   const emailError = email.trim() === '' ? 'Enter your email' : EMAIL_PATTERN.test(email.trim()) ? '' : 'Enter a valid email';
   const passwordError = password === '' ? 'Enter your password' : '';
@@ -38,7 +40,7 @@ function LoginPage() {
     setBusy(true);
     try {
       await signIn(email.trim(), password);
-      navigate(from, { replace: true });
+      // Redirect happens in the signed-in guard above, which checks the user's access.
     } catch (err) {
       setPassword('');
       setError(

@@ -19,13 +19,6 @@ const chair = {
 };
 
 // The Overview's charts draw with SVG measurements jsdom doesn't have, so they are left out here.
-vi.mock('../../overview/components/OverviewCharts', () => ({
-  TypeDonut: () => null,
-  StatusDonut: () => null,
-  MonthlyBars: () => null,
-  PlaceBars: () => null,
-}));
-
 vi.mock('../../../context/currentUserContext', () => ({
   useCurrentUser: () => ({
     currentUser: chair,
@@ -64,8 +57,8 @@ vi.mock('../../issues/services/issueService', async (original) => ({
 import RecommendationsListPage from './RecommendationsListPage';
 import OverviewPage from '../../overview/pages/OverviewPage';
 
-function show(page: JSX.Element) {
-  render(<MemoryRouter>{page}</MemoryRouter>);
+function show(page: JSX.Element, path = '/') {
+  render(<MemoryRouter initialEntries={[path]}>{page}</MemoryRouter>);
 }
 
 afterEach(cleanup);
@@ -76,6 +69,15 @@ describe('the Recommendations page', () => {
     expect(await screen.findByRole('heading', { name: 'Recommendations', level: 1 })).toBeTruthy();
     expect(await screen.findByText('Train the staff')).toBeTruthy();
     expect(screen.getByText('Items needing action')).toBeTruthy();
+  });
+
+  it('opens showing only one kind of item when a link asks for it', async () => {
+    show(<RecommendationsListPage />, '/recommendations?focus=overdue');
+    expect(await screen.findByText('Showing: Overdue')).toBeTruthy();
+    cleanup();
+    show(<RecommendationsListPage />, '/recommendations?focus=nonsense');
+    await screen.findByText('Items needing action');
+    expect(screen.queryByText(/^Showing:/)).toBeNull();
   });
 
   it('is no longer on the Overview', async () => {

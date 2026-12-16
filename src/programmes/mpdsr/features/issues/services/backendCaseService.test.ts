@@ -24,6 +24,8 @@ vi.mock('../../../auth/backendLocations', () => ({
 }));
 
 import { server } from '../../../api/backendApi';
+import { getBackendPlaceTree } from '../../../auth/backendLocations';
+import { setWorkingPlaceId } from '../../../api/workingPlace';
 import { archiveBackendCase, caseLookups, caseUpdateBody, createBackendCase, getBackendCase, getBackendCases } from './backendCaseService';
 import type { NewIssue, StoredIssue } from './issueService';
 import type { CaseResponse } from '../types/backendCase.types';
@@ -156,5 +158,21 @@ describe('cases on the backend', () => {
     vi.mocked(server.delete).mockResolvedValue(undefined);
     expect((await archiveBackendCase(stored())).cancelled).toBe(true);
     expect(server.delete).toHaveBeenCalledWith('/cases/case-1');
+  });
+
+  it('keeps the place look-ups for one working place, and loads them again after a switch', async () => {
+    setWorkingPlaceId('oa-look-1');
+    const before = vi.mocked(getBackendPlaceTree).mock.calls.length;
+    const first = caseLookups();
+    expect(caseLookups()).toBe(first);
+    await first;
+    expect(vi.mocked(getBackendPlaceTree).mock.calls.length).toBe(before + 1);
+
+    setWorkingPlaceId('oa-look-2');
+    const second = caseLookups();
+    expect(second).not.toBe(first);
+    await second;
+    expect(vi.mocked(getBackendPlaceTree).mock.calls.length).toBe(before + 2);
+    setWorkingPlaceId('');
   });
 });

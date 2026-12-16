@@ -12,14 +12,24 @@ import { useApiData } from '../../../hooks/useApiData';
 import { WITHOUT_PLACE_ID } from '../../../auth/backendIdentity';
 import ApiErrorNotice from '../../../components/shared/ApiErrorNotice';
 import LoadingCards from '../../../components/shared/LoadingCards';
-import SummaryCard from '../components/SummaryCard';
-import { MonthlyBars, PlaceBars, StatusDonut, TypeDonut } from '../components/OverviewCharts';
-import { monthlyCounts, statusSplit, topPlaces, typeSplit } from '../utils/chartFigures';
-import FacilityTable from '../components/FacilityTable';
-import { countIn, facilityRows, periodsFor, trackedTypes } from '../utils/trackerFigures';
-import type { DateField, PeriodKey } from '../utils/trackerFigures';
+import ActionTiles from '../components/ActionTiles';
+import TypeCard from '../components/TypeCard';
+import MonthlyChart from '../components/MonthlyChart';
+import StatusPie from '../components/StatusPie';
+import PlacesTable from '../components/PlacesTable';
+import { statusSplit, typeColours } from '../utils/chartFigures';
+import { facilityRows } from '../utils/trackerFigures';
+import {
+  actionCounts,
+  monthlySeries,
+  overviewPeriod,
+  overviewPeriodChoices,
+  typeFigures,
+  type OverviewPeriodKey,
+} from '../utils/overviewPeriods';
 import './OverviewPage.scss';
 import '../components/Tracker.scss';
+import '../components/Overview.scss';
 import { placeTypeLabels, placeTypeOrder } from '../../../auth/locations';
 
 const decisionsByRole: Partial<Record<string, { status: string; text: string }>> = {
@@ -28,6 +38,28 @@ const decisionsByRole: Partial<Record<string, { status: string; text: string }>>
 };
 
 const generalRoles = ['FACILITY_CHAIR', 'PCN_COORDINATOR', 'SUBCOUNTY_COORDINATOR', 'COUNTY_SURVEILLANCE_LEAD'];
+
+// The pie's colours and names: one clear colour for each status.
+const pieStatuses: Record<string, { label: string; colour: string }> = {
+  'Pending review': { label: 'Pending review', colour: '#6f6f6f' },
+  'Pending acceptance': { label: 'Pending acceptance', colour: '#a56eff' },
+  Open: { label: 'Open', colour: '#0f62fe' },
+  'In progress': { label: 'In progress', colour: '#1192e8' },
+  'Pending approval': { label: 'Pending approval', colour: '#f1c21b' },
+  Overdue: { label: 'Overdue', colour: '#da1e28' },
+  Closed: { label: 'Closed', colour: '#24a148' },
+};
+const PERIOD_KEY = 'mpdsr.overview.period';
+const typeNameOf = { maternal: 'Maternal', perinatal: 'Perinatal', 'near-miss': 'Near miss' } as const;
+
+function savedPeriod(): OverviewPeriodKey {
+  try {
+    const saved = localStorage.getItem(PERIOD_KEY);
+    return overviewPeriodChoices.some((choice) => choice.key === saved) ? (saved as OverviewPeriodKey) : 'this-month';
+  } catch {
+    return 'this-month';
+  }
+}
 
 
 interface PlaceItem {
@@ -49,9 +81,16 @@ function PlaceOverviewPage() {
   const issuesData = useApiData<StoredIssue[]>(getIssues, []);
   const recommendationsData = useApiData<StoredRecommendation[]>(getStoredRecommendations, []);
   const [place, setPlace] = useState('');
-  // Counts go by the date each issue was logged.
-  const dateField: DateField = 'dateLogged';
-  const [tablePeriod, setTablePeriod] = useState<PeriodKey>('this-week');
+  const [periodKey, setPeriodKey] = useState<OverviewPeriodKey>(savedPeriod);
+
+  function choosePeriod(key: OverviewPeriodKey) {
+    setPeriodKey(key);
+    try {
+      localStorage.setItem(PERIOD_KEY, key);
+    } catch {
+      // Storage blocked: the choice lasts until the page is left.
+    }
+  }
 
   if (ready && !currentUser) {
     return (
@@ -113,13 +152,21 @@ function PlaceOverviewPage() {
       : issuesData.data.filter((issue) => issue.loggedById === currentUser?.id || myIssueIds.has(issue.id))
   ).filter((issue) => issue.cancelled !== true && inPlace(issue));
 
-  const periods = periodsFor(today);
-  const facilityPeriod = periods.find((period) => period.key === tablePeriod) ?? periods[1];
-  const facilities = facilityRows(shownIssues, dateField, facilityPeriod, locations);
-  const thisMonth = periods.find((period) => period.key === 'this-month') ?? periods[periods.length - 1];
+  // Everything below counts in one period, by the date each issue was logged.
+  const period = overviewPeriod(periodKey, today);
+  const placeRows = facilityRows(shownIssues, 'dateLogged', period, locations);
   // The recommendations behind the issues shown, so the place filter applies to them too.
   const shownIssueIds = new Set(shownIssues.map((issue) => issue.id));
   const shownRecommendations = mine.filter((recommendation) => shownIssueIds.has(recommendation.issueId));
+  const events = recommendationsData.data.flatMap((recommendation) => recommendation.backend?.events ?? []);
+  const monthly = monthlySeries(shownIssues, today);
+  const figures = typeFigures(shownIssues, period, today);
+  const trendMax = Math.max(1, ...figures.flatMap((figure) => figure.months));
+  const slices = statusSplit(shownRecommendations).map((point) => ({
+    label: pieStatuses[point.group]?.label ?? point.group,
+    value: point.value,
+    colour: pieStatuses[point.group]?.colour ?? '#8d8d8d',
+  }));
 
   return (
     <div className="page">
@@ -135,7 +182,9 @@ function PlaceOverviewPage() {
         {can(currentUser, 'issue.log') && <Button onClick={() => navigate('/issues/new')}>Log issue</Button>}
       </div>
 
-      <div className="overview-filters overview-filters--sticky">
+      {!loading && <ActionTiles tiles={actionCounts(shownRecommendations, events, today)} />}
+
+      <div className="overview-filters overview-filters--sticky overview-toolbar">
         <ComboBox<PlaceItem>
           id="overviewPlace"
           titleText="Place"
@@ -157,6 +206,18 @@ function PlaceOverviewPage() {
           }}
           onChange={({ selectedItem }) => setPlace(selectedItem?.name ?? '')}
         />
+        <div className="period-switch">
+          <span className="period-switch__label" id="periodLabel">
+            Period
+          </span>
+          <div className="view-switch view-switch--period" role="group" aria-labelledby="periodLabel">
+            {overviewPeriodChoices.map((choice) => (
+              <button key={choice.key} type="button" aria-pressed={periodKey === choice.key} onClick={() => choosePeriod(choice.key)}>
+                {choice.label}
+              </button>
+            ))}
+          </div>
+        </div>
       </div>
 
       {failed && <ApiErrorNotice error={issuesData.error ?? recommendationsData.error} />}
@@ -165,35 +226,30 @@ function PlaceOverviewPage() {
         <LoadingCards count={4} />
       ) : (
         <>
-          <div className="summary-cards">
-            {trackedTypes.map(({ type, label }) => (
-              <SummaryCard
-                key={type}
-                title={label}
-                type={type}
-                cells={periods.map((period) => ({ period, count: countIn(shownIssues, type, dateField, period) }))}
+          <div className="type-cards">
+            {figures.map((figure) => (
+              <TypeCard
+                key={figure.type}
+                figure={figure}
+                colour={typeColours[typeNameOf[figure.type]]}
+                months={monthly.months}
+                scaleMax={trendMax}
               />
             ))}
           </div>
 
-          <div className="overview-charts overview-charts--halves">
-            <TypeDonut points={typeSplit(shownIssues, thisMonth)} note={thisMonth.label} />
-            <StatusDonut
-              points={statusSplit(shownRecommendations)}
-              note={general ? 'All recommendations in your places' : 'Your recommendations'}
+          <div className="overview-chart-row">
+            <MonthlyChart data={monthly} colours={typeColours} />
+            <StatusPie
+              slices={slices}
+              note={`${shownRecommendations.length} ${general ? 'in your places' : 'of yours'}`}
             />
           </div>
 
-          <div className="overview-charts overview-charts--wide-left">
-            <MonthlyBars points={monthlyCounts(shownIssues, today)} note="Last 6 months, by date logged" />
-            <PlaceBars points={topPlaces(facilities)} note={`${facilityPeriod.label}, top 5`} />
-          </div>
-
-          <FacilityTable
-            rows={facilities}
-            periods={periods}
-            period={facilityPeriod}
-            onPeriodChange={setTablePeriod}
+          <PlacesTable
+            rows={placeRows}
+            periodLabel={period.label}
+            colours={{ maternal: typeColours.Maternal, perinatal: typeColours.Perinatal, nearMiss: typeColours['Near miss'] }}
           />
         </>
       )}

@@ -86,10 +86,10 @@ function OverviewPage() {
       <header className="overview-hero" aria-labelledby="overview-title">
         <div className="overview-hero__top">
           <div>
-            <h2 id="overview-title" className="overview-hero__title">
+            <h1 id="overview-title" className="overview-hero__title">
               {greetingFor(new Date())}
               {me?.firstName ? `, ${me.firstName} ${me.lastName}`.trimEnd() : ''}
-            </h2>
+            </h1>
             <p className="overview-hero__lead">
               {needs === 0
                 ? 'Nothing needs you today. Everyone is set up and working.'
@@ -118,7 +118,7 @@ function OverviewPage() {
 
       <div className="overview-grid overview-grid--wide-left">
         <section className="overview-panel" aria-labelledby="roles-title">
-          <h3 id="roles-title">Who holds which role</h3>
+          <h2 id="roles-title">Who holds which role</h2>
           {overview.programmes.map((programme) => {
             const held = programme.bars.filter((bar) => bar.count > 0);
             const empty = programme.bars.filter((bar) => bar.count === 0).map((bar) => bar.name);
@@ -133,7 +133,7 @@ function OverviewPage() {
                     {programmeBadge[programme.module] ?? programme.name.slice(0, 2)}
                   </span>
                   <div className="overview-programme__name">
-                    <h4>{programme.name}</h4>
+                    <h3>{programme.name}</h3>
                     <span>
                       {programme.people} people · {programme.roles} roles · {programme.places} places
                     </span>
@@ -168,7 +168,7 @@ function OverviewPage() {
         </section>
 
         <section className="overview-panel" aria-labelledby="attention-title">
-          <h3 id="attention-title">Needs your attention</h3>
+          <h2 id="attention-title">Needs your attention</h2>
           {needs === 0 ? (
             <p className="platform__muted">Nothing needs attention.</p>
           ) : (
@@ -198,7 +198,7 @@ function OverviewPage() {
       {canSeeLogs && (
         <section className="overview-panel" aria-labelledby="activity-title">
           <div className="overview-panel__head">
-            <h3 id="activity-title">Recent activity</h3>
+            <h2 id="activity-title">Recent activity</h2>
             {data.logs !== null && (
               <Link to="/platform/activity" className="overview-programme__manage">
                 See all <ArrowRight size={16} aria-hidden="true" />

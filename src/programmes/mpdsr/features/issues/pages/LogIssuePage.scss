@@ -1,3 +1,5 @@
+@use '../../../../../styles/tokens' as *;
+
 .mpdsr-app {
   .page-subtitle {
     margin: 4px 0 0;
@@ -68,6 +70,371 @@
           flex: 0 0 auto;
         }
       }
+    }
+  }
+
+  // Where the issue is logged, above the steps.
+  .log-issue__place {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0 0 16px;
+    padding: 8px 12px;
+    border-radius: 6px;
+    background: #e8ecea;
+    color: $text;
+    font-size: 0.9rem;
+
+    svg {
+      flex: none;
+    }
+
+    strong {
+      font-weight: 600;
+    }
+
+    .cds--btn {
+      flex: none;
+      min-height: 0;
+      margin-left: auto;
+      padding: 2px 8px;
+    }
+  }
+
+  // Steps on the left, the form, and what has been entered so far on the right.
+  .log-issue__layout {
+    display: grid;
+    grid-template-columns: 12rem minmax(0, 1fr) 15rem;
+    gap: 24px;
+    align-items: start;
+
+    @media (max-width: 82rem) {
+      grid-template-columns: 11rem minmax(0, 1fr);
+
+      .log-issue__summary {
+        display: none;
+      }
+    }
+
+    @media (max-width: 41.99rem) {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
+  .log-issue__nav {
+    position: sticky;
+    top: 16px;
+
+    ol {
+      display: grid;
+      gap: 2px;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+  }
+
+  .log-issue__nav-step {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    padding: 8px 10px;
+    border: 0;
+    border-radius: 6px;
+    background: none;
+    color: $muted;
+    font: inherit;
+    font-size: 0.9rem;
+    text-align: left;
+    cursor: pointer;
+
+    &:hover:not(:disabled) {
+      background: #e8ecea;
+    }
+
+    &:focus-visible {
+      outline: 2px solid $primary;
+      outline-offset: -2px;
+    }
+
+    &:disabled {
+      color: #a3aba8;
+      cursor: default;
+    }
+
+    &--here {
+      background: #e3eafb;
+      color: $primary;
+      font-weight: 600;
+
+      .log-issue__nav-marker {
+        border-color: $primary;
+      }
+    }
+
+    &--done {
+      color: $text;
+
+      .log-issue__nav-marker {
+        border-color: $primary;
+        background: $primary;
+        color: #ffffff;
+      }
+    }
+  }
+
+  .log-issue__nav-marker {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 22px;
+    height: 22px;
+    border: 2px solid #b5bdba;
+    border-radius: 50%;
+    font-size: 0.75rem;
+  }
+
+  .log-issue__summary {
+    @include box;
+    position: sticky;
+    top: 16px;
+    padding: 14px 16px;
+
+    h2 {
+      margin: 0 0 10px;
+      font-size: 0.95rem;
+      font-weight: 600;
+    }
+
+    dl {
+      display: grid;
+      gap: 8px;
+      margin: 0;
+    }
+
+    dt {
+      color: $muted;
+      font-size: 0.75rem;
+    }
+
+    dd {
+      margin: 2px 0 0;
+      font-size: 0.875rem;
+      line-height: 1.4;
+      overflow-wrap: anywhere;
+    }
+
+    dt {
+      line-height: 1.3;
+    }
+  }
+
+  .log-issue__summary-line {
+    display: block;
+  }
+
+  .log-issue__summary-empty,
+  .log-issue__summary-note {
+    margin: 0;
+    color: $muted;
+    font-size: 0.85rem;
+  }
+
+  .log-issue__summary-note {
+    margin-top: 12px;
+    padding-top: 10px;
+    border-top: 1px solid $border;
+  }
+
+  .log-issue__where {
+    margin-bottom: 8px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid $border;
+  }
+
+  // Issue type tiles.
+  .issue-type {
+    margin: 0 0 16px;
+    padding: 0;
+    border: 0;
+
+    &__legend {
+      margin-bottom: 8px;
+      font-size: 0.85rem;
+      font-weight: 600;
+    }
+
+    &__tiles {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+      margin-bottom: 6px;
+
+      @media (max-width: 41.99rem) {
+        grid-template-columns: minmax(0, 1fr);
+      }
+    }
+
+    &__tile {
+      position: relative;
+      display: grid;
+      gap: 2px;
+      padding: 12px 14px;
+      border: 1px solid $border;
+      border-radius: 8px;
+      background: #ffffff;
+      cursor: pointer;
+
+      &:hover {
+        border-color: #9aa5a1;
+      }
+
+      input {
+        position: absolute;
+        opacity: 0;
+        pointer-events: none;
+      }
+
+      &:has(input:focus-visible) {
+        outline: 2px solid $primary;
+        outline-offset: 1px;
+      }
+
+      &--on {
+        border: 2px solid $primary;
+        padding: 11px 13px;
+        background: #eef2fd;
+      }
+    }
+
+    &__title {
+      font-weight: 600;
+    }
+
+    &__tile--on &__title {
+      color: $primary;
+    }
+
+    &__detail {
+      color: $muted;
+      font-size: 0.8rem;
+    }
+
+    &__error {
+      display: block;
+      color: #da1e28;
+      font-size: 0.8rem;
+    }
+  }
+
+  // The Carbon fields look like the boxed selects beside them.
+  .log-issue__card {
+    .cds--text-input,
+    .cds--date-picker__input,
+    .cds--select-input,
+    .cds--text-area,
+    .cds--number input[type='number'],
+    .cds--combo-box .cds--text-input {
+      border: 1px solid $border;
+      border-radius: 6px;
+      background: #ffffff;
+    }
+
+    .cds--text-input[readonly] {
+      background: $background;
+    }
+
+    .cds--list-box {
+      border-bottom: 0;
+      background: transparent;
+    }
+
+    .cds--label {
+      color: $text;
+      font-size: 0.85rem;
+      font-weight: 600;
+    }
+  }
+
+  // Delay factors as chips: tap to pick, Not applicable set apart.
+  .log-issue__card .contributing-factors {
+    &__groups {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 12px;
+    }
+
+    &__group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding: 12px 14px;
+    }
+
+    &__legend {
+      padding: 0 4px;
+    }
+
+    &__not-applicable {
+      order: 99;
+      margin: 0 0 0 auto;
+      padding: 0;
+      border: 0;
+    }
+
+    .cds--checkbox-wrapper,
+    .cds--form-item.cds--checkbox-wrapper {
+      flex: none;
+      width: auto;
+      margin: 0;
+    }
+
+    .cds--checkbox-label {
+      min-height: 0;
+      padding: 6px 12px;
+      border: 1px solid $border;
+      border-radius: 999px;
+      background: #ffffff;
+      cursor: pointer;
+
+      &::before,
+      &::after {
+        display: none;
+      }
+    }
+
+    .cds--checkbox-label-text {
+      padding: 0;
+      font-size: 0.875rem;
+    }
+
+    .cds--checkbox:checked + .cds--checkbox-label {
+      border-color: $primary;
+      background: #e3eafb;
+      color: $primary;
+      font-weight: 600;
+    }
+
+    .cds--checkbox:focus-visible + .cds--checkbox-label {
+      outline: 2px solid $primary;
+      outline-offset: 1px;
+    }
+
+    .cds--checkbox:disabled + .cds--checkbox-label {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    &__not-applicable .cds--checkbox-label {
+      border-style: dashed;
+      color: $muted;
+    }
+
+    &__not-applicable .cds--checkbox:checked + .cds--checkbox-label {
+      border-style: solid;
+      border-color: $muted;
+      background: #e8ecea;
+      color: $text;
     }
   }
 }

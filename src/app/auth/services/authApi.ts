@@ -130,7 +130,8 @@ async function callFull<T>(
   const headers = new Headers(init.headers);
   headers.set('Accept', 'application/json');
 
-  if (init.body) {
+  // A FormData body (a file upload) sets its own multipart Content-Type.
+  if (init.body && !(init.body instanceof FormData)) {
     headers.set('Content-Type', 'application/json');
   }
 
@@ -311,6 +312,42 @@ async function callSignedIn<T>(
 }
 
 // Requests to the backend as the signed-in user.
+// Downloads a file from the backend (an Excel template, say), renewing the sign-in once if it has expired.
+export async function backendDownload(path: string): Promise<Blob> {
+  const attempt = async () => {
+    const headers = new Headers();
+    const token = getAccessToken();
+    if (token) headers.set('Authorization', `Bearer ${token}`);
+    let response: Response;
+    try {
+      response = await fetch(`${BACKEND_URL}${path}`, { headers });
+    } catch {
+      throw new AuthError(0, UNREACHABLE_MESSAGE);
+    }
+    if (!response.ok) {
+      let message = 'The file could not be downloaded.';
+      try {
+        const body = (await response.json()) as { message?: string | string[] };
+        if (body.message) message = Array.isArray(body.message) ? body.message.join(' ') : body.message;
+      } catch {
+        // No JSON body.
+      }
+      throw new AuthError(response.status, message);
+    }
+    return response.blob();
+  };
+  try {
+    return await attempt();
+  } catch (error) {
+    if (!(error instanceof AuthError) || error.status !== 401) throw error;
+    if (!(await refreshAccessToken())) {
+      endSessionHere();
+      throw error;
+    }
+    return attempt();
+  }
+}
+
 export async function backendRequest<T>(
   path: string,
   init: RequestInit = {},

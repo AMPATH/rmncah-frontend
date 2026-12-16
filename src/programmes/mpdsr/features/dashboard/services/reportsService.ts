@@ -1,5 +1,4 @@
 import { server } from '../../../api/backendApi';
-import { downloadBackendFile } from '../../../api/apiClient';
 import { addDays } from '../../../utils/dates';
 import type { DashboardFilterValues } from '../types/dashboard.types';
 
@@ -137,16 +136,4 @@ export async function getReports(query: ReportQuery): Promise<Reports> {
     server.get<TrendsReport>('/reports/trends', query),
   ]);
   return { overview, causes, factors, recommendations, escalations, performance, trends };
-}
-
-// The backend builds the Excel and PDF files from the same filters.
-export async function downloadReport(format: 'xlsx' | 'pdf', query: ReportQuery, fileName: string): Promise<void> {
-  const file = await downloadBackendFile(`/reports/export/${format}`, query);
-  const link = document.createElement('a');
-  link.href = URL.createObjectURL(file);
-  link.download = fileName;
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  URL.revokeObjectURL(link.href);
 }
