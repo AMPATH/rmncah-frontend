@@ -91,7 +91,7 @@ function FacilitiesPage() {
     <section className="facilities">
       <div className="platform__title-row">
         <div>
-          <h2>Facility management</h2>
+          <h1>Facility management</h1>
           <p className="platform__hint">Health facilities and their Community Units, across all counties.</p>
         </div>
         {can('platform.facilities.create') && (
