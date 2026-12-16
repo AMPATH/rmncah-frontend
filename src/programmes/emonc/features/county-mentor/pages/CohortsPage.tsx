@@ -1,11 +1,24 @@
-import { useMemo, useState } from 'react'
 
-import { cohortManagementService } from '../services/cohort-management.service.ts'
+import { useEffect, useState } from 'react'
+
+import {
+  Button,
+  InlineNotification,
+} from '@carbon/react'
+
+import { useAuth } from '../../../../../app/auth/hooks/useAuth'
+
+import {
+  findCountyAssignmentId,
+} from '../services/mentor-account.api.ts'
+
+import {
+  countyCohortsApi,
+} from '../services/county-cohorts.api.ts'
 
 import type {
-  CohortDirectoryRecord,
-  CohortStatusFilter,
-} from '../types/cohort-management.types.ts'
+  CountyCohortSummaryResponse,
+} from '../services/county-cohorts.api.ts'
 
 import '../styles/county-mentor-cohorts.scss'
 
@@ -13,85 +26,148 @@ interface CohortsPageProps {
   title: string
 }
 
-function formatDate(date: string | null | undefined): string {
-  if (!date) {
-    return 'Not recorded'
+interface CohortReportState {
+  requestKey: string
+  response: CountyCohortSummaryResponse | null
+  error: string
+}
+
+function getErrorMessage(error: unknown): string {
+  if (error instanceof Error && error.message) {
+    return error.message
   }
 
-  const parsedDate = new Date(`${date}T00:00:00`)
+  return 'Unable to load the county cohort summary. Please try again.'
+}
 
-  if (Number.isNaN(parsedDate.getTime())) {
-    return 'Not recorded'
-  }
+function formatNumber(value: number): string {
+  return value.toLocaleString()
+}
 
-  return new Intl.DateTimeFormat('en-GB', {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-  }).format(parsedDate)
+function formatPercentage(value: number): string {
+  return `${Number(value).toFixed(1)}%`
 }
 
 function CohortsPage({ title }: CohortsPageProps) {
-  const [search, setSearch] = useState('')
-  const [status, setStatus] =
-    useState<CohortStatusFilter>('All')
-  const [facility, setFacility] = useState('All')
-  const [selectedCohort, setSelectedCohort] =
-    useState<CohortDirectoryRecord | null>(null)
+  const { state } = useAuth()
 
-  const cohorts = useMemo(
-    () => cohortManagementService.getAll(),
-    [],
+  const user =
+    state.status === 'signedIn'
+      ? state.user
+      : null
+
+  const countyPlace = user?.places?.find(
+    (item) =>
+      item.level === 'COUNTY' &&
+      item.roles.some(
+        (role) =>
+          role.code === 'COUNTY_MENTOR_RH' &&
+          role.module === 'EMONC',
+      ),
   )
 
-  const summary = useMemo(
-    () => cohortManagementService.getSummary(cohorts),
-    [cohorts],
-  )
+  const countyAssignmentId =
+    findCountyAssignmentId(user)
 
-  const facilities = useMemo(
-    () =>
-      [...new Set(
-        cohorts
-          .map((cohort) => cohort.facilityName)
-          .filter(
-            (name) => name !== 'Facility not assigned',
-          ),
-      )].sort(),
-    [cohorts],
-  )
+  const hasReportPermission =
+    countyPlace?.permissions.includes('emonc.reports.read') ?? false
 
-  const filteredCohorts = useMemo(() => {
-    const normalizedSearch = search.trim().toLowerCase()
+  const [reportState, setReportState] =
+    useState<CohortReportState | null>(null)
 
-    return cohorts.filter((cohort) => {
-      const matchesSearch =
-        cohort.name.toLowerCase().includes(normalizedSearch) ||
-        cohort.facilityName
-          .toLowerCase()
-          .includes(normalizedSearch) ||
-        (cohort.mentorName ?? '')
-          .toLowerCase()
-          .includes(normalizedSearch)
+  const [reloadKey, setReloadKey] = useState(0)
 
-      const matchesStatus =
-        status === 'All' || cohort.status === status
+  useEffect(() => {
+    if (!countyAssignmentId || !hasReportPermission) {
+      return
+    }
 
-      const matchesFacility =
-        facility === 'All' ||
-        cohort.facilityName === facility
+    let cancelled = false
 
-      return (
-        matchesSearch &&
-        matchesStatus &&
-        matchesFacility
-      )
-    })
-  }, [cohorts, search, status, facility])
+    const assignmentId = countyAssignmentId
+    const currentRequestKey = `${assignmentId}:${reloadKey}`
 
-  function handleCloseDetails() {
-    setSelectedCohort(null)
-  }
+    async function loadSummary() {
+      try {
+        const response =
+          await countyCohortsApi.getSummary(assignmentId)
+
+        if (cancelled) return
+
+        setReportState({
+          requestKey: currentRequestKey,
+          response,
+          error: '',
+        })
+      } catch (error) {
+        if (cancelled) return
+
+        setReportState({
+          requestKey: currentRequestKey,
+          response: null,
+          error: getErrorMessage(error),
+        })
+      }
+    }
+
+    void loadSummary()
+
+    return () => {
+      cancelled = true
+    }
+  }, [
+    countyAssignmentId,
+    hasReportPermission,
+    reloadKey,
+  ])
+
+  const requestKey = countyAssignmentId
+    ? `${countyAssignmentId}:${reloadKey}`
+    : ''
+
+  const currentReport =
+    reportState?.requestKey === requestKey
+      ? reportState
+      : null
+
+  const response = currentReport?.response ?? null
+  const summary = response?.summary ?? null
+  const loadError = currentReport?.error ?? ''
+
+  const loading =
+    Boolean(countyAssignmentId) &&
+    hasReportPermission &&
+    currentReport === null
+
+  const summaryCards = summary
+    ? [
+        {
+          label: 'Total cohorts',
+          value: summary.totalCohorts,
+          description: 'Cohorts represented in this county',
+        },
+        {
+          label: 'Active cohorts',
+          value: summary.activeCohorts,
+          description: 'Currently active cohorts',
+        },
+        {
+          label: 'Completed cohorts',
+          value: summary.completedCohorts,
+          description: 'Cohorts marked completed',
+        },
+        {
+          label: 'Facilities',
+          value: summary.totalFacilities,
+          description: 'Facilities represented in cohort reports',
+        },
+        {
+          label: 'Mentees represented',
+          value: summary.totalMentees,
+          description: 'Mentees included in county cohort reporting',
+        },
+      ]
+    : []
 
   return (
     <div className="county-cohorts">
@@ -105,372 +181,183 @@ function CohortsPage({ title }: CohortsPageProps) {
 
           <p>
             Monitor mentorship cohorts across facilities,
-            review mentee competency progress, and track
-            programme training coverage.
+            review cohort assignments, and track programme
+            training coverage across the county.
           </p>
+
+          {response && (
+            <p className="county-cohorts__county">
+              {response.county.name}
+            </p>
+          )}
         </div>
       </header>
 
-      {/* Cohort overview */}
-      <section
-        className="county-cohort-summary"
-        aria-label="Cohort statistics"
-      >
-        <article className="county-cohort-summary__card">
-          <span>Total cohorts</span>
-          <strong>{summary.totalCohorts}</strong>
-          <small>All registered cohorts</small>
-        </article>
+      {!countyAssignmentId && (
+        <InlineNotification
+          kind="warning"
+          lowContrast
+          hideCloseButton
+          title="County assignment unavailable"
+          subtitle="Your account does not have an active County Mentor RH assignment for EmONC."
+        />
+      )}
 
-        <article className="county-cohort-summary__card">
-          <span>Active cohorts</span>
-          <strong>{summary.activeCohorts}</strong>
-          <small>Currently in progress</small>
-        </article>
+      {countyAssignmentId && !hasReportPermission && (
+        <InlineNotification
+          kind="error"
+          lowContrast
+          hideCloseButton
+          title="Report access required"
+          subtitle="Your county assignment does not include permission to read county EmONC reports."
+        />
+      )}
 
-        <article className="county-cohort-summary__card">
-          <span>Completed cohorts</span>
-          <strong>{summary.completedCohorts}</strong>
-          <small>Marked as completed</small>
-        </article>
-
-        <article className="county-cohort-summary__card">
-          <span>Paused cohorts</span>
-          <strong>{summary.pausedCohorts}</strong>
-          <small>Temporarily inactive</small>
-        </article>
-
-        <article className="county-cohort-summary__card">
-          <span>Assigned mentees</span>
-          <strong>{summary.totalMentees}</strong>
-          <small>Across all cohorts</small>
-        </article>
-      </section>
-
-      {/* Cohort directory */}
-      <section className="county-cohorts__directory">
-        <div className="county-cohorts__directory-header">
-          <div>
-            <h2>Cohort directory</h2>
-
-            <p>
-              Cohort assignments and competency progress
-              across participating facilities.
-            </p>
-          </div>
-
-          <span className="county-cohorts__result-count">
-            {filteredCohorts.length}{' '}
-            {filteredCohorts.length === 1
-              ? 'cohort'
-              : 'cohorts'}
-          </span>
-        </div>
-
-        <div className="county-cohort-filters">
-          <div className="county-cohort-filters__search">
-            <label htmlFor="county-cohort-search">
-              Search cohorts
-            </label>
-
-            <input
-              id="county-cohort-search"
-              type="search"
-              placeholder="Search cohort, facility or Mentor..."
-              value={search}
-              onChange={(event) =>
-                setSearch(event.target.value)
-              }
-            />
-          </div>
-
-          <div className="county-cohort-filters__field">
-            <label htmlFor="county-cohort-status">
-              Status
-            </label>
-
-            <select
-              id="county-cohort-status"
-              value={status}
-              onChange={(event) =>
-                setStatus(
-                  event.target.value as CohortStatusFilter,
-                )
-              }
-            >
-              <option value="All">All statuses</option>
-              <option value="Active">Active</option>
-              <option value="Completed">Completed</option>
-              <option value="Paused">Paused</option>
-            </select>
-          </div>
-
-          <div className="county-cohort-filters__field">
-            <label htmlFor="county-cohort-facility">
-              Facility
-            </label>
-
-            <select
-              id="county-cohort-facility"
-              value={facility}
-              onChange={(event) =>
-                setFacility(event.target.value)
-              }
-            >
-              <option value="All">All facilities</option>
-
-              {facilities.map((facilityName) => (
-                <option
-                  key={facilityName}
-                  value={facilityName}
-                >
-                  {facilityName}
-                </option>
-              ))}
-            </select>
-          </div>
-        </div>
-
-        <div className="county-cohort-table-wrapper">
-          <table className="county-cohort-table">
-            <thead>
-              <tr>
-                <th scope="col">Cohort</th>
-                <th scope="col">Facility</th>
-                <th scope="col">Assigned Mentor</th>
-                <th scope="col">Mentees</th>
-                <th scope="col">Competency progress</th>
-                <th scope="col">Status</th>
-                <th scope="col">Start date</th>
-                <th scope="col">Action</th>
-              </tr>
-            </thead>
-
-            <tbody>
-              {filteredCohorts.map((cohort) => (
-                <tr key={cohort.id}>
-                  <td>
-                    <strong className="county-cohort-table__name">
-                      {cohort.name}
-                    </strong>
-
-                    <span className="county-cohort-table__id">
-                      {cohort.id}
-                    </span>
-                  </td>
-
-                  <td>{cohort.facilityName}</td>
-
-                  <td>
-                    {cohort.mentorName ?? (
-                      <span className="county-cohort-table__unassigned">
-                        Not assigned
-                      </span>
-                    )}
-                  </td>
-
-                  <td>{cohort.menteesCount}</td>
-
-                  <td>
-                    <div className="county-cohort-table__progress">
-                      <div className="county-cohort-table__progress-track">
-                        <div
-                          className="county-cohort-table__progress-fill"
-                          style={{
-                            width: `${cohort.progress}%`,
-                          }}
-                        />
-                      </div>
-
-                      <span>{cohort.progress}%</span>
-                    </div>
-                  </td>
-
-                  <td>
-                    <span
-                      className={`county-cohort-status county-cohort-status--${cohort.status.toLowerCase()}`}
-                    >
-                      {cohort.status}
-                    </span>
-                  </td>
-
-                  <td>{formatDate(cohort.startDate)}</td>
-
-                  <td>
-                    <button
-                      type="button"
-                      className="county-cohort-table__view"
-                      onClick={() =>
-                        setSelectedCohort(cohort)
-                      }
-                    >
-                      View details
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-
-          {filteredCohorts.length === 0 && (
-            <div className="county-cohort-table__empty">
-              <strong>No cohorts found</strong>
-
-              <p>
-                Try changing your search or filter criteria.
-              </p>
-            </div>
-          )}
-        </div>
-      </section>
-
-      {/* Selected cohort details */}
-      {selectedCohort && (
+      {loading && (
         <section
-          className="county-cohort-details"
-          aria-labelledby="county-cohort-details-heading"
+          className="county-cohorts__directory"
+          aria-live="polite"
         >
-          <div className="county-cohort-details__header">
+          <div className="county-cohorts__directory-header">
             <div>
-              <span className="county-cohorts__eyebrow">
-                COHORT OVERVIEW
-              </span>
-
-              <h2 id="county-cohort-details-heading">
-                {selectedCohort.name}
-              </h2>
-
-              <p>{selectedCohort.facilityName}</p>
+              <h2>County cohort summary</h2>
+              <p>Loading the latest county report...</p>
             </div>
-
-            <button
-              type="button"
-              className="county-cohort-details__close"
-              onClick={handleCloseDetails}
-            >
-              Close details
-            </button>
-          </div>
-
-          <p className="county-cohort-details__description">
-            {selectedCohort.description ||
-              'No cohort description has been provided.'}
-          </p>
-
-          <div className="county-cohort-details__assignment">
-            <div>
-              <span>Assigned Mentor</span>
-
-              <strong>
-                {selectedCohort.mentorName ?? 'Not assigned'}
-              </strong>
-            </div>
-
-            <div>
-              <span>Facility</span>
-
-              <strong>
-                {selectedCohort.facilityName}
-              </strong>
-            </div>
-
-            <div>
-              <span>Cohort status</span>
-
-              <strong>{selectedCohort.status}</strong>
-            </div>
-          </div>
-
-          <div className="county-cohort-details__section">
-            <h3>Mentee competency overview</h3>
-
-            <div className="county-cohort-details__stats">
-              <div>
-                <span>Assigned mentees</span>
-                <strong>{selectedCohort.menteesCount}</strong>
-              </div>
-
-              <div>
-                <span>Competent</span>
-                <strong>{selectedCohort.completedCount}</strong>
-              </div>
-
-              <div>
-                <span>In progress</span>
-                <strong>{selectedCohort.inProgressCount}</strong>
-              </div>
-
-              <div>
-                <span>Needs support</span>
-                <strong>{selectedCohort.needsSupportCount}</strong>
-              </div>
-            </div>
-
-            <div className="county-cohort-details__overall-progress">
-              <div>
-                <span>Competency achievement</span>
-                <strong>{selectedCohort.progress}%</strong>
-              </div>
-
-              <div className="county-cohort-details__progress-track">
-                <div
-                  className="county-cohort-details__progress-fill"
-                  style={{
-                    width: `${selectedCohort.progress}%`,
-                  }}
-                />
-              </div>
-            </div>
-          </div>
-
-          <div className="county-cohort-details__section">
-            <h3>Training schedule</h3>
-
-            <div className="county-cohort-details__dates">
-              <div>
-                <span>Start date</span>
-                <strong>
-                  {formatDate(selectedCohort.startDate)}
-                </strong>
-              </div>
-
-              <div>
-                <span>Expected end date</span>
-                <strong>
-                  {formatDate(selectedCohort.endDate)}
-                </strong>
-              </div>
-
-              <div>
-                <span>Next scheduled session</span>
-                <strong>
-                  {formatDate(selectedCohort.nextSession)}
-                </strong>
-              </div>
-            </div>
-          </div>
-
-          <div className="county-cohort-details__section">
-            <h3>Training modules</h3>
-
-            {selectedCohort.trainingModules.length > 0 ? (
-              <ul className="county-cohort-details__modules">
-                {selectedCohort.trainingModules.map(
-                  (module, index) => (
-                    <li key={`${module}-${index}`}>
-                      {module}
-                    </li>
-                  ),
-                )}
-              </ul>
-            ) : (
-              <p className="county-cohort-details__empty">
-                No learning plan modules are currently linked
-                to this cohort.
-              </p>
-            )}
           </div>
         </section>
+      )}
+
+      {loadError && (
+        <div>
+          <InlineNotification
+            kind="error"
+            lowContrast
+            hideCloseButton
+            title="Unable to load cohort summary"
+            subtitle={loadError}
+          />
+
+          <Button
+            kind="tertiary"
+            size="sm"
+            onClick={() => setReloadKey((value) => value + 1)}
+          >
+            Retry
+          </Button>
+        </div>
+      )}
+
+      {summary && (
+        <>
+          <section
+            className="county-cohort-summary"
+            aria-label="County cohort summary"
+          >
+            {summaryCards.map((card) => (
+              <article
+                className="county-cohort-summary__card"
+                key={card.label}
+              >
+                <span>{card.label}</span>
+                <strong>{formatNumber(card.value)}</strong>
+                <small>{card.description}</small>
+              </article>
+            ))}
+          </section>
+
+          <section
+            className="county-cohorts__directory"
+            aria-labelledby="county-cohorts-directory-heading"
+          >
+            <div className="county-cohorts__directory-header">
+              <div>
+                <h2 id="county-cohorts-directory-heading">
+                  Cohort directory
+                </h2>
+
+                <p>
+                  County cohort reporting summary and training coverage.
+                </p>
+              </div>
+
+              <Button
+                kind="tertiary"
+                size="sm"
+                onClick={() => setReloadKey((value) => value + 1)}
+              >
+                Refresh report
+              </Button>
+            </div>
+
+            <div className="county-cohort-summary">
+              <article className="county-cohort-summary__card">
+                <span>Average progress</span>
+                <strong>
+                  {formatPercentage(
+                    summary.averageProgressPercentage,
+                  )}
+                </strong>
+                <small>Reported county cohort progress</small>
+              </article>
+
+              <article className="county-cohort-summary__card">
+                <span>Active facilities</span>
+                <strong>
+                  {formatNumber(summary.activeFacilities)}
+                </strong>
+                <small>Facilities marked active in the report</small>
+              </article>
+
+              <article className="county-cohort-summary__card">
+                <span>Active mentees</span>
+                <strong>
+                  {formatNumber(summary.activeMentees)}
+                </strong>
+                <small>Active mentees in county cohort reporting</small>
+              </article>
+
+              <article className="county-cohort-summary__card">
+                <span>Assessment attempts</span>
+                <strong>
+                  {formatNumber(summary.totalAssessmentAttempts)}
+                </strong>
+                <small>Attempts included in the report</small>
+              </article>
+
+              <article className="county-cohort-summary__card">
+                <span>Passed attempts</span>
+                <strong>
+                  {formatNumber(summary.passedAttempts)}
+                </strong>
+                <small>
+                  {formatNumber(summary.failedAttempts)} failed attempts
+                </small>
+              </article>
+            </div>
+
+            <div
+              className="county-cohort-table__empty"
+              role="status"
+              aria-live="polite"
+            >
+              <strong>
+                Cohort records are not yet available in this view
+              </strong>
+
+              <p>
+                The county report provides the summary above, but
+                the backend does not currently expose a
+                county-scoped cohort directory or review endpoint.
+              </p>
+
+              <p>
+                Individual cohort details, mentor assignments,
+                membership lists, and review actions will appear
+                once the authorized county cohort API is available.
+              </p>
+            </div>
+          </section>
+        </>
       )}
     </div>
   )

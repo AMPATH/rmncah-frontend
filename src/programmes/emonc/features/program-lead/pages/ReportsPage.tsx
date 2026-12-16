@@ -182,17 +182,10 @@ function TrendPanel({
 
 function ReportsPage({
   title,
-  user,
 }: {
   title: string
   user: AuthUser | null
 }) {
-  const assignmentId =
-    user?.places?.find((place) =>
-      place.roles.some(
-        (role) => role.code === 'PROGRAM_LEAD' && role.module === 'EMONC',
-      ),
-    )?.organizationAssignmentId ?? null
 
   const [activeTab, setActiveTab] = useState<ReportTab>('performance')
 
@@ -219,32 +212,14 @@ function ReportsPage({
   const [refreshKey, setRefreshKey] = useState(0)
 
   const loadReports = useCallback(async () => {
-    if (!assignmentId) {
-      setDashboard(null)
-      setCounties([])
-      setModules([])
-      setInsights(null)
-
-      setErrors({
-        performance:
-          'No EmONC Program Lead organization assignment was found for your account. Reports cannot be loaded.',
-        insights:
-          'No EmONC Program Lead organization assignment was found for your account. Reports cannot be loaded.',
-      })
-
-      setLoadingPerformance(false)
-      setLoadingInsights(false)
-      return
-    }
-
     setLoadingPerformance(true)
     setLoadingInsights(true)
     setErrors({ performance: null, insights: null })
 
     const performanceResults = await Promise.allSettled([
-      getProgramLeadReportDashboard(assignmentId),
-      getProgramLeadCountyReport(assignmentId),
-      getProgramLeadModuleReport(assignmentId),
+      getProgramLeadReportDashboard(),
+      getProgramLeadCountyReport(),
+      getProgramLeadModuleReport(),
     ])
 
     const [dashboardResult, countiesResult, modulesResult] =
@@ -283,7 +258,6 @@ function ReportsPage({
 
     try {
       const result = await getProgramLeadFeedbackChallengesReport(
-        assignmentId,
         appliedFilters,
       )
       setInsights(result)
@@ -296,7 +270,7 @@ function ReportsPage({
     } finally {
       setLoadingInsights(false)
     }
-  }, [assignmentId, appliedFilters])
+  }, [appliedFilters])
 
   useEffect(() => {
     void loadReports()
@@ -325,13 +299,6 @@ function ReportsPage({
   }
 
   const handleExport = async (format: ExportFormat) => {
-    if (!assignmentId) {
-      setExportError(
-        'No EmONC Program Lead organization assignment was found. The report cannot be exported.',
-      )
-      return
-    }
-
     setExporting(format)
     setExportError(null)
 
@@ -342,7 +309,6 @@ function ReportsPage({
       const result = await downloadProgramLeadReport(
         reportType,
         format,
-        assignmentId,
         appliedFilters,
       )
 
@@ -398,11 +364,7 @@ function ReportsPage({
             kind="tertiary"
             size="md"
             onClick={() => setRefreshKey((value) => value + 1)}
-            disabled={
-              loadingPerformance ||
-              loadingInsights ||
-              !assignmentId
-            }
+            disabled={loadingPerformance || loadingInsights}
           >
             Refresh
           </Button>
@@ -410,7 +372,7 @@ function ReportsPage({
             kind="primary"
             size="md"
             onClick={() => void handleExport('pdf')}
-            disabled={exporting !== null || !assignmentId}
+            disabled={exporting !== null}
           >
             {exporting === 'pdf' ? 'Preparing PDF…' : 'Export PDF'}
           </Button>
@@ -418,7 +380,7 @@ function ReportsPage({
             kind="secondary"
             size="md"
             onClick={() => void handleExport('xlsx')}
-            disabled={exporting !== null || !assignmentId}
+            disabled={exporting !== null}
           >
             {exporting === 'xlsx' ? 'Preparing Excel…' : 'Export Excel'}
           </Button>

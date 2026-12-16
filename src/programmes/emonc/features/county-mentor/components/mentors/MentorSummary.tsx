@@ -1,16 +1,18 @@
 
 import {
   UserMultiple,
-  UserFollow,
-  User,
   Group,
+  UserFollow,
   Activity,
+  CheckmarkFilled,
 } from '@carbon/icons-react'
 
-import type { MentorDirectoryRecord } from '../../services/mentor-management.service.ts'
+import type {
+  CountyMentorRecord,
+} from '../../services/county-mentors.api.ts'
 
 interface MentorSummaryProps {
-  mentors: MentorDirectoryRecord[]
+  mentors: CountyMentorRecord[]
 }
 
 export default function MentorSummary({
@@ -18,53 +20,55 @@ export default function MentorSummary({
 }: MentorSummaryProps) {
   const totalMentors = mentors.length
 
-  const activeMentors = mentors.filter(
-    (mentor) => mentor.status === 'Active',
-  ).length
+  const totalActiveCohorts = mentors.reduce(
+    (total, mentor) => total + mentor.activeCohorts,
+    0,
+  )
 
-  const inactiveMentors = mentors.filter(
-    (mentor) => mentor.status === 'Inactive',
-  ).length
-
-  const totalCohorts = mentors.reduce(
-    (total, mentor) => total + mentor.cohortsAssigned,
+  const totalCompletedCohorts = mentors.reduce(
+    (total, mentor) => total + mentor.completedCohorts,
     0,
   )
 
   const totalMentees = mentors.reduce(
-    (total, mentor) => total + mentor.menteesAssigned,
+    (total, mentor) => total + mentor.totalMentees,
+    0,
+  )
+
+  const totalAssessmentAttempts = mentors.reduce(
+    (total, mentor) => total + mentor.totalAssessmentAttempts,
     0,
   )
 
   const summaryItems = [
     {
-      label: 'Total mentors',
+      label: 'Mentors represented',
       value: totalMentors,
-      description: 'Registered in the programme',
+      description: 'Mentors linked to county cohorts',
       icon: UserMultiple,
     },
     {
-      label: 'Active mentors',
-      value: activeMentors,
-      description: 'Currently active',
-      icon: UserFollow,
-    },
-    {
-      label: 'Inactive mentors',
-      value: inactiveMentors,
-      description: 'Currently inactive',
-      icon: User,
-    },
-    {
-      label: 'Assigned cohorts',
-      value: totalCohorts,
-      description: 'Across all mentors',
+      label: 'Active cohorts',
+      value: totalActiveCohorts,
+      description: 'Currently active assignments',
       icon: Group,
     },
     {
-      label: 'Assigned mentees',
+      label: 'Completed cohorts',
+      value: totalCompletedCohorts,
+      description: 'Completed assignments',
+      icon: CheckmarkFilled,
+    },
+    {
+      label: 'Mentees assigned',
       value: totalMentees,
-      description: 'Across all mentors',
+      description: 'Across represented mentors',
+      icon: UserFollow,
+    },
+    {
+      label: 'Assessment attempts',
+      value: totalAssessmentAttempts,
+      description: 'Recorded assessment attempts',
       icon: Activity,
     },
   ]
@@ -85,9 +89,7 @@ export default function MentorSummary({
 
             <div className="county-mentor-summary__content">
               <span>{item.label}</span>
-
-              <strong>{item.value}</strong>
-
+              <strong>{item.value.toLocaleString()}</strong>
               <small>{item.description}</small>
             </div>
           </article>

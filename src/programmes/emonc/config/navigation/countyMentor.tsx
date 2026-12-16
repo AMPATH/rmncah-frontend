@@ -5,7 +5,7 @@ import {
   Events,
   Hospital,
   Chat,
-  Certificate,
+
   ChartLine,
 } from '@carbon/icons-react'
 
@@ -47,11 +47,6 @@ export const countyMentorNavigation: RoleNavigation = {
           label: 'Feedback & challenges',
           path: '/county-mentor/feedback',
           icon: <Chat size={20} />,
-        },
-        {
-          label: 'Certification',
-          path: '/county-mentor/certification',
-          icon: <Certificate size={20} />,
         },
         {
           label: 'Reports',

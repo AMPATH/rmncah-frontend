@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react'
+
+import { useEffect, useMemo, useState } from 'react'
 
 import {
   Button,
@@ -8,35 +9,25 @@ import {
   SelectItem,
   Tag,
   TextArea,
-  TextInput,
 } from '@carbon/react'
 
 import {
-  Add,
   ArrowLeft,
   CheckmarkFilled,
   Chat,
   Send,
 } from '@carbon/icons-react'
 
-import {
-  cohortRepository,
-  facilityRepository,
-} from '../../../data/repositories'
+import { countyFeedbackApi } from '../services/county-feedback.api'
+import { countyChallengesApi } from '../services/county-challenges.api'
 
 import type {
-  Feedback,
-} from '../../../data/models'
-
-import {
-  feedbackService,
-} from '../services/feedback.service.ts'
-
-import type {
-  FeedbackFormData,
-  FeedbackRecord,
-  FeedbackResponseFormData,
-} from '../types/feedback.types.ts'
+  CountyChallengePriority,
+  CountyChallengeRecord,
+  CountyChallengeStatus,
+  CountyFeedbackRecord,
+  CountyFeedbackStatus,
+} from '../types/feedback.types'
 
 import '../styles/county-mentor-feedback.scss'
 
@@ -44,28 +35,66 @@ interface FeedbackPageProps {
   title: string
 }
 
-const emptyFeedbackForm: FeedbackFormData = {
-  subject: '',
-  message: '',
-  recordType: 'Feedback',
-  category: 'General',
-  direction: 'Sent',
-  priority: 'Medium',
-  senderName: 'County Mentor',
-  senderRole: 'County Mentor',
-  recipientName: '',
-  recipientRole: 'Mentor',
-  facilityId: '',
-  cohortId: '',
-  followUp: '',
-  dueDate: '',
+type ReviewTarget =
+  | { type: 'Feedback'; id: string }
+  | { type: 'Challenge'; id: string }
+
+const feedbackStatuses: CountyFeedbackStatus[] = [
+  'SUBMITTED',
+  'UNDER_REVIEW',
+  'RESPONDED',
+  'CLOSED',
+]
+
+const challengeStatuses: CountyChallengeStatus[] = [
+  'REPORTED',
+  'UNDER_REVIEW',
+  'ACKNOWLEDGED',
+  'IN_PROGRESS',
+  'RESOLVED',
+  'CLOSED',
+  'REJECTED',
+]
+
+const challengePriorities: CountyChallengePriority[] = [
+  'LOW',
+  'MEDIUM',
+  'HIGH',
+  'CRITICAL',
+]
+
+const challengeTransitions: Record<
+  CountyChallengeStatus,
+  CountyChallengeStatus[]
+> = {
+  REPORTED: ['UNDER_REVIEW', 'REJECTED'],
+  UNDER_REVIEW: ['ACKNOWLEDGED', 'REJECTED'],
+  ACKNOWLEDGED: ['IN_PROGRESS', 'REJECTED'],
+  IN_PROGRESS: ['RESOLVED'],
+  RESOLVED: ['CLOSED', 'IN_PROGRESS'],
+  CLOSED: [],
+  REJECTED: [],
 }
 
-const emptyResponseForm: FeedbackResponseFormData = {
-  responderName: 'County Mentor',
-  responderRole: 'County Mentor',
-  message: '',
-}
+const feedbackCategories = [
+  'TRAINING',
+  'MENTORSHIP',
+  'LEARNING_MATERIALS',
+  'FACILITY',
+  'ORGANIZATION',
+  'GENERAL',
+]
+
+const challengeCategories = [
+  'TRAINING',
+  'MENTORSHIP',
+  'LEARNING_MATERIALS',
+  'FACILITY',
+  'EQUIPMENT',
+  'ORGANIZATION',
+  'TECHNICAL',
+  'OTHER',
+]
 
 function formatDate(value: string | null | undefined): string {
   if (!value) return 'Not specified'
@@ -83,583 +112,505 @@ function formatDate(value: string | null | undefined): string {
   }).format(date)
 }
 
-function statusTag(status: Feedback['status']) {
-  const type =
-    status === 'Resolved'
-      ? 'green'
-      : status === 'In Progress'
-        ? 'blue'
-        : 'warm-gray'
-
-  return <Tag type={type}>{status}</Tag>
+function formatLabel(value: string): string {
+  return value
+    .toLowerCase()
+    .split('_')
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+    .join(' ')
 }
 
-function priorityTag(priority: Feedback['priority']) {
+function getUserName(
+  user: { firstName: string; lastName: string } | null | undefined,
+): string {
+  if (!user) return 'Not available'
+
+  return `${user.firstName} ${user.lastName}`.trim() || 'Not available'
+}
+
+function statusTag(status: string) {
   const type =
-    priority === 'Urgent'
+    status === 'CLOSED' ||
+    status === 'RESOLVED' ||
+    status === 'RESPONDED'
+      ? 'green'
+      : status === 'IN_PROGRESS' ||
+          status === 'UNDER_REVIEW' ||
+          status === 'ACKNOWLEDGED'
+        ? 'blue'
+        : status === 'REJECTED'
+          ? 'red'
+          : 'warm-gray'
+
+  return <Tag type={type}>{formatLabel(status)}</Tag>
+}
+
+function priorityTag(priority: CountyChallengePriority) {
+  const type =
+    priority === 'CRITICAL'
       ? 'red'
-      : priority === 'High'
+      : priority === 'HIGH'
         ? 'magenta'
-        : priority === 'Medium'
+        : priority === 'MEDIUM'
           ? 'blue'
           : 'gray'
 
-  return <Tag type={type}>{priority}</Tag>
+  return <Tag type={type}>{formatLabel(priority)}</Tag>
 }
 
-function directionTag(direction: Feedback['direction']) {
-  return (
-    <Tag type={direction === 'Received' ? 'blue' : 'teal'}>
-      {direction}
-    </Tag>
-  )
+function getFeedbackStatusOptions(
+  status: CountyFeedbackStatus,
+): CountyFeedbackStatus[] {
+  if (status === 'SUBMITTED') return ['UNDER_REVIEW']
+  if (status === 'UNDER_REVIEW') return ['RESPONDED']
+  return []
 }
 
 function FeedbackPage({ title }: FeedbackPageProps) {
-  const [, setRefreshKey] = useState(0)
+  const [feedbackRecords, setFeedbackRecords] = useState<
+    CountyFeedbackRecord[]
+  >([])
+
+  const [challengeRecords, setChallengeRecords] = useState<
+    CountyChallengeRecord[]
+  >([])
+
+  const [loading, setLoading] = useState(true)
+  const [feedbackError, setFeedbackError] = useState('')
+  const [challengeError, setChallengeError] = useState('')
+  const [refreshKey, setRefreshKey] = useState(0)
 
   const [search, setSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState('All')
   const [typeFilter, setTypeFilter] = useState('All')
   const [priorityFilter, setPriorityFilter] = useState('All')
   const [categoryFilter, setCategoryFilter] = useState('All')
-  const [directionFilter, setDirectionFilter] = useState('All')
 
-  const [selectedFeedbackId, setSelectedFeedbackId] =
-    useState<string | null>(null)
+  const [selectedRecord, setSelectedRecord] =
+    useState<ReviewTarget | null>(null)
 
-  const [feedbackModalOpen, setFeedbackModalOpen] =
-    useState(false)
+  const [reviewTarget, setReviewTarget] =
+    useState<ReviewTarget | null>(null)
 
-  const [responseModalOpen, setResponseModalOpen] =
-    useState(false)
+  const [reviewModalOpen, setReviewModalOpen] = useState(false)
+  const [closeModalOpen, setCloseModalOpen] = useState(false)
+  const [closeFeedbackId, setCloseFeedbackId] = useState<string | null>(null)
 
-  const [resolveModalOpen, setResolveModalOpen] =
-    useState(false)
+  const [reviewStatus, setReviewStatus] = useState('')
+  const [reviewPriority, setReviewPriority] =
+    useState<CountyChallengePriority>('MEDIUM')
+  const [reviewNotes, setReviewNotes] = useState('')
+  const [reviewResponse, setReviewResponse] = useState('')
+  const [resolutionSummary, setResolutionSummary] = useState('')
+  const [actionError, setActionError] = useState('')
+  const [saving, setSaving] = useState(false)
 
-  const [feedbackForm, setFeedbackForm] =
-    useState<FeedbackFormData>(emptyFeedbackForm)
+  useEffect(() => {
+    let active = true
 
-  const [responseForm, setResponseForm] =
-    useState<FeedbackResponseFormData>(emptyResponseForm)
+    void Promise.allSettled([
+      countyFeedbackApi.getAll(),
+      countyChallengesApi.getAll(),
+    ]).then(([feedbackResult, challengeResult]) => {
+      if (!active) return
 
-  const [resolutionNotes, setResolutionNotes] = useState('')
+      if (feedbackResult.status === 'fulfilled') {
+        setFeedbackRecords(feedbackResult.value)
+        setFeedbackError('')
+      } else {
+        setFeedbackError(
+          feedbackResult.reason instanceof Error
+            ? feedbackResult.reason.message
+            : 'Unable to load county feedback.',
+        )
+      }
 
-  const [formError, setFormError] = useState('')
-  const [responseError, setResponseError] = useState('')
-  const [resolutionError, setResolutionError] = useState('')
+      if (challengeResult.status === 'fulfilled') {
+        setChallengeRecords(challengeResult.value)
+        setChallengeError('')
+      } else {
+        setChallengeError(
+          challengeResult.reason instanceof Error
+            ? challengeResult.reason.message
+            : 'Unable to load county challenges.',
+        )
+      }
 
-  const facilities = facilityRepository.getAll()
+      setLoading(false)
+    })
 
-  const cohorts = cohortRepository.getAll()
-
-  const feedbackRecords = feedbackService.getAll()
-
-  const summary = feedbackService.getSummary()
+    return () => {
+      active = false
+    }
+  }, [refreshKey])
 
   const filteredFeedback = useMemo(() => {
     const searchTerm = search.toLowerCase().trim()
 
-    return feedbackRecords.filter((feedback) => {
-      const matchesSearch =
-        feedback.subject.toLowerCase().includes(searchTerm) ||
-        feedback.message.toLowerCase().includes(searchTerm) ||
-        feedback.senderName.toLowerCase().includes(searchTerm) ||
-        feedback.recipientName.toLowerCase().includes(searchTerm) ||
-        feedback.category.toLowerCase().includes(searchTerm)
+    const feedbackItems = feedbackRecords
+      .filter((record) => {
+        const matchesSearch =
+          !searchTerm ||
+          record.subject.toLowerCase().includes(searchTerm) ||
+          record.description.toLowerCase().includes(searchTerm) ||
+          getUserName(record.submittedBy).toLowerCase().includes(searchTerm) ||
+          record.category.toLowerCase().includes(searchTerm)
 
-      const matchesStatus =
-        statusFilter === 'All' ||
-        feedback.status === statusFilter
+        const matchesStatus =
+          statusFilter === 'All' || record.status === statusFilter
 
-      const matchesType =
-        typeFilter === 'All' ||
-        feedback.recordType === typeFilter
+        const matchesType = typeFilter === 'All' || typeFilter === 'Feedback'
 
-      const matchesPriority =
-        priorityFilter === 'All' ||
-        feedback.priority === priorityFilter
+        const matchesCategory =
+          categoryFilter === 'All' || record.category === categoryFilter
 
-      const matchesCategory =
-        categoryFilter === 'All' ||
-        feedback.category === categoryFilter
+        return (
+          matchesSearch &&
+          matchesStatus &&
+          matchesType &&
+          matchesCategory
+        )
+      })
+      .map((record) => ({
+        type: 'Feedback' as const,
+        record,
+      }))
 
-      const matchesDirection =
-        directionFilter === 'All' ||
-        feedback.direction === directionFilter
+    const challengeItems = challengeRecords
+      .filter((record) => {
+        const matchesSearch =
+          !searchTerm ||
+          record.title.toLowerCase().includes(searchTerm) ||
+          record.description.toLowerCase().includes(searchTerm) ||
+          getUserName(record.reportedBy).toLowerCase().includes(searchTerm) ||
+          record.category.toLowerCase().includes(searchTerm) ||
+          record.facility.name.toLowerCase().includes(searchTerm)
 
-      return (
-        matchesSearch &&
-        matchesStatus &&
-        matchesType &&
-        matchesPriority &&
-        matchesCategory &&
-        matchesDirection
-      )
-    })
+        const matchesStatus =
+          statusFilter === 'All' || record.status === statusFilter
+
+        const matchesType =
+          typeFilter === 'All' || typeFilter === 'Challenge'
+
+        const matchesPriority =
+          priorityFilter === 'All' || record.priority === priorityFilter
+
+        const matchesCategory =
+          categoryFilter === 'All' || record.category === categoryFilter
+
+        return (
+          matchesSearch &&
+          matchesStatus &&
+          matchesType &&
+          matchesPriority &&
+          matchesCategory
+        )
+      })
+      .map((record) => ({
+        type: 'Challenge' as const,
+        record,
+      }))
+
+    return [...feedbackItems, ...challengeItems].sort(
+      (a, b) =>
+        new Date(b.record.updatedAt).getTime() -
+        new Date(a.record.updatedAt).getTime(),
+    )
   }, [
     feedbackRecords,
+    challengeRecords,
     search,
     statusFilter,
     typeFilter,
     priorityFilter,
     categoryFilter,
-    directionFilter,
   ])
 
-  const selectedFeedback = useMemo(
-    () =>
-      selectedFeedbackId
-        ? feedbackRecords.find(
-            (feedback) => feedback.id === selectedFeedbackId,
-          ) ?? null
-        : null,
-    [feedbackRecords, selectedFeedbackId],
-  )
+  const summary = useMemo(() => {
+    const pendingFeedback = feedbackRecords.filter(
+      (record) => record.status === 'SUBMITTED',
+    ).length
 
-  function refresh() {
-    setRefreshKey((current) => current + 1)
+    const pendingChallenges = challengeRecords.filter(
+      (record) => record.status === 'REPORTED',
+    ).length
+
+    const inProgressChallenges = challengeRecords.filter((record) =>
+      ['UNDER_REVIEW', 'ACKNOWLEDGED', 'IN_PROGRESS'].includes(record.status),
+    ).length
+
+    const resolvedFeedback = feedbackRecords.filter((record) =>
+      ['RESPONDED', 'CLOSED'].includes(record.status),
+    ).length
+
+    const resolvedChallenges = challengeRecords.filter((record) =>
+      ['RESOLVED', 'CLOSED'].includes(record.status),
+    ).length
+
+    return {
+      total: feedbackRecords.length + challengeRecords.length,
+      challenges: challengeRecords.length,
+      pending: pendingFeedback + pendingChallenges,
+      inProgress: inProgressChallenges,
+      resolved: resolvedFeedback + resolvedChallenges,
+      urgent: challengeRecords.filter(
+        (record) => record.priority === 'CRITICAL',
+      ).length,
+    }
+  }, [feedbackRecords, challengeRecords])
+
+  const selectedFeedback =
+    selectedRecord?.type === 'Feedback'
+      ? feedbackRecords.find((record) => record.id === selectedRecord.id) ?? null
+      : null
+
+  const selectedChallenge =
+    selectedRecord?.type === 'Challenge'
+      ? challengeRecords.find((record) => record.id === selectedRecord.id) ?? null
+      : null
+
+  function openFeedbackReview(record: CountyFeedbackRecord) {
+    const options = getFeedbackStatusOptions(record.status)
+
+    if (options.length === 0) return
+
+    setReviewTarget({ type: 'Feedback', id: record.id })
+    setReviewStatus(options[0])
+    setReviewResponse('')
+    setReviewNotes('')
+    setResolutionSummary('')
+    setActionError('')
+    setReviewModalOpen(true)
   }
 
-  function openCreateFeedback() {
-    setFeedbackForm({
-      ...emptyFeedbackForm,
-      senderName: 'County Mentor',
-      senderRole: 'County Mentor',
-    })
+  function openChallengeReview(record: CountyChallengeRecord) {
+    const options = challengeTransitions[record.status]
 
-    setFormError('')
-    setFeedbackModalOpen(true)
+    if (options.length === 0) return
+
+    setReviewTarget({ type: 'Challenge', id: record.id })
+    setReviewStatus(options[0])
+    setReviewPriority(record.priority)
+    setReviewNotes(record.reviewNotes ?? '')
+    setResolutionSummary(record.resolutionSummary ?? '')
+    setReviewResponse('')
+    setActionError('')
+    setReviewModalOpen(true)
   }
 
-  function closeFeedbackModal() {
-    setFeedbackModalOpen(false)
-    setFeedbackForm(emptyFeedbackForm)
-    setFormError('')
+  function openCloseFeedback(record: CountyFeedbackRecord) {
+    setCloseFeedbackId(record.id)
+    setActionError('')
+    setCloseModalOpen(true)
   }
 
-  function handleSaveFeedback() {
+  function closeReviewModal() {
+    if (saving) return
+
+    setReviewModalOpen(false)
+    setReviewTarget(null)
+    setActionError('')
+  }
+
+  async function handleSubmitReview() {
+    if (!reviewTarget || !reviewStatus) return
+
     if (
-      !feedbackForm.subject.trim() ||
-      !feedbackForm.message.trim() ||
-      !feedbackForm.recipientName.trim()
+      reviewTarget.type === 'Feedback' &&
+      reviewStatus === 'RESPONDED' &&
+      !reviewResponse.trim()
     ) {
-      setFormError(
-        'Enter a subject, message and recipient name.',
+      setActionError('Enter a response before marking feedback as responded.')
+      return
+    }
+
+    if (
+      reviewTarget.type === 'Challenge' &&
+      reviewStatus === 'RESOLVED' &&
+      !resolutionSummary.trim()
+    ) {
+      setActionError(
+        'Enter a resolution summary before marking the challenge as resolved.',
       )
       return
     }
 
-    try {
-      feedbackService.create({
-        ...feedbackForm,
-        direction: 'Sent',
-      })
-
-      closeFeedbackModal()
-      refresh()
-    } catch (error) {
-      setFormError(
-        error instanceof Error
-          ? error.message
-          : 'Unable to create the record.',
-      )
-    }
-  }
-
-  function openResponseModal() {
-    setResponseForm(emptyResponseForm)
-    setResponseError('')
-    setResponseModalOpen(true)
-  }
-
-  function closeResponseModal() {
-    setResponseModalOpen(false)
-    setResponseForm(emptyResponseForm)
-    setResponseError('')
-  }
-
-  function handleAddResponse() {
-    if (!selectedFeedback) return
-
-    if (!responseForm.message.trim()) {
-      setResponseError('Enter a response before submitting.')
-      return
-    }
+    setSaving(true)
+    setActionError('')
 
     try {
-      feedbackService.addResponse(
-        selectedFeedback.id,
-        responseForm,
-      )
+      if (reviewTarget.type === 'Feedback') {
+        await countyFeedbackApi.review(reviewTarget.id, {
+          status: reviewStatus as 'UNDER_REVIEW' | 'RESPONDED',
+          ...(reviewStatus === 'RESPONDED'
+            ? { response: reviewResponse.trim() }
+            : {}),
+        })
+      } else {
+        await countyChallengesApi.review(reviewTarget.id, {
+          status: reviewStatus as CountyChallengeStatus,
+          priority: reviewPriority,
+          ...(reviewNotes.trim()
+            ? { reviewNotes: reviewNotes.trim() }
+            : {}),
+          ...(resolutionSummary.trim()
+            ? { resolutionSummary: resolutionSummary.trim() }
+            : {}),
+        })
+      }
 
-      closeResponseModal()
-      refresh()
+      setReviewModalOpen(false)
+      setReviewTarget(null)
+      setLoading(true)
+      setRefreshKey((current) => current + 1)
     } catch (error) {
-      setResponseError(
-        error instanceof Error
-          ? error.message
-          : 'Unable to submit the response.',
+      setActionError(
+        error instanceof Error ? error.message : 'Unable to save the review.',
       )
+    } finally {
+      setSaving(false)
     }
   }
 
-  function openResolveModal() {
-    setResolutionNotes('')
-    setResolutionError('')
-    setResolveModalOpen(true)
-  }
+  async function handleCloseFeedback() {
+    if (!closeFeedbackId) return
 
-  function closeResolveModal() {
-    setResolveModalOpen(false)
-    setResolutionNotes('')
-    setResolutionError('')
-  }
-
-  function handleResolveFeedback() {
-    if (!selectedFeedback) return
-
-    if (!resolutionNotes.trim()) {
-      setResolutionError(
-        'Add a short resolution note before closing this record.',
-      )
-      return
-    }
+    setSaving(true)
+    setActionError('')
 
     try {
-      feedbackService.updateStatus(
-        selectedFeedback.id,
-        'Resolved',
-        resolutionNotes,
-      )
-
-      closeResolveModal()
-      refresh()
+      await countyFeedbackApi.close(closeFeedbackId)
+      setCloseModalOpen(false)
+      setCloseFeedbackId(null)
+      setLoading(true)
+      setRefreshKey((current) => current + 1)
     } catch (error) {
-      setResolutionError(
-        error instanceof Error
-          ? error.message
-          : 'Unable to resolve this record.',
+      setActionError(
+        error instanceof Error ? error.message : 'Unable to close feedback.',
       )
+    } finally {
+      setSaving(false)
     }
   }
 
-  function getFacilityName(facilityId: string | null) {
-    if (!facilityId) return 'Not linked'
-
+  function renderSummary() {
     return (
-      facilities.find((facility) => facility.id === facilityId)
-        ?.name ?? 'Facility unavailable'
+      <section className="county-feedback-summary">
+        <article className="county-feedback-summary__card">
+          <span>Total records</span>
+          <strong>{summary.total}</strong>
+          <p>Feedback and challenges</p>
+        </article>
+
+        <article className="county-feedback-summary__card">
+          <span>Challenges</span>
+          <strong>{summary.challenges}</strong>
+          <p>Reported challenges</p>
+        </article>
+
+        <article className="county-feedback-summary__card">
+          <span>Pending</span>
+          <strong>{summary.pending}</strong>
+          <p>Awaiting county review</p>
+        </article>
+
+        <article className="county-feedback-summary__card">
+          <span>In progress</span>
+          <strong>{summary.inProgress}</strong>
+          <p>Challenges being addressed</p>
+        </article>
+
+        <article className="county-feedback-summary__card">
+          <span>Resolved</span>
+          <strong>{summary.resolved}</strong>
+          <p>Responded or resolved records</p>
+        </article>
+
+        <article className="county-feedback-summary__card">
+          <span>Critical</span>
+          <strong>{summary.urgent}</strong>
+          <p>Critical-priority challenges</p>
+        </article>
+      </section>
     )
   }
 
-  function getCohortName(cohortId: string | null) {
-    if (!cohortId) return 'Not linked'
-
-    return (
-      cohorts.find((cohort) => cohort.id === cohortId)
-        ?.name ?? 'Cohort unavailable'
+  function renderFilters() {
+    const categories = Array.from(
+      new Set([...feedbackCategories, ...challengeCategories]),
     )
-  }
 
-  function renderFeedbackModal() {
     return (
-      <Modal
-        open={feedbackModalOpen}
-        modalHeading="Create feedback or challenge"
-        primaryButtonText="Create record"
-        secondaryButtonText="Cancel"
-        onRequestClose={closeFeedbackModal}
-        onRequestSubmit={handleSaveFeedback}
-        size="lg"
-      >
-        <div className="county-feedback-form">
-          {formError && (
-            <p className="county-feedback-form__error">
-              {formError}
-            </p>
-          )}
+      <div className="county-feedback-filters">
+        <Search
+          id="county-feedback-search"
+          labelText="Search records"
+          placeholder="Search subject, description or person"
+          value={search}
+          onChange={(event) => setSearch(event.target.value)}
+        />
 
-          <div className="county-feedback-form__grid">
-            <Select
-              id="feedback-record-type"
-              labelText="Record type *"
-              value={feedbackForm.recordType}
-              onChange={(event) =>
-                setFeedbackForm((current) => ({
-                  ...current,
-                  recordType: event.target.value as FeedbackFormData['recordType'],
-                }))
-              }
-            >
-              <SelectItem value="Feedback" text="Feedback" />
-              <SelectItem value="Challenge" text="Challenge" />
-            </Select>
+        <Select
+          id="county-feedback-status-filter"
+          labelText="Status"
+          value={statusFilter}
+          onChange={(event) => setStatusFilter(event.target.value)}
+        >
+          <SelectItem value="All" text="All statuses" />
+          {Array.from(
+            new Set([...feedbackStatuses, ...challengeStatuses]),
+          ).map((status) => (
+            <SelectItem key={status} value={status} text={formatLabel(status)} />
+          ))}
+        </Select>
 
-            <Select
-              id="feedback-category"
-              labelText="Category *"
-              value={feedbackForm.category}
-              onChange={(event) =>
-                setFeedbackForm((current) => ({
-                  ...current,
-                  category: event.target.value as FeedbackFormData['category'],
-                }))
-              }
-            >
-              <SelectItem value="Training" text="Training" />
-              <SelectItem value="Assessment" text="Assessment" />
-              <SelectItem value="Cohort" text="Cohort" />
-              <SelectItem value="Support" text="Support" />
-              <SelectItem value="Facility" text="Facility" />
-              <SelectItem value="General" text="General" />
-            </Select>
+        <Select
+          id="county-feedback-type-filter"
+          labelText="Record type"
+          value={typeFilter}
+          onChange={(event) => setTypeFilter(event.target.value)}
+        >
+          <SelectItem value="All" text="All types" />
+          <SelectItem value="Feedback" text="Feedback" />
+          <SelectItem value="Challenge" text="Challenge" />
+        </Select>
 
-            <Select
-              id="feedback-priority"
-              labelText="Priority *"
-              value={feedbackForm.priority}
-              onChange={(event) =>
-                setFeedbackForm((current) => ({
-                  ...current,
-                  priority: event.target.value as FeedbackFormData['priority'],
-                }))
-              }
-            >
-              <SelectItem value="Low" text="Low" />
-              <SelectItem value="Medium" text="Medium" />
-              <SelectItem value="High" text="High" />
-              <SelectItem value="Urgent" text="Urgent" />
-            </Select>
-
-            <Select
-              id="feedback-recipient-role"
-              labelText="Recipient role *"
-              value={feedbackForm.recipientRole}
-              onChange={(event) =>
-                setFeedbackForm((current) => ({
-                  ...current,
-                  recipientRole: event.target.value as FeedbackFormData['recipientRole'],
-                }))
-              }
-            >
-              <SelectItem value="Program Lead" text="Program Lead" />
-              <SelectItem value="Mentor" text="Mentor" />
-              <SelectItem value="Mentee" text="Mentee" />
-              <SelectItem
-                value="County Mentor"
-                text="County Mentor"
-              />
-              <SelectItem
-                value="System Administrator"
-                text="System Administrator"
-              />
-            </Select>
-          </div>
-
-          <TextInput
-            id="feedback-subject"
-            labelText="Subject *"
-            placeholder="Enter a clear subject"
-            value={feedbackForm.subject}
-            onChange={(event) =>
-              setFeedbackForm((current) => ({
-                ...current,
-                subject: event.target.value,
-              }))
-            }
-          />
-
-          <TextArea
-            id="feedback-message"
-            labelText="Description / message *"
-            placeholder="Describe the feedback or challenge..."
-            value={feedbackForm.message}
-            onChange={(event) =>
-              setFeedbackForm((current) => ({
-                ...current,
-                message: event.target.value,
-              }))
-            }
-            rows={5}
-          />
-
-          <TextInput
-            id="feedback-recipient-name"
-            labelText="Recipient name *"
-            placeholder="Enter recipient name"
-            value={feedbackForm.recipientName}
-            onChange={(event) =>
-              setFeedbackForm((current) => ({
-                ...current,
-                recipientName: event.target.value,
-              }))
-            }
-          />
-
-          <div className="county-feedback-form__grid">
-            <Select
-              id="feedback-facility"
-              labelText="Related facility"
-              value={feedbackForm.facilityId ?? ''}
-              onChange={(event) =>
-                setFeedbackForm((current) => ({
-                  ...current,
-                  facilityId: event.target.value || null,
-                }))
-              }
-            >
-              <SelectItem value="" text="No facility selected" />
-
-              {facilities.map((facility) => (
-                <SelectItem
-                  key={facility.id}
-                  value={facility.id}
-                  text={facility.name}
-                />
-              ))}
-            </Select>
-
-            <Select
-              id="feedback-cohort"
-              labelText="Related cohort"
-              value={feedbackForm.cohortId ?? ''}
-              onChange={(event) =>
-                setFeedbackForm((current) => ({
-                  ...current,
-                  cohortId: event.target.value || null,
-                }))
-              }
-            >
-              <SelectItem value="" text="No cohort selected" />
-
-              {cohorts.map((cohort) => (
-                <SelectItem
-                  key={cohort.id}
-                  value={cohort.id}
-                  text={cohort.name}
-                />
-              ))}
-            </Select>
-
-            <TextInput
-              id="feedback-due-date"
-              type="date"
-              labelText="Target follow-up date"
-              value={feedbackForm.dueDate ?? ''}
-              onChange={(event) =>
-                setFeedbackForm((current) => ({
-                  ...current,
-                  dueDate: event.target.value || null,
-                }))
-              }
+        <Select
+          id="county-feedback-priority-filter"
+          labelText="Priority"
+          value={priorityFilter}
+          onChange={(event) => setPriorityFilter(event.target.value)}
+        >
+          <SelectItem value="All" text="All priorities" />
+          {challengePriorities.map((priority) => (
+            <SelectItem
+              key={priority}
+              value={priority}
+              text={formatLabel(priority)}
             />
-          </div>
+          ))}
+        </Select>
 
-          <TextArea
-            id="feedback-follow-up"
-            labelText="Expected follow-up / requested action"
-            placeholder="Describe the expected follow-up, if applicable..."
-            value={feedbackForm.followUp ?? ''}
-            onChange={(event) =>
-              setFeedbackForm((current) => ({
-                ...current,
-                followUp: event.target.value,
-              }))
-            }
-            rows={3}
-          />
-
-          <p className="county-feedback-form__hint">
-            This record will be created as a sent item from the
-            County Mentor workspace. It will initially have
-            Pending status.
-          </p>
-        </div>
-      </Modal>
+        <Select
+          id="county-feedback-category-filter"
+          labelText="Category"
+          value={categoryFilter}
+          onChange={(event) => setCategoryFilter(event.target.value)}
+        >
+          <SelectItem value="All" text="All categories" />
+          {categories.map((category) => (
+            <SelectItem
+              key={category}
+              value={category}
+              text={formatLabel(category)}
+            />
+          ))}
+        </Select>
+      </div>
     )
   }
 
-  function renderResponseModal() {
-    return (
-      <Modal
-        open={responseModalOpen}
-        modalHeading="Add a response"
-        primaryButtonText="Send response"
-        secondaryButtonText="Cancel"
-        onRequestClose={closeResponseModal}
-        onRequestSubmit={handleAddResponse}
-        size="md"
-      >
-        <div className="county-feedback-form">
-          {responseError && (
-            <p className="county-feedback-form__error">
-              {responseError}
-            </p>
-          )}
-
-          <TextArea
-            id="feedback-response-message"
-            labelText="Response *"
-            placeholder="Write your response..."
-            value={responseForm.message}
-            onChange={(event) =>
-              setResponseForm((current) => ({
-                ...current,
-                message: event.target.value,
-              }))
-            }
-            rows={5}
-          />
-
-          <p className="county-feedback-form__hint">
-            Your response will be added to this record's
-            conversation history.
-          </p>
-        </div>
-      </Modal>
-    )
-  }
-
-  function renderResolveModal() {
-    return (
-      <Modal
-        open={resolveModalOpen}
-        modalHeading="Resolve record"
-        primaryButtonText="Confirm resolution"
-        secondaryButtonText="Cancel"
-        onRequestClose={closeResolveModal}
-        onRequestSubmit={handleResolveFeedback}
-        size="md"
-      >
-        <div className="county-feedback-form">
-          {resolutionError && (
-            <p className="county-feedback-form__error">
-              {resolutionError}
-            </p>
-          )}
-
-          <TextArea
-            id="feedback-resolution-notes"
-            labelText="Resolution notes *"
-            placeholder="Explain how this feedback or challenge was resolved..."
-            value={resolutionNotes}
-            onChange={(event) =>
-              setResolutionNotes(event.target.value)
-            }
-            rows={5}
-          />
-
-          <p className="county-feedback-form__hint">
-            Resolving a record closes it. The resolution note
-            will be retained with the feedback record.
-          </p>
-        </div>
-      </Modal>
-    )
-  }
-
-  function renderFeedbackList() {
+  function renderRegister() {
     return (
       <>
         <header className="county-feedback__header">
@@ -671,257 +622,155 @@ function FeedbackPage({ title }: FeedbackPageProps) {
             <h1>{title}</h1>
 
             <p>
-              Track feedback, raise challenges and follow
-              responses across the mentorship programme.
+              Review feedback and monitor reported challenges across the
+              mentorship programme.
             </p>
           </div>
-
-          <Button
-            renderIcon={Add}
-            onClick={openCreateFeedback}
-          >
-            Create record
-          </Button>
         </header>
 
-        <section className="county-feedback-summary">
-          <article className="county-feedback-summary__card">
-            <span>Total records</span>
-            <strong>{summary.totalFeedback}</strong>
-            <p>Feedback and challenges</p>
-          </article>
-
-          <article className="county-feedback-summary__card">
-            <span>Challenges</span>
-            <strong>{summary.totalChallenges}</strong>
-            <p>Challenges raised</p>
-          </article>
-
-          <article className="county-feedback-summary__card">
-            <span>Pending</span>
-            <strong>{summary.pending}</strong>
-            <p>Awaiting a response</p>
-          </article>
-
-          <article className="county-feedback-summary__card">
-            <span>In progress</span>
-            <strong>{summary.inProgress}</strong>
-            <p>Being addressed</p>
-          </article>
-
-          <article className="county-feedback-summary__card">
-            <span>Resolved</span>
-            <strong>{summary.resolved}</strong>
-            <p>Closed records</p>
-          </article>
-
-          <article className="county-feedback-summary__card">
-            <span>Urgent</span>
-            <strong>{summary.urgent}</strong>
-            <p>Require priority attention</p>
-          </article>
-        </section>
+        {renderSummary()}
 
         <section className="county-feedback-register">
           <div className="county-feedback-register__heading">
             <div>
               <h2>Feedback register</h2>
               <p>
-                Review incoming and outgoing feedback and
-                challenges.
+                County-scoped feedback and challenges submitted through the
+                programme.
               </p>
             </div>
 
             <span>{filteredFeedback.length} records</span>
           </div>
 
-          <div className="county-feedback-filters">
-            <Search
-              id="county-feedback-search"
-              labelText="Search records"
-              placeholder="Search subject, message or person"
-              value={search}
-              onChange={(event) =>
-                setSearch(event.target.value)
-              }
-            />
+          {renderFilters()}
 
-            <Select
-              id="county-feedback-direction-filter"
-              labelText="Direction"
-              value={directionFilter}
-              onChange={(event) =>
-                setDirectionFilter(event.target.value)
-              }
-            >
-              <SelectItem value="All" text="All directions" />
-              <SelectItem value="Received" text="Received" />
-              <SelectItem value="Sent" text="Sent" />
-            </Select>
+          {feedbackError && (
+            <div className="county-feedback-form__error" role="alert">
+              Feedback could not be loaded: {feedbackError}
+            </div>
+          )}
 
-            <Select
-              id="county-feedback-status-filter"
-              labelText="Status"
-              value={statusFilter}
-              onChange={(event) =>
-                setStatusFilter(event.target.value)
-              }
-            >
-              <SelectItem value="All" text="All statuses" />
-              <SelectItem value="Pending" text="Pending" />
-              <SelectItem value="In Progress" text="In Progress" />
-              <SelectItem value="Resolved" text="Resolved" />
-            </Select>
+          {challengeError && (
+            <div className="county-feedback-form__error" role="alert">
+              Challenges could not be loaded: {challengeError}
+            </div>
+          )}
 
-            <Select
-              id="county-feedback-type-filter"
-              labelText="Record type"
-              value={typeFilter}
-              onChange={(event) =>
-                setTypeFilter(event.target.value)
-              }
-            >
-              <SelectItem value="All" text="All types" />
-              <SelectItem value="Feedback" text="Feedback" />
-              <SelectItem value="Challenge" text="Challenge" />
-            </Select>
+          {loading ? (
+            <div className="county-feedback-empty">
+              <p>Loading county records...</p>
+            </div>
+          ) : (
+            <div className="county-feedback-table-wrap">
+              <table className="county-feedback-table">
+                <thead>
+                  <tr>
+                    <th>Subject</th>
+                    <th>Type / category</th>
+                    <th>Submitted by</th>
+                    <th>Priority</th>
+                    <th>Status</th>
+                    <th>Updated</th>
+                  </tr>
+                </thead>
 
-            <Select
-              id="county-feedback-priority-filter"
-              labelText="Priority"
-              value={priorityFilter}
-              onChange={(event) =>
-                setPriorityFilter(event.target.value)
-              }
-            >
-              <SelectItem value="All" text="All priorities" />
-              <SelectItem value="Low" text="Low" />
-              <SelectItem value="Medium" text="Medium" />
-              <SelectItem value="High" text="High" />
-              <SelectItem value="Urgent" text="Urgent" />
-            </Select>
+                <tbody>
+                  {filteredFeedback.map((item) => {
+                    const record = item.record
+                    const subject =
+                      item.type === 'Feedback'
+                        ? item.record.subject
+                        : item.record.title
+                    const category = record.category
+                    const submitter =
+                      item.type === 'Feedback'
+                        ? getUserName(item.record.submittedBy)
+                        : getUserName(item.record.reportedBy)
+                    const status = record.status
+                    const updatedAt = record.updatedAt
+                    const priority =
+                      item.type === 'Feedback'
+                        ? 'Not applicable'
+                        : priorityTag(item.record.priority)
 
-            <Select
-              id="county-feedback-category-filter"
-              labelText="Category"
-              value={categoryFilter}
-              onChange={(event) =>
-                setCategoryFilter(event.target.value)
-              }
-            >
-              <SelectItem value="All" text="All categories" />
-              <SelectItem value="Training" text="Training" />
-              <SelectItem value="Assessment" text="Assessment" />
-              <SelectItem value="Cohort" text="Cohort" />
-              <SelectItem value="Support" text="Support" />
-              <SelectItem value="Facility" text="Facility" />
-              <SelectItem value="General" text="General" />
-            </Select>
-          </div>
-
-          <div className="county-feedback-table-wrap">
-            <table className="county-feedback-table">
-              <thead>
-                <tr>
-                  <th>Subject</th>
-                  <th>Type / category</th>
-                  <th>Direction</th>
-                  <th>Person</th>
-                  <th>Priority</th>
-                  <th>Status</th>
-                  <th>Updated</th>
-                  <th>Responses</th>
-                </tr>
-              </thead>
-
-              <tbody>
-                {filteredFeedback.map((feedback) => (
-                  <tr
-                    key={feedback.id}
-                    className="county-feedback-table__row"
-                    onClick={() =>
-                      setSelectedFeedbackId(feedback.id)
-                    }
-                  >
-                    <td>
-                      <button
-                        type="button"
-                        className="county-feedback-table__subject"
+                    return (
+                      <tr
+                        key={`${item.type}-${record.id}`}
+                        className="county-feedback-table__row"
                         onClick={() =>
-                          setSelectedFeedbackId(feedback.id)
+                          setSelectedRecord({
+                            type: item.type,
+                            id: record.id,
+                          })
                         }
                       >
-                        {feedback.subject}
-                      </button>
-                      <small>
-                        {feedback.message.length > 85
-                          ? `${feedback.message.slice(0, 85)}...`
-                          : feedback.message}
-                      </small>
-                    </td>
+                        <td>
+                          <button
+                            type="button"
+                            className="county-feedback-table__subject"
+                            onClick={() =>
+                              setSelectedRecord({
+                                type: item.type,
+                                id: record.id,
+                              })
+                            }
+                          >
+                            {subject}
+                          </button>
+                          <small>
+                            {record.description.length > 85
+                              ? `${record.description.slice(0, 85)}...`
+                              : record.description}
+                          </small>
+                        </td>
 
-                    <td>
-                      <strong>{feedback.recordType}</strong>
-                      <small>{feedback.category}</small>
-                    </td>
+                        <td>
+                          <strong>{item.type}</strong>
+                          <small>{formatLabel(category)}</small>
+                        </td>
 
-                    <td>{directionTag(feedback.direction)}</td>
+                        <td>{submitter}</td>
 
-                    <td>
-                      <strong>
-                        {feedback.direction === 'Received'
-                          ? feedback.senderName
-                          : feedback.recipientName}
-                      </strong>
-                      <small>
-                        {feedback.direction === 'Received'
-                          ? feedback.senderRole
-                          : feedback.recipientRole}
-                      </small>
-                    </td>
+                        <td>{priority}</td>
 
-                    <td>{priorityTag(feedback.priority)}</td>
+                        <td>{statusTag(status)}</td>
 
-                    <td>{statusTag(feedback.status)}</td>
+                        <td>{formatDate(updatedAt)}</td>
+                      </tr>
+                    )
+                  })}
 
-                    <td>{formatDate(feedback.updatedAt)}</td>
-
-                    <td>{feedback.responseCount}</td>
-                  </tr>
-                ))}
-
-                {filteredFeedback.length === 0 && (
-                  <tr>
-                    <td colSpan={8}>
-                      <div className="county-feedback-empty">
-                        <Chat size={28} />
-                        <strong>No matching records</strong>
-                        <p>
-                          Try changing your filters or create
-                          a new feedback record.
-                        </p>
-                      </div>
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
-          </div>
+                  {filteredFeedback.length === 0 && (
+                    <tr>
+                      <td colSpan={6}>
+                        <div className="county-feedback-empty">
+                          <Chat size={28} />
+                          <strong>
+                            {feedbackError && challengeError
+                              ? 'County records are unavailable'
+                              : 'No matching records'}
+                          </strong>
+                          <p>
+                            {feedbackError && challengeError
+                              ? 'The county feedback and challenge services could not be reached.'
+                              : 'Try changing your filters. Records will appear here when submitted.'}
+                          </p>
+                        </div>
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          )}
         </section>
-
-        <div className="county-feedback-demo-note">
-          <span>DEMO DATA</span>
-          Records are currently stored in this browser's local
-          storage. Shared multi-user communication will require
-          backend integration.
-        </div>
       </>
     )
   }
 
-  function renderFeedbackDetails(feedback: FeedbackRecord) {
-    const relatedFacility = getFacilityName(feedback.facilityId)
-    const relatedCohort = getCohortName(feedback.cohortId)
+  function renderFeedbackDetails(record: CountyFeedbackRecord) {
+    const reviewOptions = getFeedbackStatusOptions(record.status)
 
     return (
       <div className="county-feedback-detail">
@@ -929,29 +778,31 @@ function FeedbackPage({ title }: FeedbackPageProps) {
           <Button
             kind="ghost"
             renderIcon={ArrowLeft}
-            onClick={() => setSelectedFeedbackId(null)}
+            onClick={() => setSelectedRecord(null)}
           >
             Back to register
           </Button>
 
           <div className="county-feedback-detail__actions">
-            {feedback.status !== 'Resolved' && (
-              <>
-                <Button
-                  kind="secondary"
-                  renderIcon={Send}
-                  onClick={openResponseModal}
-                >
-                  Add response
-                </Button>
+            {reviewOptions.length > 0 && (
+              <Button
+                kind="secondary"
+                renderIcon={Send}
+                onClick={() => openFeedbackReview(record)}
+              >
+                {record.status === 'SUBMITTED'
+                  ? 'Start review'
+                  : 'Respond'}
+              </Button>
+            )}
 
-                <Button
-                  renderIcon={CheckmarkFilled}
-                  onClick={openResolveModal}
-                >
-                  Resolve
-                </Button>
-              </>
+            {record.status !== 'CLOSED' && (
+              <Button
+                renderIcon={CheckmarkFilled}
+                onClick={() => openCloseFeedback(record)}
+              >
+                Close feedback
+              </Button>
             )}
           </div>
         </div>
@@ -959,134 +810,189 @@ function FeedbackPage({ title }: FeedbackPageProps) {
         <section className="county-feedback-detail__hero">
           <div>
             <div className="county-feedback-detail__tags">
-              <Tag type="cool-gray">{feedback.recordType}</Tag>
-              <Tag type="purple">{feedback.category}</Tag>
-              {directionTag(feedback.direction)}
-              {priorityTag(feedback.priority)}
-              {statusTag(feedback.status)}
+              <Tag type="cool-gray">Feedback</Tag>
+              <Tag type="purple">{formatLabel(record.category)}</Tag>
+              {statusTag(record.status)}
             </div>
 
-            <h1>{feedback.subject}</h1>
-
-            <p>
-              Created {formatDate(feedback.createdAt)}
-            </p>
+            <h1>{record.subject}</h1>
+            <p>Submitted {formatDate(record.createdAt)}</p>
           </div>
         </section>
 
         <section className="county-feedback-detail__grid">
           <article>
-            <span>From</span>
-            <strong>{feedback.senderName}</strong>
-            <small>{feedback.senderRole}</small>
+            <span>Submitted by</span>
+            <strong>{getUserName(record.submittedBy)}</strong>
+            <small>{record.submittedBy.email}</small>
           </article>
 
           <article>
-            <span>To</span>
-            <strong>{feedback.recipientName}</strong>
-            <small>{feedback.recipientRole}</small>
+            <span>Cohort</span>
+            <strong>{record.cohort.name}</strong>
           </article>
 
           <article>
-            <span>Related facility</span>
-            <strong>{relatedFacility}</strong>
+            <span>Training module</span>
+            <strong>{record.trainingModule.title}</strong>
           </article>
 
           <article>
-            <span>Related cohort</span>
-            <strong>{relatedCohort}</strong>
+            <span>Reviewed by</span>
+            <strong>{getUserName(record.reviewedBy)}</strong>
           </article>
 
           <article>
-            <span>Follow-up date</span>
-            <strong>{formatDate(feedback.dueDate)}</strong>
+            <span>Reviewed on</span>
+            <strong>{formatDate(record.reviewedAt)}</strong>
           </article>
 
           <article>
-            <span>Assigned to</span>
-            <strong>
-              {feedback.assignedToName || 'Not assigned'}
-            </strong>
+            <span>Last updated</span>
+            <strong>{formatDate(record.updatedAt)}</strong>
           </article>
         </section>
 
         <section className="county-feedback-detail__section">
-          <h2>Feedback / challenge description</h2>
+          <h2>Feedback description</h2>
           <p className="county-feedback-detail__message">
-            {feedback.message}
+            {record.description}
           </p>
-
-          {feedback.followUp && (
-            <div className="county-feedback-detail__follow-up">
-              <strong>Expected follow-up</strong>
-              <p>{feedback.followUp}</p>
-            </div>
-          )}
         </section>
 
         <section className="county-feedback-detail__section">
-          <div className="county-feedback-detail__section-heading">
-            <div>
-              <h2>Conversation history</h2>
-              <p>
-                {feedback.responseCount}{' '}
-                {feedback.responseCount === 1
-                  ? 'response'
-                  : 'responses'}
-              </p>
-            </div>
+          <h2>County response</h2>
 
-            {feedback.status !== 'Resolved' && (
-              <Button
-                kind="ghost"
-                size="sm"
-                renderIcon={Add}
-                onClick={openResponseModal}
-              >
-                Add response
-              </Button>
-            )}
-          </div>
-
-          {feedback.responses.length > 0 ? (
-            <div className="county-feedback-conversation">
-              {feedback.responses.map((response) => (
-                <article
-                  key={response.id}
-                  className="county-feedback-response"
-                >
-                  <div className="county-feedback-response__header">
-                    <div>
-                      <strong>{response.responderName}</strong>
-                      <span>{response.responderRole}</span>
-                    </div>
-
-                    <time>{formatDate(response.createdAt)}</time>
-                  </div>
-
-                  <p>{response.message}</p>
-                </article>
-              ))}
+          {record.response ? (
+            <div className="county-feedback-response">
+              <p>{record.response}</p>
+              <small>
+                {record.reviewedBy
+                  ? `Responded by ${getUserName(record.reviewedBy)}`
+                  : 'County response'}
+                {record.reviewedAt
+                  ? ` · ${formatDate(record.reviewedAt)}`
+                  : ''}
+              </small>
             </div>
           ) : (
             <div className="county-feedback-empty">
               <Chat size={28} />
-              <strong>No responses yet</strong>
-              <p>
-                Responses added to this record will appear here.
-              </p>
+              <strong>No response recorded</strong>
+              <p>A county response has not yet been submitted.</p>
             </div>
           )}
         </section>
 
-        {feedback.status === 'Resolved' && (
+        {record.status === 'CLOSED' && (
           <section className="county-feedback-detail__resolution">
             <CheckmarkFilled size={20} />
             <div>
-              <strong>Record resolved</strong>
-              <p>{feedback.resolutionNotes || 'No resolution notes provided.'}</p>
+              <strong>Feedback closed</strong>
+              <p>This feedback record has been closed.</p>
+            </div>
+          </section>
+        )}
+      </div>
+    )
+  }
+
+  function renderChallengeDetails(record: CountyChallengeRecord) {
+    const nextStatuses = challengeTransitions[record.status]
+
+    return (
+      <div className="county-feedback-detail">
+        <div className="county-feedback-detail__top">
+          <Button
+            kind="ghost"
+            renderIcon={ArrowLeft}
+            onClick={() => setSelectedRecord(null)}
+          >
+            Back to register
+          </Button>
+
+          {nextStatuses.length > 0 && (
+            <Button
+              kind="primary"
+              renderIcon={CheckmarkFilled}
+              onClick={() => openChallengeReview(record)}
+            >
+              Review challenge
+            </Button>
+          )}
+        </div>
+
+        <section className="county-feedback-detail__hero">
+          <div>
+            <div className="county-feedback-detail__tags">
+              <Tag type="cool-gray">Challenge</Tag>
+              <Tag type="purple">{formatLabel(record.category)}</Tag>
+              {priorityTag(record.priority)}
+              {statusTag(record.status)}
+            </div>
+
+            <h1>{record.title}</h1>
+            <p>Reported {formatDate(record.createdAt)}</p>
+          </div>
+        </section>
+
+        <section className="county-feedback-detail__grid">
+          <article>
+            <span>Reported by</span>
+            <strong>{getUserName(record.reportedBy)}</strong>
+            <small>{record.reportedBy.email}</small>
+          </article>
+
+          <article>
+            <span>Facility</span>
+            <strong>{record.facility.name}</strong>
+          </article>
+
+          <article>
+            <span>Cohort</span>
+            <strong>{record.cohort?.name ?? 'Not linked'}</strong>
+          </article>
+
+          <article>
+            <span>Training module</span>
+            <strong>{record.trainingModule?.title ?? 'Not linked'}</strong>
+          </article>
+
+          <article>
+            <span>Reviewed by</span>
+            <strong>{getUserName(record.reviewedBy)}</strong>
+          </article>
+
+          <article>
+            <span>Reviewed on</span>
+            <strong>{formatDate(record.reviewedAt)}</strong>
+          </article>
+        </section>
+
+        <section className="county-feedback-detail__section">
+          <h2>Challenge description</h2>
+          <p className="county-feedback-detail__message">
+            {record.description}
+          </p>
+        </section>
+
+        {record.reviewNotes && (
+          <section className="county-feedback-detail__section">
+            <h2>Review notes</h2>
+            <p className="county-feedback-detail__message">
+              {record.reviewNotes}
+            </p>
+          </section>
+        )}
+
+        {record.resolutionSummary && (
+          <section className="county-feedback-detail__resolution">
+            <CheckmarkFilled size={20} />
+            <div>
+              <strong>Resolution summary</strong>
+              <p>{record.resolutionSummary}</p>
               <small>
-                Resolved {formatDate(feedback.resolvedAt)}
+                Resolved {formatDate(record.resolvedAt)}
               </small>
             </div>
           </section>
@@ -1095,15 +1001,163 @@ function FeedbackPage({ title }: FeedbackPageProps) {
     )
   }
 
+  function renderReviewModal() {
+    const feedbackTarget = reviewTarget?.type === 'Feedback'
+    const challengeTarget = reviewTarget?.type === 'Challenge'
+
+    const currentFeedback = feedbackTarget
+      ? feedbackRecords.find((record) => record.id === reviewTarget.id)
+      : undefined
+
+    const currentChallenge = challengeTarget
+      ? challengeRecords.find((record) => record.id === reviewTarget.id)
+      : undefined
+
+    const statusOptions = currentFeedback
+      ? getFeedbackStatusOptions(currentFeedback.status)
+      : currentChallenge
+        ? challengeTransitions[currentChallenge.status]
+        : []
+
+    return (
+      <Modal
+        open={reviewModalOpen}
+        modalHeading={
+          feedbackTarget ? 'Review feedback' : 'Review challenge'
+        }
+        primaryButtonText={saving ? 'Saving...' : 'Save review'}
+        secondaryButtonText="Cancel"
+        primaryButtonDisabled={saving}
+        onRequestClose={closeReviewModal}
+        onRequestSubmit={handleSubmitReview}
+        size="md"
+      >
+        <div className="county-feedback-form">
+          {actionError && (
+            <p className="county-feedback-form__error" role="alert">
+              {actionError}
+            </p>
+          )}
+
+          <Select
+            id="county-feedback-review-status"
+            labelText="Next status"
+            value={reviewStatus}
+            onChange={(event) => setReviewStatus(event.target.value)}
+          >
+            {statusOptions.map((status) => (
+              <SelectItem
+                key={status}
+                value={status}
+                text={formatLabel(status)}
+              />
+            ))}
+          </Select>
+
+          {feedbackTarget && reviewStatus === 'RESPONDED' && (
+            <TextArea
+              id="county-feedback-review-response"
+              labelText="Response *"
+              placeholder="Write the county response..."
+              value={reviewResponse}
+              onChange={(event) => setReviewResponse(event.target.value)}
+              rows={5}
+            />
+          )}
+
+          {challengeTarget && (
+            <>
+              <Select
+                id="county-challenge-review-priority"
+                labelText="Priority"
+                value={reviewPriority}
+                onChange={(event) =>
+                  setReviewPriority(
+                    event.target.value as CountyChallengePriority,
+                  )
+                }
+              >
+                {challengePriorities.map((priority) => (
+                  <SelectItem
+                    key={priority}
+                    value={priority}
+                    text={formatLabel(priority)}
+                  />
+                ))}
+              </Select>
+
+              <TextArea
+                id="county-challenge-review-notes"
+                labelText="Review notes"
+                placeholder="Record review observations..."
+                value={reviewNotes}
+                onChange={(event) => setReviewNotes(event.target.value)}
+                rows={4}
+              />
+
+              {reviewStatus === 'RESOLVED' && (
+                <TextArea
+                  id="county-challenge-resolution-summary"
+                  labelText="Resolution summary *"
+                  placeholder="Describe how the challenge was resolved..."
+                  value={resolutionSummary}
+                  onChange={(event) =>
+                    setResolutionSummary(event.target.value)
+                  }
+                  rows={4}
+                />
+              )}
+            </>
+          )}
+        </div>
+      </Modal>
+    )
+  }
+
+  function renderCloseModal() {
+    return (
+      <Modal
+        open={closeModalOpen}
+        modalHeading="Close feedback"
+        primaryButtonText={saving ? 'Closing...' : 'Confirm closure'}
+        secondaryButtonText="Cancel"
+        primaryButtonDisabled={saving}
+        onRequestClose={() => {
+          if (!saving) {
+            setCloseModalOpen(false)
+            setCloseFeedbackId(null)
+            setActionError('')
+          }
+        }}
+        onRequestSubmit={handleCloseFeedback}
+        size="sm"
+      >
+        <div className="county-feedback-form">
+          {actionError && (
+            <p className="county-feedback-form__error" role="alert">
+              {actionError}
+            </p>
+          )}
+
+          <p>
+            Are you sure you want to close this feedback record? This action
+            updates its status in the county feedback register.
+          </p>
+        </div>
+      </Modal>
+    )
+  }
+
   return (
     <div className="county-feedback">
       {selectedFeedback
         ? renderFeedbackDetails(selectedFeedback)
-        : renderFeedbackList()}
+        : selectedChallenge
+          ? renderChallengeDetails(selectedChallenge)
+          : renderRegister()}
 
-      {renderFeedbackModal()}
-      {renderResponseModal()}
-      {renderResolveModal()}
+      {renderReviewModal()}
+      {renderCloseModal()}
     </div>
   )
 }

@@ -1,7 +1,8 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 
 import {
   Button,
+  InlineNotification,
   Search,
   Select,
   SelectItem,
@@ -13,15 +14,21 @@ import {
   ArrowLeft,
 } from '@carbon/icons-react'
 
+import { useAuth } from '../../../../../app/auth/hooks/useAuth'
+
 import CreateMentorMenteeModal from '../components/accounts/CreateMentorMenteeModal'
 
 import {
-  menteeManagementService,
-} from '../services/mentee-management.service.ts'
+  findCountyAssignmentId,
+} from '../services/mentor-account.api.ts'
+
+import {
+  countyMenteesApi,
+} from '../services/county-mentees.api.ts'
 
 import type {
-  MenteeDirectoryRecord,
-} from '../types/mentee-management.types.ts'
+  CountyMenteeRecord,
+} from '../services/county-mentees.api.ts'
 
 import '../styles/county-mentor-mentees.scss'
 
@@ -30,15 +37,11 @@ interface MenteesPageProps {
 }
 
 function formatDate(value: string | null | undefined): string {
-  if (!value) {
-    return 'Not recorded'
-  }
+  if (!value) return 'Not recorded'
 
-  const date = new Date(`${value.slice(0, 10)}T00:00:00`)
+  const date = new Date(value)
 
-  if (Number.isNaN(date.getTime())) {
-    return value
-  }
+  if (Number.isNaN(date.getTime())) return value
 
   return new Intl.DateTimeFormat('en-GB', {
     day: '2-digit',
@@ -47,50 +50,121 @@ function formatDate(value: string | null | undefined): string {
   }).format(date)
 }
 
-function getCompetencyTag(
-  status: MenteeDirectoryRecord['competencyStatus'],
-) {
-  switch (status) {
-    case 'Competent':
+function formatStatus(value: string | null | undefined): string {
+  if (!value) return 'Not recorded'
+
+  return value
+    .toLowerCase()
+    .split(/[_\s-]+/)
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+    .join(' ')
+}
+
+function getStatusTag(status: string): 'green' | 'red' | 'blue' | 'gray' {
+  switch (status.toUpperCase()) {
+    case 'ACTIVE':
+    case 'COMPLETED':
+    case 'PASSED':
       return 'green'
 
-    case 'Needs Support':
+    case 'FAILED':
+    case 'REMOVED':
       return 'red'
 
-    default:
+    case 'IN_PROGRESS':
+    case 'IN PROGRESS':
+    case 'PAUSED':
+    case 'SUBMITTED':
       return 'blue'
+
+    default:
+      return 'gray'
   }
 }
 
+function getErrorMessage(error: unknown): string {
+  if (error instanceof Error && error.message) {
+    return error.message
+  }
+
+  return 'Unable to load the county mentee report. Please try again.'
+}
+
 function MenteesPage({ title }: MenteesPageProps) {
+  const { state } = useAuth()
+  const user = state.status === 'signedIn' ? state.user : null
+  const countyAssignmentId = findCountyAssignmentId(user)
+
+  const [mentees, setMentees] = useState<CountyMenteeRecord[]>([])
+  const [countyName, setCountyName] = useState('')
+
+  const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState('')
+
+  const [reloadKey, setReloadKey] = useState(0)
+  const [isCreateOpen, setIsCreateOpen] = useState(false)
+
   const [search, setSearch] = useState('')
   const [facility, setFacility] = useState('All')
   const [cohort, setCohort] = useState('All')
-  const [competencyStatus, setCompetencyStatus] =
-    useState('All')
-  const [accountStatus, setAccountStatus] =
-    useState('All')
+  const [membershipStatus, setMembershipStatus] = useState('All')
+  const [accountStatus, setAccountStatus] = useState('All')
 
-  const [selectedMenteeId, setSelectedMenteeId] =
+  const [selectedMembershipId, setSelectedMembershipId] =
     useState<string | null>(null)
 
-  // NEW: controls the Add mentee modal.
-  const [isCreateOpen, setIsCreateOpen] = useState(false)
+  useEffect(() => {
+    let cancelled = false
 
-  const mentees = useMemo(
-    () => menteeManagementService.getAll(),
-    [],
-  )
+    async function loadMentees() {
+      if (!countyAssignmentId) {
+        setMentees([])
+        setCountyName('')
+        setLoadError(
+          'Your signed-in account does not have an active EmONC County Mentor assignment.',
+        )
+        setLoading(false)
+        return
+      }
 
-  const summary = useMemo(
-    () => menteeManagementService.getSummary(mentees),
-    [mentees],
-  )
+      setLoading(true)
+      setLoadError('')
+
+      try {
+        const report = await countyMenteesApi.getMentees(
+          countyAssignmentId,
+        )
+
+        if (cancelled) return
+
+        setMentees(report.mentees)
+        setCountyName(report.county.name)
+      } catch (error) {
+        if (cancelled) return
+
+        setMentees([])
+        setCountyName('')
+        setLoadError(getErrorMessage(error))
+      } finally {
+        if (!cancelled) {
+          setLoading(false)
+        }
+      }
+    }
+
+    void loadMentees()
+
+    return () => {
+      cancelled = true
+    }
+  }, [countyAssignmentId, reloadKey])
 
   const facilities = useMemo(
     () =>
       [...new Set(
-        mentees.map((mentee) => mentee.facilityName),
+        mentees
+          .map((mentee) => mentee.facility?.name)
+          .filter((name): name is string => Boolean(name)),
       )].sort(),
     [mentees],
   )
@@ -98,7 +172,7 @@ function MenteesPage({ title }: MenteesPageProps) {
   const cohorts = useMemo(
     () =>
       [...new Set(
-        mentees.map((mentee) => mentee.cohortName),
+        mentees.map((mentee) => mentee.cohort.name),
       )].sort(),
     [mentees],
   )
@@ -108,37 +182,35 @@ function MenteesPage({ title }: MenteesPageProps) {
 
     return mentees.filter((mentee) => {
       const matchesSearch =
-        mentee.name.toLowerCase().includes(searchTerm) ||
+        mentee.fullName.toLowerCase().includes(searchTerm) ||
         mentee.email.toLowerCase().includes(searchTerm) ||
-        mentee.facilityName.toLowerCase().includes(searchTerm) ||
-        mentee.cohortName.toLowerCase().includes(searchTerm) ||
-        mentee.professionalRole.toLowerCase().includes(searchTerm) ||
-        (mentee.mentorName ?? '')
+        (mentee.facility?.name ?? '')
           .toLowerCase()
-          .includes(searchTerm)
+          .includes(searchTerm) ||
+        mentee.cohort.name.toLowerCase().includes(searchTerm)
 
       const matchesFacility =
         facility === 'All' ||
-        mentee.facilityName === facility
+        mentee.facility?.name === facility
 
       const matchesCohort =
         cohort === 'All' ||
-        mentee.cohortName === cohort
+        mentee.cohort.name === cohort
 
-      const matchesCompetency =
-        competencyStatus === 'All' ||
-        mentee.competencyStatus === competencyStatus
+      const matchesMembership =
+        membershipStatus === 'All' ||
+        formatStatus(mentee.membership.status) === membershipStatus
 
-      const matchesAccountStatus =
+      const matchesAccount =
         accountStatus === 'All' ||
-        mentee.status === accountStatus
+        formatStatus(mentee.accountStatus) === accountStatus
 
       return (
         matchesSearch &&
         matchesFacility &&
         matchesCohort &&
-        matchesCompetency &&
-        matchesAccountStatus
+        matchesMembership &&
+        matchesAccount
       )
     })
   }, [
@@ -146,20 +218,42 @@ function MenteesPage({ title }: MenteesPageProps) {
     search,
     facility,
     cohort,
-    competencyStatus,
+    membershipStatus,
     accountStatus,
   ])
 
   const selectedMentee = mentees.find(
-    (mentee) => mentee.id === selectedMenteeId,
+    (mentee) => mentee.membership.id === selectedMembershipId,
   ) ?? null
 
-  function handleViewMentee(mentee: MenteeDirectoryRecord) {
-    setSelectedMenteeId(mentee.id)
+  const activeMemberships = mentees.filter(
+    (mentee) => mentee.membership.status.toUpperCase() === 'ACTIVE',
+  ).length
+
+  const completedMemberships = mentees.filter(
+    (mentee) => mentee.membership.status.toUpperCase() === 'COMPLETED',
+  ).length
+
+  const averageProgress = mentees.length > 0
+    ? mentees.reduce(
+        (total, mentee) =>
+          total + mentee.summary.averageProgressPercentage,
+        0,
+      ) / mentees.length
+    : 0
+
+  function handleViewMentee(mentee: CountyMenteeRecord) {
+    setSelectedMembershipId(mentee.membership.id)
   }
 
   function handleBackToDirectory() {
-    setSelectedMenteeId(null)
+    setSelectedMembershipId(null)
+  }
+
+  function handleCreated() {
+    setIsCreateOpen(false)
+    setSelectedMembershipId(null)
+    setReloadKey((current) => current + 1)
   }
 
   return (
@@ -175,12 +269,12 @@ function MenteesPage({ title }: MenteesPageProps) {
               <h1>{title}</h1>
 
               <p>
-                Monitor mentee participation, competency development,
-                and support requirements across facilities and cohorts.
+                Monitor mentee participation, module progress and
+                assessment activity across county cohorts.
+                {countyName ? ` ${countyName} County.` : ''}
               </p>
             </div>
 
-            {/* NEW: Add mentee button */}
             <Button
               renderIcon={Add}
               onClick={() => setIsCreateOpen(true)}
@@ -189,63 +283,67 @@ function MenteesPage({ title }: MenteesPageProps) {
             </Button>
           </header>
 
-          {/* SUMMARY */}
+          {loadError && (
+            <InlineNotification
+              kind="error"
+              lowContrast
+              title="Unable to load mentees"
+              subtitle={loadError}
+              hideCloseButton
+            />
+          )}
 
           <section className="county-mentees-summary">
             <article className="county-mentees-summary__card">
-              <span>Total mentees</span>
-              <strong>{summary.totalMentees}</strong>
-              <p>Across all available cohorts</p>
+              <span>Mentee cohort records</span>
+              <strong>{loading ? '—' : mentees.length}</strong>
+              <p>Membership records returned by the county report</p>
             </article>
 
             <article className="county-mentees-summary__card">
-              <span>Competent</span>
-              <strong>{summary.competent}</strong>
-              <p>Mentees meeting competency status</p>
+              <span>Active memberships</span>
+              <strong>{loading ? '—' : activeMemberships}</strong>
+              <p>Currently active cohort memberships</p>
             </article>
 
             <article className="county-mentees-summary__card">
-              <span>In progress</span>
-              <strong>{summary.inProgress}</strong>
-              <p>Mentees continuing their training</p>
+              <span>Completed memberships</span>
+              <strong>{loading ? '—' : completedMemberships}</strong>
+              <p>Memberships marked completed</p>
             </article>
 
             <article className="county-mentees-summary__card">
-              <span>Needs support</span>
-              <strong>{summary.needsSupport}</strong>
-              <p>Mentees requiring additional attention</p>
+              <span>Average module progress</span>
+              <strong>
+                {loading ? '—' : `${averageProgress.toFixed(1)}%`}
+              </strong>
+              <p>Average across returned membership records</p>
             </article>
           </section>
-
-          {/* DIRECTORY */}
 
           <section className="county-mentees__directory">
             <div className="county-mentees__section-header">
               <div>
                 <h2>Mentee directory</h2>
                 <p>
-                  County-wide view of registered mentees and their
-                  mentorship progress.
+                  Mentees represented in the county's cohort reports.
+                  A person may appear in more than one cohort.
                 </p>
               </div>
 
               <span className="county-mentees__count">
-                {filteredMentees.length} mentees
+                {loading ? 'Loading…' : `${filteredMentees.length} records`}
               </span>
             </div>
-
-            {/* FILTERS */}
 
             <div className="county-mentees-filters">
               <div className="county-mentees-filters__search">
                 <Search
                   id="county-mentee-search"
                   labelText="Search mentees"
-                  placeholder="Search name, email, facility or mentor"
+                  placeholder="Search name, email, facility or cohort"
                   value={search}
-                  onChange={(event) =>
-                    setSearch(event.target.value)
-                  }
+                  onChange={(event) => setSearch(event.target.value)}
                 />
               </div>
 
@@ -254,18 +352,11 @@ function MenteesPage({ title }: MenteesPageProps) {
                   id="county-mentee-facility"
                   labelText="Facility"
                   value={facility}
-                  onChange={(event) =>
-                    setFacility(event.target.value)
-                  }
+                  onChange={(event) => setFacility(event.target.value)}
                 >
                   <SelectItem value="All" text="All facilities" />
-
                   {facilities.map((item) => (
-                    <SelectItem
-                      key={item}
-                      value={item}
-                      text={item}
-                    />
+                    <SelectItem key={item} value={item} text={item} />
                   ))}
                 </Select>
               </div>
@@ -275,35 +366,27 @@ function MenteesPage({ title }: MenteesPageProps) {
                   id="county-mentee-cohort"
                   labelText="Cohort"
                   value={cohort}
-                  onChange={(event) =>
-                    setCohort(event.target.value)
-                  }
+                  onChange={(event) => setCohort(event.target.value)}
                 >
                   <SelectItem value="All" text="All cohorts" />
-
                   {cohorts.map((item) => (
-                    <SelectItem
-                      key={item}
-                      value={item}
-                      text={item}
-                    />
+                    <SelectItem key={item} value={item} text={item} />
                   ))}
                 </Select>
               </div>
 
               <div>
                 <Select
-                  id="county-mentee-competency"
-                  labelText="Competency status"
-                  value={competencyStatus}
-                  onChange={(event) =>
-                    setCompetencyStatus(event.target.value)
-                  }
+                  id="county-mentee-membership-status"
+                  labelText="Membership status"
+                  value={membershipStatus}
+                  onChange={(event) => setMembershipStatus(event.target.value)}
                 >
-                  <SelectItem value="All" text="All statuses" />
-                  <SelectItem value="Competent" text="Competent" />
-                  <SelectItem value="In Progress" text="In Progress" />
-                  <SelectItem value="Needs Support" text="Needs Support" />
+                  <SelectItem value="All" text="All memberships" />
+                  <SelectItem value="Active" text="Active" />
+                  <SelectItem value="Completed" text="Completed" />
+                  <SelectItem value="Paused" text="Paused" />
+                  <SelectItem value="Removed" text="Removed" />
                 </Select>
               </div>
 
@@ -312,9 +395,7 @@ function MenteesPage({ title }: MenteesPageProps) {
                   id="county-mentee-account-status"
                   labelText="Account status"
                   value={accountStatus}
-                  onChange={(event) =>
-                    setAccountStatus(event.target.value)
-                  }
+                  onChange={(event) => setAccountStatus(event.target.value)}
                 >
                   <SelectItem value="All" text="All accounts" />
                   <SelectItem value="Active" text="Active" />
@@ -323,77 +404,75 @@ function MenteesPage({ title }: MenteesPageProps) {
               </div>
             </div>
 
-            {/* TABLE */}
-
             <div className="county-mentees-table-wrapper">
-              {filteredMentees.length > 0 ? (
+              {loading ? (
+                <div className="county-mentees__empty">
+                  <h3>Loading mentees</h3>
+                  <p>Retrieving the county report from the backend.</p>
+                </div>
+              ) : loadError ? (
+                <div className="county-mentees__empty">
+                  <h3>Mentee data unavailable</h3>
+                  <p>
+                    The report could not be loaded. Resolve the error above
+                    and try again.
+                  </p>
+                  <Button
+                    kind="secondary"
+                    size="sm"
+                    onClick={() => setReloadKey((current) => current + 1)}
+                  >
+                    Retry
+                  </Button>
+                </div>
+              ) : filteredMentees.length > 0 ? (
                 <table className="county-mentees-table">
                   <thead>
                     <tr>
                       <th>Mentee</th>
-                      <th>Professional role</th>
                       <th>Facility</th>
                       <th>Cohort</th>
-                      <th>Assigned mentor</th>
-                      <th>Competency</th>
+                      <th>Membership</th>
                       <th>Account</th>
+                      <th>Module progress</th>
                       <th>Action</th>
                     </tr>
                   </thead>
 
                   <tbody>
                     {filteredMentees.map((mentee) => (
-                      <tr key={mentee.id}>
+                      <tr key={mentee.membership.id}>
                         <td>
                           <div className="county-mentees-table__person">
-                            <strong>{mentee.name}</strong>
+                            <strong>{mentee.fullName}</strong>
                             <span>{mentee.email}</span>
                           </div>
                         </td>
 
-                        <td>{mentee.professionalRole}</td>
-
-                        <td>{mentee.facilityName}</td>
-
-                        <td>{mentee.cohortName}</td>
+                        <td>{mentee.facility?.name ?? 'Not recorded'}</td>
+                        <td>{mentee.cohort.name}</td>
 
                         <td>
-                          {mentee.mentorName ?? (
-                            <span className="county-mentees__muted">
-                              Not assigned
-                            </span>
-                          )}
-                        </td>
-
-                        <td>
-                          <Tag
-                            type={getCompetencyTag(
-                              mentee.competencyStatus,
-                            )}
-                          >
-                            {mentee.competencyStatus}
+                          <Tag type={getStatusTag(mentee.membership.status)}>
+                            {formatStatus(mentee.membership.status)}
                           </Tag>
                         </td>
 
                         <td>
-                          <Tag
-                            type={
-                              mentee.status === 'Active'
-                                ? 'green'
-                                : 'gray'
-                            }
-                          >
-                            {mentee.status}
+                          <Tag type={getStatusTag(mentee.accountStatus)}>
+                            {formatStatus(mentee.accountStatus)}
                           </Tag>
+                        </td>
+
+                        <td>
+                          {mentee.summary.averageProgressPercentage.toFixed(1)}%
                         </td>
 
                         <td>
                           <Button
                             kind="ghost"
                             size="sm"
-                            onClick={() =>
-                              handleViewMentee(mentee)
-                            }
+                            onClick={() => handleViewMentee(mentee)}
                           >
                             View
                           </Button>
@@ -404,9 +483,15 @@ function MenteesPage({ title }: MenteesPageProps) {
                 </table>
               ) : (
                 <div className="county-mentees__empty">
-                  <h3>No mentees found</h3>
+                  <h3>
+                    {mentees.length === 0
+                      ? 'No mentee records returned'
+                      : 'No mentees found'}
+                  </h3>
                   <p>
-                    Try changing your search or filter selections.
+                    {mentees.length === 0
+                      ? 'There are no mentee cohort records in the county report.'
+                      : 'Try changing your search or filter selections.'}
                   </p>
                 </div>
               )}
@@ -414,8 +499,6 @@ function MenteesPage({ title }: MenteesPageProps) {
           </section>
         </>
       ) : (
-        /* MENTEE DETAILS */
-
         <section className="county-mentee-details">
           <div className="county-mentee-details__header">
             <div>
@@ -428,204 +511,246 @@ function MenteesPage({ title }: MenteesPageProps) {
                 Back to mentees
               </Button>
 
-              <h1>{selectedMentee.name}</h1>
+              <h1>{selectedMentee.fullName}</h1>
               <p>{selectedMentee.email}</p>
             </div>
 
             <div className="county-mentee-details__tags">
-              <Tag
-                type={getCompetencyTag(
-                  selectedMentee.competencyStatus,
-                )}
-              >
-                {selectedMentee.competencyStatus}
+              <Tag type={getStatusTag(selectedMentee.membership.status)}>
+                {formatStatus(selectedMentee.membership.status)}
               </Tag>
-
-              <Tag
-                type={
-                  selectedMentee.status === 'Active'
-                    ? 'green'
-                    : 'gray'
-                }
-              >
-                {selectedMentee.status}
+              <Tag type={getStatusTag(selectedMentee.accountStatus)}>
+                {formatStatus(selectedMentee.accountStatus)}
               </Tag>
             </div>
           </div>
-
-          {/* PROFILE INFORMATION */}
 
           <div className="county-mentee-details__section">
             <h2>Mentee information</h2>
 
             <div className="county-mentee-details__grid">
               <article>
-                <span>Professional role</span>
-                <strong>{selectedMentee.professionalRole}</strong>
+                <span>First name</span>
+                <strong>{selectedMentee.firstName}</strong>
               </article>
 
               <article>
-                <span>Facility</span>
-                <strong>{selectedMentee.facilityName}</strong>
+                <span>Last name</span>
+                <strong>{selectedMentee.lastName}</strong>
               </article>
 
               <article>
-                <span>Cohort</span>
-                <strong>{selectedMentee.cohortName}</strong>
-              </article>
-
-              <article>
-                <span>Assigned mentor</span>
-                <strong>
-                  {selectedMentee.mentorName ?? 'Not assigned'}
-                </strong>
+                <span>Email</span>
+                <strong>{selectedMentee.email}</strong>
               </article>
 
               <article>
                 <span>Phone number</span>
-                <strong>
-                  {selectedMentee.phone ?? 'Not provided'}
-                </strong>
+                <strong>{selectedMentee.phoneNumber ?? 'Not provided'}</strong>
               </article>
 
               <article>
-                <span>Date registered</span>
-                <strong>
-                  {formatDate(selectedMentee.createdAt)}
-                </strong>
+                <span>Facility</span>
+                <strong>{selectedMentee.facility?.name ?? 'Not recorded'}</strong>
+              </article>
+
+              <article>
+                <span>Cohort</span>
+                <strong>{selectedMentee.cohort.name}</strong>
+              </article>
+
+              <article>
+                <span>Account status</span>
+                <strong>{formatStatus(selectedMentee.accountStatus)}</strong>
+              </article>
+
+              <article>
+                <span>Membership status</span>
+                <strong>{formatStatus(selectedMentee.membership.status)}</strong>
+              </article>
+
+              <article>
+                <span>Assigned to cohort</span>
+                <strong>{formatDate(selectedMentee.membership.assignedAt)}</strong>
+              </article>
+
+              <article>
+                <span>Membership completed</span>
+                <strong>{formatDate(selectedMentee.membership.completedAt)}</strong>
               </article>
             </div>
           </div>
 
-          {/* ASSESSMENT SUMMARY */}
-
           <div className="county-mentee-details__section">
-            <h2>Assessment overview</h2>
+            <h2>Learning progress</h2>
 
             <div className="county-mentee-details__assessment-summary">
               <article>
-                <span>Total assessments</span>
-                <strong>
-                  {selectedMentee.assessments.length}
-                </strong>
+                <span>Total modules</span>
+                <strong>{selectedMentee.summary.totalModules}</strong>
               </article>
 
               <article>
-                <span>Completed assessments</span>
-                <strong>
-                  {selectedMentee.completedAssessments}
-                </strong>
+                <span>Completed modules</span>
+                <strong>{selectedMentee.summary.completedModules}</strong>
               </article>
 
               <article>
-                <span>Follow-ups required</span>
-                <strong>
-                  {selectedMentee.followUpRequiredCount}
-                </strong>
+                <span>In progress</span>
+                <strong>{selectedMentee.summary.inProgressModules}</strong>
               </article>
 
               <article>
-                <span>Latest assessment</span>
+                <span>Average progress</span>
                 <strong>
-                  {formatDate(
-                    selectedMentee.latestAssessmentDate,
-                  )}
+                  {selectedMentee.summary.averageProgressPercentage.toFixed(1)}%
                 </strong>
               </article>
             </div>
           </div>
-
-          {/* SUPPORT NOTES */}
-
-          <div className="county-mentee-details__section">
-            <h2>Mentorship support notes</h2>
-
-            <p className="county-mentee-details__notes">
-              {selectedMentee.supportNotes ||
-                'No support notes have been recorded.'}
-            </p>
-          </div>
-
-          {/* ASSESSMENT HISTORY */}
 
           <div className="county-mentee-details__section">
             <div className="county-mentee-details__section-heading">
               <div>
-                <h2>Assessment history</h2>
-                <p>
-                  Recorded theory and practical assessments for this mentee.
-                </p>
+                <h2>Assessment overview</h2>
+                <p>Recorded assessment attempts for this cohort membership.</p>
               </div>
-
-              <span>
-                {selectedMentee.assessments.length} records
-              </span>
             </div>
 
-            {selectedMentee.assessments.length > 0 ? (
+            <div className="county-mentee-details__assessment-summary">
+              <article>
+                <span>Total attempts</span>
+                <strong>{selectedMentee.summary.totalAssessmentAttempts}</strong>
+              </article>
+
+              <article>
+                <span>Passed attempts</span>
+                <strong>{selectedMentee.summary.passedAttempts}</strong>
+              </article>
+
+              <article>
+                <span>Failed attempts</span>
+                <strong>{selectedMentee.summary.failedAttempts}</strong>
+              </article>
+            </div>
+          </div>
+
+          <div className="county-mentee-details__section">
+            <div className="county-mentee-details__section-heading">
+              <div>
+                <h2>Training modules</h2>
+                <p>Module progress and assessment attempts.</p>
+              </div>
+
+              <span>{selectedMentee.modules.length} modules</span>
+            </div>
+
+            {selectedMentee.modules.length > 0 ? (
               <div className="county-mentees-table-wrapper">
                 <table className="county-mentees-table">
                   <thead>
                     <tr>
                       <th>Module</th>
-                      <th>Type</th>
-                      <th>Date</th>
+                      <th>Progress</th>
                       <th>Status</th>
-                      <th>Outcome</th>
-                      <th>Follow-up</th>
+                      <th>Assessments</th>
                     </tr>
                   </thead>
 
                   <tbody>
-                    {selectedMentee.assessments.map(
-                      (assessment) => (
+                    {selectedMentee.modules.map((module) => (
+                      <tr key={module.progressId}>
+                        <td>{module.module?.title ?? 'Module unavailable'}</td>
+                        <td>{module.progressPercentage.toFixed(1)}%</td>
+                        <td>
+                          <Tag type={getStatusTag(module.status)}>
+                            {formatStatus(module.status)}
+                          </Tag>
+                        </td>
+                        <td>{module.assessments.length}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : (
+              <div className="county-mentees__empty">
+                <h3>No module records</h3>
+                <p>No module progress has been returned for this membership.</p>
+              </div>
+            )}
+          </div>
+
+          <div className="county-mentee-details__section">
+            <div className="county-mentee-details__section-heading">
+              <div>
+                <h2>Assessment history</h2>
+                <p>Recorded attempts across assigned modules.</p>
+              </div>
+
+              <span>
+                {selectedMentee.modules.reduce(
+                  (total, module) => total + module.assessments.length,
+                  0,
+                )} records
+              </span>
+            </div>
+
+            {selectedMentee.modules.some(
+              (module) => module.assessments.length > 0,
+            ) ? (
+              <div className="county-mentees-table-wrapper">
+                <table className="county-mentees-table">
+                  <thead>
+                    <tr>
+                      <th>Module</th>
+                      <th>Assessment</th>
+                      <th>Type</th>
+                      <th>Attempt</th>
+                      <th>Score</th>
+                      <th>Pass mark</th>
+                      <th>Status</th>
+                      <th>Submitted</th>
+                    </tr>
+                  </thead>
+
+                  <tbody>
+                    {selectedMentee.modules.flatMap((module) =>
+                      module.assessments.map((assessment) => (
                         <tr key={assessment.id}>
-                          <td>{assessment.moduleTitle}</td>
-
-                          <td>{assessment.assessmentType}</td>
-
+                          <td>{module.module?.title ?? 'Module unavailable'}</td>
+                          <td>{assessment.title}</td>
+                          <td>{formatStatus(assessment.type)}</td>
+                          <td>{assessment.attemptNumber}</td>
+                          <td>{assessment.score ?? 'Not recorded'}</td>
+                          <td>{assessment.passMark ?? 'Not recorded'}</td>
                           <td>
-                            {formatDate(assessment.scheduledDate)}
+                            <Tag type={getStatusTag(assessment.status)}>
+                              {formatStatus(assessment.status)}
+                            </Tag>
                           </td>
-
-                          <td>{assessment.status}</td>
-
-                          <td>{assessment.outcome}</td>
-
-                          <td>
-                            {assessment.followUpRequired ? (
-                              <Tag type="red">Required</Tag>
-                            ) : (
-                              <Tag type="green">Not required</Tag>
-                            )}
-                          </td>
+                          <td>{formatDate(assessment.submittedAt)}</td>
                         </tr>
-                      ),
+                      )),
                     )}
                   </tbody>
                 </table>
               </div>
             ) : (
               <div className="county-mentees__empty">
-                <h3>No assessment records</h3>
-                <p>
-                  No assessments have been recorded for this mentee yet.
-                </p>
+                <h3>No assessment attempts</h3>
+                <p>No assessment attempts have been returned for this membership.</p>
               </div>
             )}
           </div>
         </section>
       )}
 
-      {/* NEW: ADD MENTEE MODAL (real backend) */}
-
       <CreateMentorMenteeModal
         open={isCreateOpen}
         roleCode="MENTEE"
         onClose={() => setIsCreateOpen(false)}
-        onCreated={() => {
-          // The list is still demo data, so there is nothing to refresh yet.
-        }}
+        onCreated={handleCreated}
       />
     </div>
   )
