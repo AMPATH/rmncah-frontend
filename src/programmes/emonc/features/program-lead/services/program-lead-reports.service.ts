@@ -297,6 +297,11 @@ async function requestData<T>(
   return response.data
 }
 
+async function requestProgramData<T>(path: string): Promise<T> {
+  const response = await backendRequest<T>(path)
+  return response.data
+}
+
 function buildDateQuery(filters: ReportDateFilters = {}): string {
   const params = new URLSearchParams()
 
@@ -312,16 +317,14 @@ function buildDateQuery(filters: ReportDateFilters = {}): string {
   return query ? `?${query}` : ''
 }
 
-export function getProgramLeadReportDashboard(
-  assignmentId: string,
-): Promise<ProgramDashboardReport> {
-  return requestData('/emonc/reports/program/dashboard', assignmentId)
+export function getProgramLeadReportDashboard():
+  Promise<ProgramDashboardReport> {
+  return requestProgramData('/emonc/reports/program/dashboard')
 }
 
-export function getProgramLeadCountyReport(
-  assignmentId: string,
-): Promise<ProgramCountyReports> {
-  return requestData('/emonc/reports/program/counties', assignmentId)
+export function getProgramLeadCountyReport():
+  Promise<ProgramCountyReports> {
+  return requestProgramData('/emonc/reports/program/counties')
 }
 
 export function getProgramLeadFacilityReport(
@@ -342,10 +345,9 @@ export function getProgramLeadMenteeReport(
   return requestData('/emonc/reports/program/mentees', assignmentId)
 }
 
-export function getProgramLeadModuleReport(
-  assignmentId: string,
-): Promise<ProgramModuleReports> {
-  return requestData('/emonc/reports/program/modules', assignmentId)
+export function getProgramLeadModuleReport():
+  Promise<ProgramModuleReports> {
+  return requestProgramData('/emonc/reports/program/modules')
 }
 
 export function getProgramLeadFeedbackReport(
@@ -369,12 +371,10 @@ export function getProgramLeadChallengesReport(
 }
 
 export function getProgramLeadFeedbackChallengesReport(
-  assignmentId: string,
   filters: ReportDateFilters = {},
 ): Promise<ProgramFeedbackChallengesReport> {
-  return requestData(
+  return requestProgramData(
     `/emonc/reports/feedback-challenges/program${buildDateQuery(filters)}`,
-    assignmentId,
   )
 }
 
@@ -462,14 +462,10 @@ async function requestReportFile(
   path: string,
   fileName: string,
   expectedContentType: string,
-  assignmentId: string,
 ): Promise<DownloadedProgramReport> {
-  validateAssignmentId(assignmentId)
-
   const makeRequest = () => {
     const headers = new Headers({
       Accept: expectedContentType,
-      'x-organization-assignment-id': assignmentId,
     })
 
     const token = getAccessToken()
@@ -537,17 +533,13 @@ async function requestReportFile(
 export function downloadProgramLeadReport(
   type: ProgramReportExportType,
   format: ProgramReportExportFormat,
-  assignmentId: string,
   filters: ReportDateFilters = {},
 ): Promise<DownloadedProgramReport> {
-  validateAssignmentId(assignmentId)
-
   const configuration = getExportConfiguration(type, format, filters)
 
   return requestReportFile(
     configuration.path,
     configuration.fileName,
     configuration.contentType,
-    assignmentId,
   )
 }
