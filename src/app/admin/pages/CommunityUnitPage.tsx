@@ -71,12 +71,12 @@ function CommunityUnitPage() {
       <AdminBackButton fallback="/platform/community-units" />
       <div className="platform__title-row">
         <div>
-          <h2 className="facility__title">
+          <h1 className="facility__title">
             {record.name}
             <Tag size="md" type={record.isActive ? 'green' : 'gray'}>
               {record.isActive ? 'Active' : 'Inactive'}
             </Tag>
-          </h2>
+          </h1>
           <p className="platform__hint">
             Community Unit{record.code ? ` · ${record.code}` : ''}
             {facility ? ` · under ${facility.name}` : ''}
@@ -111,7 +111,7 @@ function CommunityUnitPage() {
 
       <div className="facility__grid">
         <div className="platform-card">
-          <h3>Details</h3>
+          <h2>Details</h2>
           <dl className="platform-details">
             <dt>Name</dt>
             <dd>{record.name}</dd>
@@ -121,7 +121,7 @@ function CommunityUnitPage() {
         </div>
 
         <div className="platform-card">
-          <h3>Facility</h3>
+          <h2>Facility</h2>
           {facility ? (
             <dl className="platform-details">
               <dt>Facility</dt>
@@ -147,7 +147,7 @@ function CommunityUnitPage() {
 
         {can('platform.audit_logs.read') && (
           <div className="platform-card">
-            <h3>History</h3>
+            <h2>History</h2>
             <ChangeHistory entityType="CommunityUnit" entityId={record.id} />
           </div>
         )}

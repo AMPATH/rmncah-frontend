@@ -41,10 +41,21 @@ function DashboardPage() {
   const [filters, setFilters] = useState<DashboardFilterValues>(noFilters);
 
   const { currentUser, locations, scope } = useCurrentUser();
-  const placesOfType = (type: string) =>
+  // The places in the person's area; each box offers only those under the place chosen above it.
+  const nameOf = (id: string) => locations.find((location) => location.id === id)?.name ?? '';
+  const parentOf = new Map(locations.map((location) => [location.name, location.parent]));
+  const isUnder = (name: string, ancestor: string) => {
+    for (let parent = parentOf.get(name); parent; parent = parentOf.get(parent)) {
+      if (parent === ancestor) return true;
+    }
+    return false;
+  };
+  const placesOfType = (type: string, under = '') =>
     locations
-      .filter((location) => location.type === type && scope.has(location.name))
+      .filter((location) => location.type === type && scope.has(location.name) && (!under || isUnder(location.name, under)))
       .map((location) => ({ id: location.id, name: location.name }));
+  const subCountyOptions = placesOfType('sub-county', nameOf(filters.county));
+  const facilityOptions = placesOfType('facility', nameOf(filters.subCounty) || nameOf(filters.county));
 
   const today = getToday();
   const query = reportQuery(filters, today);
@@ -60,15 +71,20 @@ function DashboardPage() {
   const charts = reports ? reportCharts(reports) : null;
   const filtered = Object.values(filters).some((value) => value !== '');
 
+  // A new county or sub-county clears the choices under it, which may no longer be inside it.
   function handleFilterChange(name: keyof DashboardFilterValues, value: string) {
-    setFilters((current) => ({ ...current, [name]: value }));
+    setFilters((current) => ({
+      ...current,
+      [name]: value,
+      ...(name === 'county' ? { subCounty: '', facility: '' } : {}),
+      ...(name === 'subCounty' ? { facility: '' } : {}),
+    }));
   }
 
   // The filters in words, for the top of the downloaded file.
   function filtersInWords() {
-    const nameOf = (id: string) => locations.find((location) => location.id === id)?.name ?? id;
     const parts = [
-      filters.facility ? nameOf(filters.facility) : filters.subCounty ? nameOf(filters.subCounty) : filters.county ? nameOf(filters.county) : 'All your places',
+      nameOf(filters.facility) || nameOf(filters.subCounty) || nameOf(filters.county) || 'All your places',
       filters.caseType ? caseTypeLabels[filters.caseType] : 'All case types',
       filters.status ? caseStatusLabels[filters.status] : '',
       periodLabels[filters.period] ?? 'All time',
@@ -100,8 +116,8 @@ function DashboardPage() {
         <DashboardFilters
           filters={filters}
           counties={placesOfType('county')}
-          subCounties={placesOfType('sub-county')}
-          facilities={placesOfType('facility')}
+          subCounties={subCountyOptions}
+          facilities={facilityOptions}
           onFilterChange={handleFilterChange}
         />
         <Button kind="ghost" size="sm" className="report-filters__clear" disabled={!filtered} onClick={() => setFilters(noFilters)}>
@@ -150,18 +166,19 @@ function DashboardPage() {
           <div className="report-pair">
             <StatusPie
               title="By status"
+              label="Recommendations by status"
               slices={charts.recommendationStatus}
               note={`${charts.totalRecommendations} recommendations`}
             />
-            <StatusPie title="Close-out" slices={charts.closeOut} note={`${charts.totalRecommendations} recommendations`} />
-            <BarList title="By classification" rows={charts.classification} />
-            <BarList title="By level of implementation" rows={charts.level} />
+            <StatusPie title="Close-out" label="Recommendation close-out" slices={charts.closeOut} note={`${charts.totalRecommendations} recommendations`} />
+            <BarList title="By classification" label="Recommendations by classification" rows={charts.classification} />
+            <BarList title="By level of implementation" label="Recommendations by level of implementation" rows={charts.level} />
           </div>
 
           <h2 className="report-section">Escalations</h2>
           <div className="report-pair">
-            <BarList title="By reason" rows={charts.escalationReason} note={`${charts.totalEscalations} escalations`} />
-            <BarList title="By status" rows={charts.escalationStatus} />
+            <BarList title="By reason" label="Escalations by reason" rows={charts.escalationReason} note={`${charts.totalEscalations} escalations`} />
+            <BarList title="By status" label="Escalations by status" rows={charts.escalationStatus} />
           </div>
         </>
       )}

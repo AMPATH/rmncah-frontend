@@ -58,7 +58,7 @@ function ActivityPage() {
   if (!allowed) {
     return (
       <section>
-        <h2>Activity log</h2>
+        <h1>Activity log</h1>
         <InlineNotification
           kind="info"
           lowContrast
@@ -73,7 +73,7 @@ function ActivityPage() {
     <section>
       <div className="platform__title-row">
         <div>
-          <h2>Activity log</h2>
+          <h1>Activity log</h1>
           <p className="platform__hint">Every change on the platform and in the programmes, newest first.</p>
         </div>
       </div>

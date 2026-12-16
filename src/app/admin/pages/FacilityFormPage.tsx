@@ -100,7 +100,7 @@ function FacilityForm({ facility }: { facility: Facility | null }) {
   return (
     <section className="platform-form facility-form">
       <AdminBackButton fallback={back} />
-      <h2>{facility ? `Edit ${facility.name}` : 'Add facility'}</h2>
+      <h1>{facility ? `Edit ${facility.name}` : 'Add facility'}</h1>
       <p className="platform__hint">The MFL code must be unique. The facility goes under an existing county and sub-county.</p>
       {error && <InlineNotification kind="error" lowContrast hideCloseButton title="Couldn't save the facility" subtitle={error} />}
       <Form onSubmit={submit} noValidate>

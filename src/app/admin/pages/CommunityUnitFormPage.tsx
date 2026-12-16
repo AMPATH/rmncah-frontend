@@ -88,7 +88,7 @@ function UnitForm({ unit, parent }: { unit: CommunityUnit | null; parent: Facili
   return (
     <section className="platform-form facility-form">
       <AdminBackButton fallback={back} />
-      <h2>{unit ? `Edit ${unit.name}` : 'Add Community Unit'}</h2>
+      <h1>{unit ? `Edit ${unit.name}` : 'Add Community Unit'}</h1>
       <p className="platform__hint">The name must be unique under its facility. Only active facilities can be chosen.</p>
       {error && <InlineNotification kind="error" lowContrast hideCloseButton title="Couldn't save the Community Unit" subtitle={error} />}
       <Form onSubmit={submit} noValidate>

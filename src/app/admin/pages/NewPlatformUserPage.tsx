@@ -46,7 +46,7 @@ function NewPlatformUserPage() {
   return (
     <section className="platform-form">
       <AdminBackButton fallback="/platform/users" />
-      <h2>Add user</h2>
+      <h1>Add user</h1>
       <p className="platform__hint">They get an email with a link to set their password. The link works for 24 hours.</p>
       {error && <InlineNotification kind="error" lowContrast hideCloseButton title="Couldn't add the user" subtitle={error} />}
       <Form onSubmit={submit} noValidate>

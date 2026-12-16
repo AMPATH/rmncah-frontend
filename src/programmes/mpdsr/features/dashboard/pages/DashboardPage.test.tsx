@@ -5,7 +5,6 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 vi.mock('../services/reportsService', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../services/reportsService')>()),
   getReports: vi.fn(),
-  downloadReport: vi.fn(),
 }));
 vi.mock('../utils/downloadPdf', () => ({ downloadPdf: vi.fn() }));
 vi.mock('../utils/downloadExcel', () => ({ downloadExcel: vi.fn() }));
@@ -58,13 +57,13 @@ function reportsWith(totalCases: number): Reports {
   };
 }
 
-function renderPage() {
+function renderPage(locations: CurrentUserValue['locations'] = []) {
   const user = makeUser({ role: 'PCN_COORDINATOR' });
   const value: CurrentUserValue = {
     currentUser: user,
     users: [user],
-    locations: [],
-    scope: new Set(),
+    locations,
+    scope: new Set(locations.map((location) => location.name)),
     ready: true,
     setupFailed: false,
     reloadSetup: () => {},
@@ -136,5 +135,31 @@ describe('Reports page', () => {
       'Escalations by reason',
       'Escalations by status',
     ]);
+  });
+
+  it("offers only places in the person's area, each box narrowed by the one above", async () => {
+    vi.mocked(reportsService.getReports).mockResolvedValue(reportsWith(1));
+    renderPage([
+      { id: 'c1', name: 'Trans Nzoia', type: 'county', parent: '' },
+      { id: 's1', name: 'KIMININI', type: 'sub-county', parent: 'Trans Nzoia' },
+      { id: 's2', name: 'KWANZA', type: 'sub-county', parent: 'Trans Nzoia' },
+      { id: 'f1', name: 'TEST Facility 10', type: 'facility', parent: 'KIMININI' },
+      { id: 'f2', name: 'TEST Facility 11', type: 'facility', parent: 'KIMININI' },
+      { id: 'f3', name: 'TEST Facility 20', type: 'facility', parent: 'KWANZA' },
+    ]);
+    await screen.findByRole('region', { name: 'All cases' });
+    // One county: nothing to choose, so no County box.
+    expect(screen.queryByLabelText('County')).toBeNull();
+    const options = () => [...(screen.getByLabelText('Facility') as HTMLSelectElement).options].map((option) => option.text);
+    expect(options()).toEqual(['All facilities', 'TEST Facility 10', 'TEST Facility 11', 'TEST Facility 20']);
+
+    fireEvent.change(screen.getByLabelText('Sub-county'), { target: { value: 's1' } });
+    expect(options()).toEqual(['All facilities', 'TEST Facility 10', 'TEST Facility 11']);
+    fireEvent.change(screen.getByLabelText('Facility'), { target: { value: 'f2' } });
+
+    // Another sub-county clears the facility, and a sub-county with one facility has no Facility box.
+    fireEvent.change(screen.getByLabelText('Sub-county'), { target: { value: 's2' } });
+    expect(screen.queryByLabelText('Facility')).toBeNull();
+    expect(vi.mocked(reportsService.getReports).mock.calls.at(-1)?.[0]).not.toHaveProperty('facilityId', 'f2');
   });
 });

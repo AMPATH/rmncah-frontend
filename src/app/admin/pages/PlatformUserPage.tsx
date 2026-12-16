@@ -114,7 +114,7 @@ function PlatformUserPage() {
     <section className="platform-user">
       <AdminBackButton fallback="/platform/users" />
       <div className="platform__title-row">
-        <h2>{fullName(user)}</h2>
+        <h1>{fullName(user)}</h1>
         <StatusTag status={user.status} />
       </div>
 
@@ -122,7 +122,7 @@ function PlatformUserPage() {
       {actionError && <InlineNotification kind="error" lowContrast title="That didn't work" subtitle={actionError} onClose={() => setActionError('')} />}
 
       <div className="platform-card">
-        <h3>Details</h3>
+        <h2>Details</h2>
         {editing ? (
           <Stack gap={5}>
             <TextInput id="edit-first" labelText="First name" value={draft.firstName} onChange={(event) => setDraft({ ...draft, firstName: event.target.value })} />
@@ -186,7 +186,7 @@ function PlatformUserPage() {
       </div>
 
       <div className="platform-card">
-        <h3>Account</h3>
+        <h2>Account</h2>
         {user.status === 'PENDING' && (
           <p className="platform__hint">They haven't set a password yet. A new invitation replaces the old link.</p>
         )}
@@ -218,7 +218,7 @@ function PlatformUserPage() {
       </div>
 
       <div className="platform-card">
-        <h3>Roles</h3>
+        <h2>Roles</h2>
         {data.held.length === 0 && <p className="platform__muted">No roles yet. They can sign in but can't open any programme.</p>}
         <ul className="platform-roles">
           {data.held.map((held) => (
@@ -239,7 +239,7 @@ function PlatformUserPage() {
           ))}
         </ul>
 
-        <h4>Give a role</h4>
+        <h3>Give a role</h3>
         <Stack gap={5}>
           <div className="platform-role-form">
             <Select

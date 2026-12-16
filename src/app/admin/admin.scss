@@ -49,10 +49,32 @@
     gap: 16px;
     margin: 16px 0;
 
-    h2 {
+    h1 {
       margin: 0;
     }
   }
+
+  // Page titles are level-one headings, shown at the size they had as level-two ones.
+  h1 {
+    font-size: 2rem;
+    font-weight: 400;
+    line-height: 2.5rem;
+  }
+}
+
+// Section and sub-section headings keep the sizes they had one level lower (card titles 28px,
+// their sub-titles 20px). :where keeps these weaker than any class-based heading style.
+:where(.platform) h2 {
+  font-size: 1.75rem;
+  font-weight: 400;
+  line-height: 2.25rem;
+}
+
+:where(.platform) h3 {
+  font-size: 1.25rem;
+  font-weight: 400;
+  line-height: 1.75rem;
+
 
   &__code {
     margin: 2px 0 0;
@@ -102,11 +124,11 @@
   padding: 24px;
   background: $card;
 
-  h3 {
+  h2 {
     margin: 0 0 16px;
   }
 
-  h4 {
+  h3 {
     margin: 24px 0 12px;
   }
 }
@@ -341,6 +363,16 @@
   color: #ffffff;
   transition: width 0.2s ease;
 
+  // Beside the page, it stays in place under the top bar while the page scrolls.
+  @media (min-width: 840px) {
+    position: sticky;
+    top: 48px;
+    align-self: flex-start;
+    height: calc(100vh - 48px);
+    overflow-x: hidden;
+    overflow-y: auto;
+  }
+
   &__menu {
     display: flex;
     flex-direction: column;
@@ -486,7 +518,6 @@
 @media (min-width: 840px) {
   .admin-sidebar-slot--rail .admin-sidebar {
     width: 80px;
-    overflow: hidden;
 
     .admin-sidebar__sublinks,
     .admin-sidebar__chevron,
@@ -646,7 +677,7 @@
   border-radius: 10px;
   background: $card;
 
-  h3 {
+  h2 {
     margin: 0;
     font-size: 18px;
     font-weight: 600;
@@ -664,7 +695,7 @@
     border-top: 1px solid $border;
   }
 
-  h4 {
+  h3 {
     margin: 0;
     font-size: 16px;
     font-weight: 600;
@@ -919,7 +950,7 @@
 }
 
 @media (max-width: 41.99rem) {
-  .overview-hero__title {
+  .platform .overview-hero__title {
     font-size: 24px;
   }
 

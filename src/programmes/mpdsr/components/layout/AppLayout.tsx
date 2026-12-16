@@ -37,7 +37,7 @@ function PlacesWarning({ problem, onRetry }: { problem: unknown; onRetry: () => 
 
 function GuardedPage() {
   const { pathname } = useLocation();
-  const { currentUser, ready, setupFailed, setupError, placesProblem, reloadSetup } = useCurrentUser();
+  const { currentUser, ready, setupFailed, setupError, placesProblem, reloadSetup, placeChoice } = useCurrentUser();
   const needed = permissionsForPath(pathname);
 
   // Nothing at all could be loaded about the places: say why (no answer, not allowed, ...).
@@ -55,7 +55,8 @@ function GuardedPage() {
     return <NoAccess />;
   }
   return (
-    <Fragment key={currentUser?.id}>
+    // Keyed by person and place: after a switch, every page starts again and loads for the new place.
+    <Fragment key={`${currentUser?.id ?? ''}:${placeChoice?.chosen?.organizationAssignmentId ?? ''}`}>
       {ready && placesProblem !== undefined && <PlacesWarning problem={placesProblem} onRetry={reloadSetup} />}
       <Outlet />
     </Fragment>

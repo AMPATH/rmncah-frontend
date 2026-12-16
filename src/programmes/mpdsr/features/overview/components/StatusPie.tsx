@@ -5,6 +5,8 @@ interface StatusPieProps {
   slices: PieSlice[];
   note: string;
   title?: string;
+  // The full name for screen readers, when the title only makes sense under its section heading.
+  label?: string;
   // Text when there is nothing to draw.
   empty?: string;
 }
@@ -20,6 +22,7 @@ function StatusPie({
   slices,
   note,
   title = 'Recommendations by status',
+  label,
   empty = 'No recommendations yet.',
 }: StatusPieProps) {
   const { ref, width } = useWidth<HTMLDivElement>(360);
@@ -46,7 +49,7 @@ function StatusPie({
   const labels = pieLayout(slices, cy, radius, HEIGHT);
 
   return (
-    <section className="overview-chart status-pie" aria-label={title}>
+    <section className="overview-chart status-pie" aria-label={label ?? title}>
       <div className="overview-chart__head">
         <h2>{title}</h2>
         <span className="overview-chart__note">{note}</span>
@@ -65,7 +68,7 @@ function StatusPie({
         {total === 0 ? (
           <p className="overview-chart__empty">{empty}</p>
         ) : (
-          <svg width={width} height={HEIGHT} role="img" aria-label={title}>
+          <svg width={width} height={HEIGHT} role="img" aria-label={label ?? title}>
             {labels.map((label) => {
               const [x1, y1] = point(cx, cy, radius, label.start);
               const [x2, y2] = point(cx, cy, radius, label.end);

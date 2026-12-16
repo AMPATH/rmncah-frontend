@@ -108,7 +108,7 @@ function UserPermissions({ userId, userName, held, canManage, isMe }: UserPermis
 
   return (
     <div className="platform-card">
-      <h3>Permissions</h3>
+      <h2>Permissions</h2>
       <p className="platform__hint">
         {canChange
           ? 'Their roles give the ticked permissions. Untick one to take it away from this person only, or tick another to give it to them only. Their roles stay the same.'

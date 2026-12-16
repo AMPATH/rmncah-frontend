@@ -1,6 +1,7 @@
 import { server } from '../../../api/backendApi';
 import { ApiError } from '../../../api/apiClient';
 import { getBackendPlaceTree } from '../../../auth/backendLocations';
+import { getWorkingPlaceId } from '../../../api/workingPlace';
 import { getCausesOfDeath } from './causeService';
 import { getBackendFactors } from './contributingFactorService';
 import { caseToIssue, issueToCaseRequest, type CaseLookups } from '../utils/caseMapping';
@@ -12,7 +13,8 @@ import type { IssueChanges } from './issueEditService';
 // MPDSR cases on the backend (/cases). The screens keep working with issues; these turn
 // them into backend cases and back, using the causes, factors and places the backend knows.
 
-let lookups: Promise<CaseLookups> | null = null;
+// Kept for one working place: the place lists differ from place to place.
+let lookups: { place: string; found: Promise<CaseLookups> } | null = null;
 
 async function loadLookups(): Promise<CaseLookups> {
   const [causes, factors, tree] = await Promise.all([getCausesOfDeath(), getBackendFactors(), getBackendPlaceTree()]);
@@ -22,15 +24,17 @@ async function loadLookups(): Promise<CaseLookups> {
   return { causes, factors, places };
 }
 
-// Loaded once and shared; tried again after a failure.
+// Loaded once per working place and shared; tried again after a failure.
 export function caseLookups(): Promise<CaseLookups> {
-  if (!lookups) {
-    lookups = loadLookups().catch((error: unknown) => {
-      lookups = null;
+  const place = getWorkingPlaceId();
+  if (!lookups || lookups.place !== place) {
+    const found = loadLookups().catch((error: unknown) => {
+      if (lookups?.found === found) lookups = null;
       throw error;
     });
+    lookups = { place, found };
   }
-  return lookups;
+  return lookups.found;
 }
 
 function cannotSend(missing: string[]): ApiError {
