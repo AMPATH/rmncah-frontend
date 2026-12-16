@@ -1,0 +1,244 @@
+
+.emonc-app {
+  .county-reports {
+    width: 100%;
+    min-width: 0;
+    padding: 30px 30px 48px;
+    color: #263238;
+    background: #ffffff;
+
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+    }
+
+    &__header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 24px;
+      margin-bottom: 32px;
+      padding-bottom: 24px;
+      border-bottom: 1px solid #dfe6ea;
+
+      h1 {
+        margin: 12px 0 9px;
+        color: #172b3a;
+        font-size: 28px;
+        font-weight: 600;
+        letter-spacing: -0.5px;
+      }
+
+      p {
+        max-width: 650px;
+        margin: 0;
+        color: #667985;
+        font-size: 13px;
+        line-height: 1.7;
+      }
+    }
+
+    &__eyebrow,
+    &__section-index {
+      color: #667985;
+      font-size: 9px;
+      font-weight: 700;
+      letter-spacing: 1.1px;
+    }
+
+    &__county {
+      margin-top: 8px !important;
+      color: #247653 !important;
+      font-weight: 600;
+    }
+
+    &__section {
+      margin-top: 34px;
+    }
+
+    &__section-heading {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 18px;
+      margin-bottom: 16px;
+
+      h2 {
+        margin: 6px 0 5px;
+        color: #172b3a;
+        font-size: 19px;
+        font-weight: 600;
+      }
+
+      p {
+        margin: 0;
+        color: #667985;
+        font-size: 11px;
+        line-height: 1.6;
+      }
+    }
+
+    &__count {
+      flex-shrink: 0;
+      color: #667985;
+      font-size: 11px;
+    }
+
+    &__metrics {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    &__metric {
+      display: flex;
+      min-width: 0;
+      min-height: 108px;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 17px 18px;
+      border: 1px solid #dfe6ea;
+      border-radius: 5px;
+      background: #ffffff;
+
+      span {
+        color: #667985;
+        font-size: 11px;
+        font-weight: 500;
+      }
+
+      strong {
+        margin-top: 15px;
+        color: #172b3a;
+        font-size: 25px;
+        font-weight: 600;
+        line-height: 1.15;
+      }
+    }
+
+    &__generated {
+      margin: 12px 0 0;
+      color: #82919a;
+      font-size: 10px;
+    }
+
+    &__loading,
+    &__empty {
+      padding: 22px;
+      border: 1px solid #dfe6ea;
+      border-radius: 4px;
+      background: #f7f9fb;
+      color: #667985;
+      font-size: 12px;
+    }
+
+    &__table-wrapper {
+      width: 100%;
+      overflow-x: auto;
+      border: 1px solid #dfe6ea;
+      border-radius: 4px;
+      background: #ffffff;
+    }
+
+    &__table {
+      width: 100%;
+      border-collapse: collapse;
+      text-align: left;
+      white-space: nowrap;
+
+      th {
+        padding: 13px 14px;
+        background: #f7f9fb;
+        color: #667985;
+        font-size: 9px;
+        font-weight: 700;
+        letter-spacing: 0.35px;
+        text-transform: uppercase;
+      }
+
+      td {
+        padding: 13px 14px;
+        border-top: 1px solid #edf1f3;
+        color: #435563;
+        font-size: 11px;
+      }
+
+      tbody tr:hover {
+        background: #fafcfd;
+      }
+
+      td strong,
+      td small {
+        display: block;
+      }
+
+      td strong {
+        color: #263238;
+        font-size: 11px;
+        font-weight: 600;
+      }
+
+      td small {
+        margin-top: 4px;
+        color: #82919a;
+        font-size: 10px;
+      }
+    }
+  }
+}
+
+@media (max-width: 1100px) {
+  .emonc-app .county-reports__metrics {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 800px) {
+  .emonc-app .county-reports {
+    padding: 24px 20px 40px;
+
+    &__metrics {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    &__header {
+      flex-direction: column;
+    }
+  }
+}
+
+@media (max-width: 520px) {
+  .emonc-app .county-reports {
+    padding: 20px 14px 32px;
+
+    &__header h1 {
+      font-size: 23px;
+    }
+
+    &__metrics {
+      grid-template-columns: 1fr 1fr;
+      gap: 9px;
+    }
+
+    &__metric {
+      min-height: 96px;
+      padding: 13px;
+
+      strong {
+        font-size: 21px;
+      }
+    }
+
+    &__section-heading {
+      align-items: flex-start;
+      flex-direction: column;
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .emonc-app .county-reports * {
+    scroll-behavior: auto;
+  }
+}

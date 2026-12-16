@@ -1,3 +1,4 @@
+
 import { useEffect, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 
@@ -16,8 +17,11 @@ import CountyMentorsPage from '../features/county-mentor/pages/MentorsPage'
 import CountyCohortsPage from '../features/county-mentor/pages/CohortsPage'
 import CountyMenteesPage from '../features/county-mentor/pages/MenteesPage'
 import CountyFacilitiesPage from '../features/county-mentor/pages/FacilitiesPage'
-import FacilityAssessmentsPage from '../features/facility-assessments/pages/FacilityAssessmentsPage'
 import CountyFeedbackPage from '../features/county-mentor/pages/FeedbackPage'
+import CountyReportsPage from '../features/county-mentor/pages/ReportsPage'
+
+// Facility Assessments
+import FacilityAssessmentsPage from '../features/facility-assessments/pages/FacilityAssessmentsPage'
 
 // Program Lead pages
 import ProgramLeadOverviewPage from '../features/program-lead/pages/OverviewPage'
@@ -226,6 +230,13 @@ function App() {
       activePath === '/county-mentor/feedback'
     ) {
       return <CountyFeedbackPage title={pageTitle} />
+    }
+
+    if (
+      activeRole === 'county-mentor' &&
+      activePath === '/county-mentor/reports'
+    ) {
+      return <CountyReportsPage title={pageTitle} />
     }
 
     // Program Lead
