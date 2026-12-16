@@ -73,7 +73,7 @@ function PlatformUsersPage({ module }: { module?: ModuleCode }) {
     <section className="platform-users">
       <div className="platform__title-row">
         <div>
-          <h2>{module ? titles[module].title : 'All users'}</h2>
+          <h1>{module ? titles[module].title : 'All users'}</h1>
           <p className="platform__hint">
             {module ? titles[module].hint : 'Everyone with an account.'} Adding a user emails them an invitation to set their password.
           </p>
