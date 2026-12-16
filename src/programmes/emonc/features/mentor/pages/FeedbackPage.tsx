@@ -10,6 +10,7 @@ import FeedbackSummary from '../components/feedback/FeedbackSummary'
 import FeedbackFilters from '../components/feedback/FeedbackFilters'
 import FeedbackList from '../components/feedback/FeedbackList'
 import FeedbackDetails from '../components/feedback/FeedbackDetails'
+import MentorChallenges from '../components/feedback/MentorChallenges'
 
 import { getMentorFeedback } from '../services/mentor-feedback.service'
 
@@ -145,6 +146,8 @@ function FeedbackPage({ title }: FeedbackPageProps) {
           </p>
         </div>
       </div>
+
+      <MentorChallenges />
 
       {loading ? (
         <div
