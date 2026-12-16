@@ -1,7 +1,9 @@
-import { useMemo, useState } from 'react'
+
+import { useEffect, useMemo, useState } from 'react'
 
 import {
   Button,
+  InlineNotification,
   Search,
   Select,
   SelectItem,
@@ -12,76 +14,206 @@ import {
   ArrowLeft,
 } from '@carbon/icons-react'
 
+import { useAuth } from '../../../../../app/auth/hooks/useAuth'
+
 import {
-  facilityManagementService,
-} from '../services/facility-management.service.ts'
+  findCountyAssignmentId,
+} from '../services/mentor-account.api.ts'
+
+import {
+  countyFacilitiesApi,
+} from '../services/county-facilities.api.ts'
 
 import type {
-  FacilityDirectoryRecord,
-} from '../types/facility-management.types.ts'
-
+  CountyFacilitiesResponse,
+} from '../services/county-facilities.api.ts'
 import '../styles/county-mentor-facilities.scss'
 
 interface FacilitiesPageProps {
   title: string
 }
 
+interface FacilitiesReportState {
+  requestKey: string
+  response: CountyFacilitiesResponse
+  error: string
+}
+
+function getErrorMessage(error: unknown): string {
+  if (error instanceof Error && error.message) {
+    return error.message
+  }
+
+  return 'Unable to load the county facilities report. Please try again.'
+}
+
+function formatNumber(value: number): string {
+  return value.toLocaleString()
+}
+
+function formatPercentage(value: number): string {
+  return `${Number(value || 0).toFixed(1)}%`
+}
+
+function getFacilityStatus(isActive: boolean): string {
+  return isActive ? 'Active' : 'Inactive'
+}
+
+function getFacilityStatusTag(isActive: boolean) {
+  return isActive ? 'green' : 'gray'
+}
+
 function FacilitiesPage({ title }: FacilitiesPageProps) {
+  const { state } = useAuth()
+
+  const user =
+    state.status === 'signedIn'
+      ? state.user
+      : null
+
+  const countyAssignmentId = findCountyAssignmentId(user)
+
+  const [reportState, setReportState] =
+    useState<FacilitiesReportState | null>(null)
+
+  const [reloadKey, setReloadKey] = useState(0)
+
   const [search, setSearch] = useState('')
-  const [county, setCounty] = useState('All')
-  const [facilityStatus, setFacilityStatus] = useState('All')
-  const [coverageStatus, setCoverageStatus] = useState('All')
+  const [levelFilter, setLevelFilter] = useState('all')
+  const [facilityStatus, setFacilityStatus] = useState('all')
+  const [coverageStatus, setCoverageStatus] = useState('all')
 
   const [selectedFacilityId, setSelectedFacilityId] =
     useState<string | null>(null)
 
+  useEffect(() => {
+    if (!countyAssignmentId) {
+      return
+    }
+
+    let cancelled = false
+
+    const assignmentId = countyAssignmentId
+    const currentRequestKey = `${assignmentId}:${reloadKey}`
+
+    async function loadFacilities() {
+      try {
+        const response =
+          await countyFacilitiesApi.getFacilities(assignmentId)
+
+        if (cancelled) return
+
+        setReportState({
+          requestKey: currentRequestKey,
+          response,
+          error: '',
+        })
+      } catch (error) {
+        if (cancelled) return
+
+        setReportState({
+          requestKey: currentRequestKey,
+          response: {
+            generatedAt: '',
+            county: {
+              id: '',
+              name: '',
+              code: null,
+            },
+            facilities: [],
+          },
+          error: getErrorMessage(error),
+        })
+      }
+    }
+
+    void loadFacilities()
+
+    return () => {
+      cancelled = true
+    }
+  }, [countyAssignmentId, reloadKey])
+
+  const requestKey = countyAssignmentId
+    ? `${countyAssignmentId}:${reloadKey}`
+    : ''
+
+  const currentReport =
+    reportState?.requestKey === requestKey
+      ? reportState
+      : null
+
   const facilities = useMemo(
-    () => facilityManagementService.getAll(),
-    [],
+    () => currentReport?.response.facilities ?? [],
+    [currentReport?.response.facilities],
   )
 
-  const summary = useMemo(
-    () => facilityManagementService.getSummary(facilities),
-    [facilities],
-  )
 
-  const counties = useMemo(
+  const countyName =
+    currentReport?.response.county.name ?? ''
+
+  const loadError = currentReport?.error ?? ''
+
+  const loading =
+    Boolean(countyAssignmentId) && currentReport === null
+
+  const summary = useMemo(() => ({
+    totalFacilities: facilities.length,
+
+    activeFacilities: facilities.filter(
+      (item) => item.facility.isActive,
+    ).length,
+
+    totalCohorts: facilities.reduce(
+      (total, item) => total + item.totalCohorts,
+      0,
+    ),
+
+    totalMentees: facilities.reduce(
+      (total, item) => total + item.totalMentees,
+      0,
+    ),
+  }), [facilities])
+
+  const levels = useMemo(
     () =>
       [...new Set(
-        facilities.map((facility) => facility.county),
+        facilities
+          .map((item) => item.facility.level)
+          .filter((level): level is string => Boolean(level)),
       )].sort(),
     [facilities],
   )
 
   const filteredFacilities = useMemo(() => {
-    const searchTerm = search.toLowerCase().trim()
+    const searchTerm = search.trim().toLowerCase()
 
-    return facilities.filter((facility) => {
+    return facilities.filter((record) => {
+      const facility = record.facility
+
       const matchesSearch =
+        !searchTerm ||
         facility.name.toLowerCase().includes(searchTerm) ||
-        facility.county.toLowerCase().includes(searchTerm) ||
-        (facility.subCounty ?? '')
-          .toLowerCase()
-          .includes(searchTerm) ||
-        (facility.facilityCode ?? '')
-          .toLowerCase()
-          .includes(searchTerm)
+        (facility.mflCode ?? '').toLowerCase().includes(searchTerm) ||
+        (facility.level ?? '').toLowerCase().includes(searchTerm)
 
-      const matchesCounty =
-        county === 'All' ||
-        facility.county === county
+      const matchesLevel =
+        levelFilter === 'all' ||
+        facility.level === levelFilter
 
       const matchesStatus =
-        facilityStatus === 'All' ||
-        facility.status === facilityStatus
+        facilityStatus === 'all' ||
+        (facilityStatus === 'active' && facility.isActive) ||
+        (facilityStatus === 'inactive' && !facility.isActive)
 
       const matchesCoverage =
-        coverageStatus === 'All' ||
-        facility.coverageStatus === coverageStatus
+        coverageStatus === 'all' ||
+        (coverageStatus === 'covered' && record.activeCohorts > 0) ||
+        (coverageStatus === 'uncovered' && record.activeCohorts === 0)
 
       return (
         matchesSearch &&
-        matchesCounty &&
+        matchesLevel &&
         matchesStatus &&
         matchesCoverage
       )
@@ -89,20 +221,18 @@ function FacilitiesPage({ title }: FacilitiesPageProps) {
   }, [
     facilities,
     search,
-    county,
+    levelFilter,
     facilityStatus,
     coverageStatus,
   ])
 
   const selectedFacility =
     facilities.find(
-      (facility) => facility.id === selectedFacilityId,
+      (record) => record.facility.id === selectedFacilityId,
     ) ?? null
 
-  function handleViewFacility(
-    facility: FacilityDirectoryRecord,
-  ) {
-    setSelectedFacilityId(facility.id)
+  function refreshFacilities() {
+    setReloadKey((current) => current + 1)
   }
 
   function handleBackToDirectory() {
@@ -111,6 +241,7 @@ function FacilitiesPage({ title }: FacilitiesPageProps) {
 
   return (
     <div className="county-facilities">
+
       {!selectedFacility ? (
         <>
           <header className="county-facilities__header">
@@ -122,88 +253,119 @@ function FacilitiesPage({ title }: FacilitiesPageProps) {
               <h1>{title}</h1>
 
               <p>
-                Monitor participating facilities, mentorship coverage,
-                mentor availability and mentee distribution across the
-                programme.
+                Monitor facilities represented in county EmONC
+                cohort reports, including mentorship participation
+                and mentee assignment progress.
               </p>
+
+              {countyName && (
+                <p>
+                  County: <strong>{countyName}</strong>
+                </p>
+              )}
             </div>
           </header>
 
-          {/* SUMMARY */}
+          {!countyAssignmentId && (
+            <InlineNotification
+              kind="error"
+              lowContrast
+              hideCloseButton
+              title="County assignment unavailable"
+              subtitle="Your signed-in account does not have an active EmONC County Mentor assignment."
+            />
+          )}
+
+          {loadError && (
+            <div className="county-facilities__error">
+              <InlineNotification
+                kind="error"
+                lowContrast
+                title="Unable to load facilities"
+                subtitle={loadError}
+              />
+
+              <Button
+                kind="tertiary"
+                size="sm"
+                onClick={refreshFacilities}
+              >
+                Retry
+              </Button>
+            </div>
+          )}
 
           <section className="county-facilities-summary">
             <article className="county-facilities-summary__card">
-              <span>Total facilities</span>
-              <strong>{summary.totalFacilities}</strong>
-              <p>Registered programme facilities</p>
+              <span>Facilities represented</span>
+              <strong>{formatNumber(summary.totalFacilities)}</strong>
+              <p>Facilities in county cohort reports</p>
             </article>
 
             <article className="county-facilities-summary__card">
               <span>Active facilities</span>
-              <strong>{summary.activeFacilities}</strong>
-              <p>Facilities with active status</p>
+              <strong>{formatNumber(summary.activeFacilities)}</strong>
+              <p>Facilities marked active in the report</p>
             </article>
 
             <article className="county-facilities-summary__card">
-              <span>With active mentors</span>
-              <strong>{summary.facilitiesWithMentors}</strong>
-              <p>Facilities with assigned active mentors</p>
+              <span>Total cohorts</span>
+              <strong>{formatNumber(summary.totalCohorts)}</strong>
+              <p>Cohorts represented across facilities</p>
             </article>
 
             <article className="county-facilities-summary__card">
-              <span>Without active cohorts</span>
-              <strong>{summary.facilitiesWithoutActiveCohorts}</strong>
-              <p>Facilities with no active cohort records</p>
+              <span>Mentee assignments</span>
+              <strong>{formatNumber(summary.totalMentees)}</strong>
+              <p>Assignments represented in the report</p>
             </article>
           </section>
-
-          {/* DIRECTORY */}
 
           <section className="county-facilities__directory">
             <div className="county-facilities__section-header">
               <div>
                 <h2>Facility directory</h2>
                 <p>
-                  Review facility information and mentorship coverage.
+                  Facilities represented in the county cohort reports.
                 </p>
               </div>
 
               <span className="county-facilities__count">
-                {filteredFacilities.length} facilities
+                {loading
+                  ? 'Loading facilities...'
+                  : `${filteredFacilities.length} of ${facilities.length} facilities`}
               </span>
             </div>
-
-            {/* FILTERS */}
 
             <div className="county-facilities-filters">
               <div className="county-facilities-filters__search">
                 <Search
                   id="county-facility-search"
                   labelText="Search facilities"
-                  placeholder="Search name, county or facility code"
+                  placeholder="Search name, MFL code or level"
                   value={search}
                   onChange={(event) =>
-                    setSearch(event.target.value)
+                    setSearch(event.currentTarget.value)
                   }
                 />
               </div>
 
               <div>
                 <Select
-                  id="county-facility-county"
-                  labelText="County"
-                  value={county}
+                  id="county-facility-level"
+                  labelText="Facility level"
+                  value={levelFilter}
                   onChange={(event) =>
-                    setCounty(event.target.value)
+                    setLevelFilter(event.currentTarget.value)
                   }
                 >
-                  <SelectItem value="All" text="All counties" />
+                  <SelectItem value="all" text="All levels" />
 
-                  {counties.map((item) => (
+                  {levels.map((level) => (
                     <SelectItem
-                      key={item}
-                      value={item}
-                      text={item}
+                      key={level}
+                      value={level}
+                      text={level}
                     />
                   ))}
                 </Select>
@@ -215,120 +377,74 @@ function FacilitiesPage({ title }: FacilitiesPageProps) {
                   labelText="Facility status"
                   value={facilityStatus}
                   onChange={(event) =>
-                    setFacilityStatus(event.target.value)
+                    setFacilityStatus(event.currentTarget.value)
                   }
                 >
-                  <SelectItem value="All" text="All statuses" />
-                  <SelectItem value="Active" text="Active" />
-                  <SelectItem value="Inactive" text="Inactive" />
+                  <SelectItem value="all" text="All statuses" />
+                  <SelectItem value="active" text="Active" />
+                  <SelectItem value="inactive" text="Inactive" />
                 </Select>
               </div>
 
               <div>
                 <Select
                   id="county-facility-coverage"
-                  labelText="Mentorship coverage"
+                  labelText="Cohort coverage"
                   value={coverageStatus}
                   onChange={(event) =>
-                    setCoverageStatus(event.target.value)
+                    setCoverageStatus(event.currentTarget.value)
                   }
                 >
-                  <SelectItem value="All" text="All coverage" />
-                  <SelectItem value="Covered" text="Has active cohort" />
-                  <SelectItem
-                    value="No active cohort"
-                    text="No active cohort"
-                  />
+                  <SelectItem value="all" text="All coverage" />
+                  <SelectItem value="covered" text="Has active cohort" />
+                  <SelectItem value="uncovered" text="No active cohort" />
                 </Select>
               </div>
             </div>
 
-            {/* TABLE */}
-
             <div className="county-facilities-table-wrapper">
-              {filteredFacilities.length > 0 ? (
-                <table className="county-facilities-table">
-                  <thead>
-                    <tr>
-                      <th>Facility</th>
-                      <th>County</th>
-                      <th>Sub-county</th>
-                      <th>Mentors</th>
-                      <th>Cohorts</th>
-                      <th>Mentees</th>
-                      <th>Coverage</th>
-                      <th>Status</th>
-                      <th>Action</th>
-                    </tr>
-                  </thead>
+              <table className="county-facilities-table">
+                <thead>
+                  <tr>
+                    <th>Facility</th>
+                    <th>Level</th>
+                    <th>Total cohorts</th>
+                    <th>Active cohorts</th>
+                    <th>Mentee assignments</th>
+                    <th>Active assignments</th>
+                    <th>Status</th>
+                    <th>Action</th>
+                  </tr>
+                </thead>
 
-                  <tbody>
-                    {filteredFacilities.map((facility) => (
+                <tbody>
+                  {filteredFacilities.map((record) => {
+                    const facility = record.facility
+
+                    return (
                       <tr key={facility.id}>
                         <td>
                           <div className="county-facilities-table__identity">
                             <strong>{facility.name}</strong>
                             <span>
-                              {facility.facilityCode ??
-                                'Code not recorded'}
+                              {facility.mflCode ?? 'MFL code not recorded'}
                             </span>
                           </div>
                         </td>
 
-                        <td>{facility.county}</td>
+                        <td>{facility.level ?? 'Not recorded'}</td>
+
+                        <td>{formatNumber(record.totalCohorts)}</td>
+
+                        <td>{formatNumber(record.activeCohorts)}</td>
+
+                        <td>{formatNumber(record.totalMentees)}</td>
+
+                        <td>{formatNumber(record.activeMentees)}</td>
 
                         <td>
-                          {facility.subCounty ?? 'Not recorded'}
-                        </td>
-
-                        <td>
-                          <div className="county-facilities-table__count">
-                            <strong>{facility.mentors.length}</strong>
-                            <span>
-                              {facility.activeMentors} active
-                            </span>
-                          </div>
-                        </td>
-
-                        <td>
-                          <div className="county-facilities-table__count">
-                            <strong>{facility.cohorts.length}</strong>
-                            <span>
-                              {facility.activeCohorts} active
-                            </span>
-                          </div>
-                        </td>
-
-                        <td>
-                          <div className="county-facilities-table__count">
-                            <strong>{facility.mentees.length}</strong>
-                            <span>
-                              {facility.activeMentees} active
-                            </span>
-                          </div>
-                        </td>
-
-                        <td>
-                          <Tag
-                            type={
-                              facility.coverageStatus === 'Covered'
-                                ? 'green'
-                                : 'warm-gray'
-                            }
-                          >
-                            {facility.coverageStatus}
-                          </Tag>
-                        </td>
-
-                        <td>
-                          <Tag
-                            type={
-                              facility.status === 'Active'
-                                ? 'green'
-                                : 'gray'
-                            }
-                          >
-                            {facility.status}
+                          <Tag type={getFacilityStatusTag(facility.isActive)}>
+                            {getFacilityStatus(facility.isActive)}
                           </Tag>
                         </td>
 
@@ -337,30 +453,53 @@ function FacilitiesPage({ title }: FacilitiesPageProps) {
                             kind="ghost"
                             size="sm"
                             onClick={() =>
-                              handleViewFacility(facility)
+                              setSelectedFacilityId(facility.id)
                             }
                           >
                             View
                           </Button>
                         </td>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              ) : (
-                <div className="county-facilities__empty">
-                  <h3>No facilities found</h3>
-                  <p>
-                    Try changing your search or filter selections.
-                  </p>
-                </div>
-              )}
+                    )
+                  })}
+
+                  {loading && (
+                    <tr>
+                      <td colSpan={8}>
+                        <div className="county-facilities__empty">
+                          <p>Loading county facilities...</p>
+                        </div>
+                      </td>
+                    </tr>
+                  )}
+
+                  {!loading &&
+                    !loadError &&
+                    countyAssignmentId &&
+                    filteredFacilities.length === 0 && (
+                      <tr>
+                        <td colSpan={8}>
+                          <div className="county-facilities__empty">
+                            <h3>
+                              {facilities.length === 0
+                                ? 'No facilities represented'
+                                : 'No facilities found'}
+                            </h3>
+                            <p>
+                              {facilities.length === 0
+                                ? 'The county facilities report currently contains no facility records.'
+                                : 'Try changing your search or filter selections.'}
+                            </p>
+                          </div>
+                        </td>
+                      </tr>
+                    )}
+                </tbody>
+              </table>
             </div>
           </section>
         </>
       ) : (
-        /* FACILITY DETAILS */
-
         <section className="county-facility-details">
           <div className="county-facility-details__header">
             <div>
@@ -373,28 +512,24 @@ function FacilitiesPage({ title }: FacilitiesPageProps) {
                 Back to facilities
               </Button>
 
-              <h1>{selectedFacility.name}</h1>
+              <h1>{selectedFacility.facility.name}</h1>
 
               <p>
-                {selectedFacility.county}
-                {selectedFacility.subCounty
-                  ? ` · ${selectedFacility.subCounty}`
+                {countyName}
+                {selectedFacility.facility.level
+                  ? ` · ${selectedFacility.facility.level}`
                   : ''}
               </p>
             </div>
 
             <Tag
-              type={
-                selectedFacility.status === 'Active'
-                  ? 'green'
-                  : 'gray'
-              }
+              type={getFacilityStatusTag(
+                selectedFacility.facility.isActive,
+              )}
             >
-              {selectedFacility.status}
+              {getFacilityStatus(selectedFacility.facility.isActive)}
             </Tag>
           </div>
-
-          {/* FACILITY INFORMATION */}
 
           <div className="county-facility-details__section">
             <h2>Facility information</h2>
@@ -402,280 +537,109 @@ function FacilitiesPage({ title }: FacilitiesPageProps) {
             <div className="county-facility-details__grid">
               <article>
                 <span>Facility name</span>
-                <strong>{selectedFacility.name}</strong>
+                <strong>{selectedFacility.facility.name}</strong>
               </article>
 
               <article>
                 <span>County</span>
-                <strong>{selectedFacility.county}</strong>
-              </article>
-
-              <article>
-                <span>Sub-county</span>
-                <strong>
-                  {selectedFacility.subCounty ?? 'Not recorded'}
-                </strong>
+                <strong>{countyName || 'Not recorded'}</strong>
               </article>
 
               <article>
                 <span>Facility code</span>
                 <strong>
-                  {selectedFacility.facilityCode ?? 'Not recorded'}
+                  {selectedFacility.facility.mflCode ?? 'Not recorded'}
                 </strong>
               </article>
 
               <article>
-                <span>Registered</span>
+                <span>Facility level</span>
                 <strong>
-                  {new Intl.DateTimeFormat('en-GB', {
-                    day: '2-digit',
-                    month: 'short',
-                    year: 'numeric',
-                  }).format(
-                    new Date(selectedFacility.createdAt),
-                  )}
+                  {selectedFacility.facility.level ?? 'Not recorded'}
                 </strong>
               </article>
 
               <article>
-                <span>Mentorship coverage</span>
-                <strong>{selectedFacility.coverageStatus}</strong>
+                <span>Facility status</span>
+                <strong>
+                  {getFacilityStatus(selectedFacility.facility.isActive)}
+                </strong>
               </article>
             </div>
           </div>
 
-          {/* COVERAGE SUMMARY */}
-
           <div className="county-facility-details__section">
-            <h2>Mentorship coverage</h2>
+            <h2>Programme participation</h2>
 
             <div className="county-facility-details__metrics">
               <article>
-                <span>Total mentors</span>
-                <strong>{selectedFacility.mentors.length}</strong>
-                <small>
-                  {selectedFacility.activeMentors} active
-                </small>
-              </article>
-
-              <article>
                 <span>Total cohorts</span>
-                <strong>{selectedFacility.cohorts.length}</strong>
+                <strong>{formatNumber(selectedFacility.totalCohorts)}</strong>
                 <small>
-                  {selectedFacility.activeCohorts} active
+                  {formatNumber(selectedFacility.activeCohorts)} active ·{' '}
+                  {formatNumber(selectedFacility.completedCohorts)} completed
                 </small>
               </article>
 
               <article>
-                <span>Total mentees</span>
-                <strong>{selectedFacility.mentees.length}</strong>
+                <span>Mentee assignments</span>
+                <strong>{formatNumber(selectedFacility.totalMentees)}</strong>
                 <small>
-                  {selectedFacility.activeMentees} active
+                  {formatNumber(selectedFacility.activeMentees)} active ·{' '}
+                  {formatNumber(selectedFacility.completedMentees)} completed
                 </small>
+              </article>
+
+              <article>
+                <span>Average progress</span>
+                <strong>
+                  {formatPercentage(
+                    selectedFacility.averageProgressPercentage,
+                  )}
+                </strong>
+                <small>Reported facility average</small>
               </article>
             </div>
           </div>
 
-          {/* MENTORS */}
-
           <div className="county-facility-details__section">
-            <div className="county-facility-details__section-heading">
-              <div>
-                <h2>Assigned mentors</h2>
-                <p>Mentors registered at this facility.</p>
-              </div>
+            <h2>Assessment activity</h2>
 
-              <span>
-                {selectedFacility.mentors.length} mentors
-              </span>
+            <div className="county-facility-details__metrics">
+              <article>
+                <span>Total attempts</span>
+                <strong>
+                  {formatNumber(selectedFacility.totalAssessmentAttempts)}
+                </strong>
+                <small>Assessment attempts recorded</small>
+              </article>
+
+              <article>
+                <span>Passed attempts</span>
+                <strong>
+                  {formatNumber(selectedFacility.passedAttempts)}
+                </strong>
+                <small>Passed assessment attempts</small>
+              </article>
+
+              <article>
+                <span>Failed attempts</span>
+                <strong>
+                  {formatNumber(selectedFacility.failedAttempts)}
+                </strong>
+                <small>Failed assessment attempts</small>
+              </article>
             </div>
-
-            {selectedFacility.mentors.length > 0 ? (
-              <div className="county-facilities-table-wrapper">
-                <table className="county-facilities-table">
-                  <thead>
-                    <tr>
-                      <th>Name</th>
-                      <th>Professional role</th>
-                      <th>Specialty</th>
-                      <th>Status</th>
-                    </tr>
-                  </thead>
-
-                  <tbody>
-                    {selectedFacility.mentors.map((mentor) => (
-                      <tr key={mentor.id}>
-                        <td>{mentor.name}</td>
-                        <td>{mentor.professionalRole}</td>
-                        <td>{mentor.specialty}</td>
-                        <td>
-                          <Tag
-                            type={
-                              mentor.status === 'Active'
-                                ? 'green'
-                                : 'gray'
-                            }
-                          >
-                            {mentor.status}
-                          </Tag>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            ) : (
-              <div className="county-facilities__empty">
-                <h3>No mentors registered</h3>
-                <p>
-                  No mentor records are currently linked to this facility.
-                </p>
-              </div>
-            )}
           </div>
 
-          {/* COHORTS */}
-
           <div className="county-facility-details__section">
-            <div className="county-facility-details__section-heading">
-              <div>
-                <h2>Facility cohorts</h2>
-                <p>
-                  Cohorts associated with this facility.
-                </p>
-              </div>
-
-              <span>
-                {selectedFacility.cohorts.length} cohorts
-              </span>
-            </div>
-
-            {selectedFacility.cohorts.length > 0 ? (
-              <div className="county-facilities-table-wrapper">
-                <table className="county-facilities-table">
-                  <thead>
-                    <tr>
-                      <th>Cohort</th>
-                      <th>Start date</th>
-                      <th>End date</th>
-                      <th>Status</th>
-                    </tr>
-                  </thead>
-
-                  <tbody>
-                    {selectedFacility.cohorts.map((cohort) => (
-                      <tr key={cohort.id}>
-                        <td>{cohort.name}</td>
-                        <td>{cohort.startDate}</td>
-                        <td>{cohort.endDate}</td>
-                        <td>
-                          <Tag
-                            type={
-                              cohort.status === 'Active'
-                                ? 'green'
-                                : cohort.status === 'Completed'
-                                  ? 'blue'
-                                  : 'warm-gray'
-                            }
-                          >
-                            {cohort.status}
-                          </Tag>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            ) : (
-              <div className="county-facilities__empty">
-                <h3>No cohorts recorded</h3>
-                <p>
-                  No cohorts are currently associated with this facility.
-                </p>
-              </div>
-            )}
-          </div>
-
-          {/* MENTEES */}
-
-          <div className="county-facility-details__section">
-            <div className="county-facility-details__section-heading">
-              <div>
-                <h2>Registered mentees</h2>
-                <p>
-                  Mentees currently linked to this facility.
-                </p>
-              </div>
-
-              <span>
-                {selectedFacility.mentees.length} mentees
-              </span>
-            </div>
-
-            {selectedFacility.mentees.length > 0 ? (
-              <div className="county-facilities-table-wrapper">
-                <table className="county-facilities-table">
-                  <thead>
-                    <tr>
-                      <th>Name</th>
-                      <th>Professional role</th>
-                      <th>Cohort</th>
-                      <th>Competency</th>
-                      <th>Status</th>
-                    </tr>
-                  </thead>
-
-                  <tbody>
-                    {selectedFacility.mentees.map((mentee) => {
-                      const cohort = selectedFacility.cohorts.find(
-                        (item) => item.id === mentee.cohortId,
-                      )
-
-                      return (
-                        <tr key={mentee.id}>
-                          <td>{mentee.name}</td>
-                          <td>{mentee.professionalRole}</td>
-                          <td>
-                            {cohort?.name ?? 'Not assigned'}
-                          </td>
-                          <td>
-                            <Tag
-                              type={
-                                mentee.competencyStatus === 'Competent'
-                                  ? 'green'
-                                  : mentee.competencyStatus === 'Needs Support'
-                                    ? 'red'
-                                    : 'blue'
-                              }
-                            >
-                              {mentee.competencyStatus}
-                            </Tag>
-                          </td>
-                          <td>
-                            <Tag
-                              type={
-                                mentee.status === 'Active'
-                                  ? 'green'
-                                  : 'gray'
-                              }
-                            >
-                              {mentee.status}
-                            </Tag>
-                          </td>
-                        </tr>
-                      )
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            ) : (
-              <div className="county-facilities__empty">
-                <h3>No mentees registered</h3>
-                <p>
-                  No mentees are currently linked to this facility.
-                </p>
-              </div>
-            )}
+            <h2>Data scope</h2>
+            <p>
+              This facility profile reflects its participation in the
+              county cohort report. It does not provide a complete
+              registered mentor or mentee directory, individual cohort
+              records, or facility-level staff assignments.
+            </p>
           </div>
         </section>
       )}
