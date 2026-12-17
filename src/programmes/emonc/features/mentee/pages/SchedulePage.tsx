@@ -1,98 +1,116 @@
-import ScheduleHeader from '../components/schedule/ScheduleHeader'
-import NextSession from '../components/schedule/NextSession'
-import ScheduleSummary from '../components/schedule/ScheduleSummary'
-import SessionList from '../components/schedule/SessionList'
+import { Calendar, Events, Location, Time } from '@carbon/icons-react'
 
-import { menteeScheduleData } from '../data/menteeScheduleData'
+import MenteeLoadState from '../components/MenteeLoadState'
+import { Empty, Kpi, PageHeader, Panel, Status } from '../components/ui/MenteeUi'
+import { formatSessionTime } from '../components/ui/menteeFormat'
 
-import '../styles/mentee-schedule.scss'
+import { useMenteeData } from '../hooks/useMenteeData'
+import { getMenteeSessions } from '../services/mentee.service.ts'
 
 interface SchedulePageProps {
   title: string
 }
 
-function getLocalDateKey(): string {
-  const now = new Date()
-
-  const year = now.getFullYear()
-  const month = String(now.getMonth() + 1).padStart(2, '0')
-  const day = String(now.getDate()).padStart(2, '0')
-
-  return `${year}-${month}-${day}`
-}
-
+// Upcoming and running sessions for the modules given to the mentee's cohort.
 function SchedulePage({ title }: SchedulePageProps) {
-  const { mentee, planTitle, sessions } = menteeScheduleData
+  const { data: sessions, loading, error, reload } = useMenteeData(getMenteeSessions)
+  const header = <PageHeader title={title} subtitle="Your mentorship sessions and when they take place." />
 
-  const today = getLocalDateKey()
+  if (!sessions) {
+    return (
+      <div className="mws-page">
+        {header}
+        <MenteeLoadState loading={loading} error={error} onRetry={() => void reload()} what="schedule" />
+      </div>
+    )
+  }
 
-  const upcomingSessions = sessions.filter(
-    (session) => session.scheduledDate >= today,
-  )
-
-  const previousSessions = sessions
-    .filter((session) => session.scheduledDate < today)
-    .reverse()
-
-  const nextSession =
-    upcomingSessions.find(
-      (session) =>
-        session.status === 'Scheduled' ||
-        session.status === 'Rescheduled',
-    ) ?? null
-
-  const completedCount = sessions.filter(
-    (session) => session.status === 'Completed',
-  ).length
-
-  const cancelledCount = sessions.filter(
-    (session) => session.status === 'Cancelled',
-  ).length
+  const next = sessions[0] ?? null
+  const inSevenDays = (() => {
+    const limit = new Date()
+    limit.setDate(limit.getDate() + 7)
+    return sessions.filter((session) => new Date(`${session.startDate.slice(0, 10)}T00:00:00`) <= limit).length
+  })()
 
   return (
-    <main className="mentee-schedule">
-      <ScheduleHeader title={title} mentee={mentee} />
+    <div className="mws-page">
+      {header}
 
-      <section className="mentee-schedule__plan">
-        <div className="mentee-schedule__plan-heading">
-          <span>YOUR LEARNING PLAN</span>
-          <h2>Session schedule</h2>
-          <p>{planTitle}</p>
-        </div>
-
-        <ScheduleSummary
-          upcoming={upcomingSessions.length}
-          completed={completedCount}
-          cancelled={cancelledCount}
+      <section className="mws-kpis" aria-label="Summary">
+        <Kpi icon={<Events size={16} />} label="Upcoming sessions" value={sessions.length} sub="Planned for your cohort" />
+        <Kpi icon={<Calendar size={16} />} label="Next 7 days" value={inSevenDays} sub="Sessions this week" />
+        <Kpi
+          icon={<Time size={16} />}
+          label="Next session"
+          value={next ? new Date(`${next.startDate.slice(0, 10)}T00:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : '–'}
+          sub={next ? (next.startTime ?? 'Time not set') : 'Nothing planned'}
         />
       </section>
 
-      <NextSession session={nextSession} />
+      {next && (
+        <section className="mws-panel mws-next-session" aria-labelledby="mentee-next-session">
+          <div className="mws-next-session__date" aria-hidden="true">
+            <strong>{new Date(`${next.startDate.slice(0, 10)}T00:00:00`).getDate()}</strong>
+            {new Date(`${next.startDate.slice(0, 10)}T00:00:00`).toLocaleDateString('en-GB', { month: 'short' })}
+          </div>
+          <div className="mws-next-session__body">
+            <span className="mws-page__eyebrow">{next.happeningNow ? 'Happening now' : 'Next session'}</span>
+            <h2 id="mentee-next-session" className="mws-module__title">
+              {next.title}
+            </h2>
+            <p className="mws-row-title__meta">
+              {next.moduleTitle ? `${next.moduleTitle} · ` : ''}
+              {next.type}
+            </p>
+            <ul className="mws-next-session__facts">
+              <li>
+                <Time size={16} aria-hidden="true" /> {formatSessionTime(next)}
+              </li>
+              <li>
+                <Location size={16} aria-hidden="true" /> {next.venue ?? 'Venue not set'}
+              </li>
+            </ul>
+            {(next.description || next.notes) && <p className="mws-detail__text">{next.description || next.notes}</p>}
+          </div>
+        </section>
+      )}
 
-      <SessionList
-        eyebrow="PLANNED BY YOUR MENTOR"
-        title="Upcoming sessions"
-        description="Your scheduled teaching, practical learning and coaching activities."
-        sessions={upcomingSessions}
-        emptyTitle="No upcoming sessions"
-        emptyDescription="Your mentor has not scheduled any upcoming sessions for your learning plan."
-      />
-
-      <SessionList
-        eyebrow="SESSION HISTORY"
-        title="Previous sessions"
-        description="Review previous session dates and their recorded status."
-        sessions={previousSessions}
-        emptyTitle="No previous sessions"
-        emptyDescription="Your previous mentorship sessions will appear here."
-        showStatusNotice
-      />
-
-      <footer className="mentee-schedule__footer">
-        <span>EmONC Mentorship Training System</span>
-        <span>Mentee workspace</span>
-      </footer>
-    </main>
+      <Panel id="mentee-schedule" title="All upcoming sessions" count={sessions.length}>
+        {sessions.length === 0 ? (
+          <Empty title="Nothing planned yet">
+            <p>Sessions your mentor plans for your modules will show here.</p>
+          </Empty>
+        ) : (
+          <div className="mws-table-wrap">
+            <table className="mws-table">
+              <thead>
+                <tr>
+                  <th scope="col">Session</th>
+                  <th scope="col">When</th>
+                  <th scope="col">Venue</th>
+                  <th scope="col">Type</th>
+                </tr>
+              </thead>
+              <tbody>
+                {sessions.map((session) => (
+                  <tr key={session.id}>
+                    <td>
+                      <span className="mws-row-title__name">{session.title}</span>
+                      {session.moduleTitle && <span className="mws-row-title__meta">{session.moduleTitle}</span>}
+                    </td>
+                    <td className="mws-table__nowrap">{formatSessionTime(session)}</td>
+                    <td>{session.venue ?? 'Not set'}</td>
+                    <td>
+                      {session.happeningNow ? <Status tone="green">Now</Status> : <Status tone="blue">{session.type}</Status>}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </Panel>
+    </div>
   )
 }
 
