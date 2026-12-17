@@ -29,6 +29,15 @@ interface Props {
   onCreated: () => void
 }
 
+function getLocalDateKey(): string {
+  const now = new Date()
+  const year = now.getFullYear()
+  const month = String(now.getMonth() + 1).padStart(2, '0')
+  const day = String(now.getDate()).padStart(2, '0')
+
+  return `${year}-${month}-${day}`
+}
+
 function CreateMentorMenteeModal({
   open,
   roleCode,
@@ -39,6 +48,7 @@ function CreateMentorMenteeModal({
   const user = state.status === 'signedIn' ? state.user : null
   const countyId = findCountyId(user)
   const label = roleCode === 'MENTOR' ? 'mentor' : 'mentee'
+  const today = getLocalDateKey()
 
   // Form fields
   const [firstName, setFirstName] = useState('')
@@ -103,6 +113,10 @@ function CreateMentorMenteeModal({
       ? ''
       : 'Enter a valid email address.',
     facility: facilityId ? '' : 'Choose a facility.',
+    expiry:
+      !roleExpiresAt || roleExpiresAt >= today
+        ? ''
+        : 'Role expiry date cannot be in the past.',
   }
 
   function reset() {
@@ -270,6 +284,9 @@ function CreateMentorMenteeModal({
           type="date"
           labelText="Role expiry date (optional)"
           value={roleExpiresAt}
+          min={today}
+          invalid={tried && Boolean(problems.expiry)}
+          invalidText={problems.expiry}
           onChange={(e) => setRoleExpiresAt(e.target.value)}
         />
       </Stack>
