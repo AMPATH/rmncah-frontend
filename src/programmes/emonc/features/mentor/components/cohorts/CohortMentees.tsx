@@ -7,6 +7,7 @@ import {
   findMentorAssignmentId,
   getCohortMentees,
   getEligibleMentees,
+  removeMenteeFromCohort,
   type CohortMember,
   type Mentee,
 } from '../../services/mentor-cohort.service'
@@ -35,6 +36,9 @@ function CohortMentees({
   const [eligible, setEligible] = useState<Mentee[]>([])
   const [loading, setLoading] = useState(true)
   const [savingId, setSavingId] = useState<string | null>(null)
+  const [removingId, setRemovingId] = useState<string | null>(null)
+  const [selectedMember, setSelectedMember] =
+    useState<CohortMember | null>(null)
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
 
@@ -69,7 +73,7 @@ function CohortMentees({
     }
   }, [cohortId])
 
-  // Refresh the lists after a successful assignment.
+  // Refresh both membership lists after a successful change.
   const load = useCallback(async () => {
     try {
       const [memberList, eligibleList] = await Promise.all([
@@ -97,7 +101,13 @@ function CohortMentees({
 
   // Add one mentee to the currently selected cohort.
   const handleAdd = async (menteeId: string) => {
-    if (!canAdd || savingId !== null) return
+    if (
+      !canAdd ||
+      savingId !== null ||
+      removingId !== null
+    ) {
+      return
+    }
 
     if (assignedIds.has(menteeId)) {
       setError('This mentee is already assigned to this cohort.')
@@ -130,6 +140,43 @@ function CohortMentees({
       setError(errorText(err))
     } finally {
       setSavingId(null)
+    }
+  }
+
+  // Remove the selected mentee after explicit confirmation.
+  const handleRemove = async () => {
+    if (
+      !selectedMember ||
+      removingId !== null ||
+      savingId !== null
+    ) {
+      return
+    }
+
+    const member = selectedMember
+
+    setRemovingId(member.menteeId)
+    setError('')
+    setMessage('')
+
+    try {
+      await removeMenteeFromCohort(
+        cohortId,
+        member.menteeId,
+      )
+
+      setSelectedMember(null)
+
+      setMessage(
+        `${member.mentee.firstName} ${member.mentee.lastName} was removed from this cohort.`,
+      )
+
+      await load()
+      onAdded()
+    } catch (err) {
+      setError(errorText(err))
+    } finally {
+      setRemovingId(null)
     }
   }
 
@@ -211,24 +258,46 @@ function CohortMentees({
           </div>
         ) : (
           <ul className="cohort-mentees__list">
-            {members.map(({ menteeId, mentee }) => (
-              <li
-                className="cohort-mentees__person"
-                key={menteeId}
-              >
-                <div className="cohort-mentees__person-info">
-                  <strong>
-                    {mentee.firstName} {mentee.lastName}
-                  </strong>
+            {members.map(({ menteeId, mentee }) => {
+              const isRemoving = removingId === menteeId
 
-                  <span>{mentee.email}</span>
-                </div>
+              return (
+                <li
+                  className="cohort-mentees__person"
+                  key={menteeId}
+                >
+                  <div className="cohort-mentees__person-info">
+                    <strong>
+                      {mentee.firstName} {mentee.lastName}
+                    </strong>
 
-                <span className="cohort-mentees__assigned-label">
-                  Assigned
-                </span>
-              </li>
-            ))}
+                    <span>{mentee.email}</span>
+                  </div>
+
+                  <div className="cohort-mentees__person-actions">
+                    <span className="cohort-mentees__assigned-label">
+                      Assigned
+                    </span>
+
+                    <button
+                      type="button"
+                      className="cohort-mentees__remove-button"
+                      disabled={
+                        savingId !== null ||
+                        removingId !== null
+                      }
+                      onClick={() => {
+                        setError('')
+                        setMessage('')
+                        setSelectedMember({ menteeId, mentee })
+                      }}
+                    >
+                      {isRemoving ? 'Removing...' : 'Remove'}
+                    </button>
+                  </div>
+                </li>
+              )
+            })}
           </ul>
         )}
       </section>
@@ -285,7 +354,11 @@ function CohortMentees({
                   <button
                     type="button"
                     className="cohort-mentees__add-button"
-                    disabled={!canAdd || savingId !== null}
+                    disabled={
+                      !canAdd ||
+                      savingId !== null ||
+                      removingId !== null
+                    }
                     onClick={() => void handleAdd(mentee.id)}
                   >
                     {isSaving ? 'Adding...' : '+ Add'}
@@ -296,6 +369,63 @@ function CohortMentees({
           </ul>
         )}
       </section>
+
+      {/* Removal confirmation */}
+      {selectedMember && (
+        <div
+          className="cohort-mentees__dialog-overlay"
+          role="presentation"
+        >
+          <div
+            className="cohort-mentees__dialog"
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="remove-mentee-title"
+            aria-describedby="remove-mentee-description"
+          >
+            <h3 id="remove-mentee-title">
+              Remove mentee from cohort?
+            </h3>
+
+            <p id="remove-mentee-description">
+              Are you sure you want to remove{' '}
+              <strong>
+                {selectedMember.mentee.firstName}{' '}
+                {selectedMember.mentee.lastName}
+              </strong>{' '}
+              from this cohort?
+            </p>
+
+            <p>
+              This will end their membership in this cohort.
+              Their EmONC account and existing records will
+              not be deleted.
+            </p>
+
+            <div className="cohort-mentees__dialog-actions">
+              <button
+                type="button"
+                className="cohort-mentees__dialog-cancel"
+                disabled={removingId !== null}
+                onClick={() => setSelectedMember(null)}
+              >
+                Cancel
+              </button>
+
+              <button
+                type="button"
+                className="cohort-mentees__dialog-confirm"
+                disabled={removingId !== null}
+                onClick={() => void handleRemove()}
+              >
+                {removingId !== null
+                  ? 'Removing...'
+                  : 'Yes, remove'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </section>
   )
 }
