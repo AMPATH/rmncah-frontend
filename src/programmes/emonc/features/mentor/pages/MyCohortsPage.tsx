@@ -29,11 +29,21 @@ function errorText(error: unknown): string {
     : 'Something went wrong'
 }
 
+function getLocalDateKey(): string {
+  const now = new Date()
+  const year = now.getFullYear()
+  const month = String(now.getMonth() + 1).padStart(2, '0')
+  const day = String(now.getDate()).padStart(2, '0')
+
+  return `${year}-${month}-${day}`
+}
+
 function MyCohortsPage({ title }: MyCohortsPageProps) {
   const { state } = useAuth()
   const user = state.status === 'signedIn' ? state.user : null
 
   const facilityId = findMentorFacilityId(user)
+  const today = getLocalDateKey()
 
   const [search, setSearch] = useState('')
   const [status, setStatus] = useState('All')
@@ -141,6 +151,16 @@ function MyCohortsPage({ title }: MyCohortsPageProps) {
       setCreateError(
         'No EmONC Mentor facility assignment was found for your account.',
       )
+      return
+    }
+
+    if (startDate < today) {
+      setCreateError('The cohort start date cannot be in the past.')
+      return
+    }
+
+    if (endDate < today) {
+      setCreateError('The expected end date cannot be in the past.')
       return
     }
 
@@ -302,6 +322,7 @@ function MyCohortsPage({ title }: MyCohortsPageProps) {
                 <input
                   type="date"
                   value={startDate}
+                  min={today}
                   onChange={(event) => setStartDate(event.target.value)}
                   required
                 />
@@ -313,7 +334,7 @@ function MyCohortsPage({ title }: MyCohortsPageProps) {
                 <input
                   type="date"
                   value={endDate}
-                  min={startDate || undefined}
+                  min={startDate && startDate > today ? startDate : today}
                   onChange={(event) => setEndDate(event.target.value)}
                   required
                 />
