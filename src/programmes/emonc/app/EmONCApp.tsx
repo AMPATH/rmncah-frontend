@@ -52,6 +52,9 @@ import SchedulePage from '../features/mentee/pages/SchedulePage'
 import MenteeAssessmentsPage from '../features/mentee/pages/AssessmentsPage'
 import MenteeResourcesPage from '../features/mentee/pages/ResourcesPage'
 import MenteeFeedbackPage from '../features/mentee/pages/FeedbackPage'
+import MenteeChallengesPage from '../features/mentee/pages/ChallengesPage'
+import MenteeReportPage from '../features/mentee/pages/ReportPage'
+import NotificationsBell from '../features/mentee/components/notifications/NotificationsBell'
 
 // System Administrator pages
 import AdminOverviewPage from '../features/system-admin/pages/OverviewPage'
@@ -394,7 +397,12 @@ function App() {
       activeRole === 'mentee' &&
       activePath === '/mentee/overview'
     ) {
-      return <MenteeOverviewPage title={pageTitle} />
+      return (
+        <MenteeOverviewPage
+          title={pageTitle}
+          onNavigate={handleNavigate}
+        />
+      )
     }
 
     if (
@@ -430,6 +438,20 @@ function App() {
       activePath === '/mentee/feedback'
     ) {
       return <MenteeFeedbackPage title={pageTitle} />
+    }
+
+    if (
+      activeRole === 'mentee' &&
+      activePath === '/mentee/challenges'
+    ) {
+      return <MenteeChallengesPage title={pageTitle} />
+    }
+
+    if (
+      activeRole === 'mentee' &&
+      activePath === '/mentee/report'
+    ) {
+      return <MenteeReportPage title={pageTitle} />
     }
 
     // System Administrator pages remain in the renderer.
@@ -521,6 +543,11 @@ function App() {
             pageTitle={pageTitle}
             onMenuClick={handleMobileMenuToggle}
             mobileMenuOpen={isMobileMenuOpen}
+            notifications={
+              activeRole === 'mentee' ? (
+                <NotificationsBell />
+              ) : undefined
+            }
           />
 
           <div className="emonc-app-content">
