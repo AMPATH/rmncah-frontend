@@ -48,6 +48,15 @@ type FindingSort = 'updated' | 'title' | 'section'
 type StatusFilter = 'ALL' | FindingStatus
 type SourceFilter = 'ALL' | 'AUTOMATIC' | 'MANUAL'
 
+function getLocalDateKey(): string {
+  const now = new Date()
+  const year = now.getFullYear()
+  const month = String(now.getMonth() + 1).padStart(2, '0')
+  const day = String(now.getDate()).padStart(2, '0')
+
+  return `${year}-${month}-${day}`
+}
+
 function formatDate(value?: string | null): string {
   if (!value) return 'Not recorded'
 
@@ -129,6 +138,8 @@ export default function AssessmentFindingsPage({
   organizationAssignmentId,
   onBack,
 }: AssessmentFindingsPageProps) {
+  const today = getLocalDateKey()
+
   const [activeTab, setActiveTab] = useState<WorkspaceTab>('findings')
 
   const [findings, setFindings] = useState<AssessmentFinding[]>([])
@@ -431,6 +442,11 @@ export default function AssessmentFindingsPage({
 
     if (!recommendationTitle.trim() || !recommendationDescription.trim()) {
       setError('Enter a recommendation title and description.')
+      return
+    }
+
+    if (recommendationTargetDate && recommendationTargetDate < today) {
+      setError('The recommendation target date cannot be in the past.')
       return
     }
 
@@ -1070,6 +1086,7 @@ export default function AssessmentFindingsPage({
                   <input
                     type="date"
                     value={recommendationTargetDate}
+                    min={today}
                     onChange={(event) =>
                       setRecommendationTargetDate(event.target.value)
                     }
