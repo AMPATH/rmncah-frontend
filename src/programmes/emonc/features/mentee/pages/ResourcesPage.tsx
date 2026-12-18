@@ -2,6 +2,8 @@ import { useMemo, useState } from 'react'
 import { Button, InlineNotification, Search, Select, SelectItem } from '@carbon/react'
 import { Document, FolderOpen, Play, PresentationFile } from '@carbon/icons-react'
 
+import MaterialViewer from '../components/MaterialViewer'
+import { canViewInPage } from '../components/materialViewer.helpers.ts'
 import MenteeLoadState from '../components/MenteeLoadState'
 import { Empty, Kpi, PageHeader, Panel } from '../components/ui/MenteeUi'
 import { materialIcon } from '../components/ui/menteeFormat'
@@ -29,6 +31,7 @@ export default function ResourcesPage({ title }: ResourcesPageProps) {
   const [selectedModule, setSelectedModule] = useState(ALL_MODULES)
   const [selectedType, setSelectedType] = useState(ALL_TYPES)
   const [busyId, setBusyId] = useState<string | null>(null)
+  const [viewing, setViewing] = useState<MenteeResource | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
 
   const all = useMemo(() => resources ?? [], [resources])
@@ -64,6 +67,10 @@ export default function ResourcesPage({ title }: ResourcesPageProps) {
   async function handleFile(resource: MenteeResource, mode: 'open' | 'download') {
     if (busyId) return
     setActionError(null)
+    if (mode === 'open' && canViewInPage(resource)) {
+      setViewing(resource)
+      return
+    }
     if (mode === 'open' && !resource.hasFile && resource.externalUrl) {
       window.open(resource.externalUrl, '_blank', 'noopener,noreferrer')
       return
@@ -100,7 +107,7 @@ export default function ResourcesPage({ title }: ResourcesPageProps) {
       {header}
 
       <section className="mws-kpis" aria-label="Resource summary">
-        <Kpi icon={<FolderOpen size={16} />} label="Resources" value={all.length} sub="Materials for your modules" />
+        <Kpi icon={<FolderOpen size={16} />} label="Materials" value={all.length} sub="Materials for your modules" />
         <Kpi icon={<Document size={16} />} label="E-books" value={count('E-book')} sub="Digital learning guides" />
         <Kpi icon={<PresentationFile size={16} />} label="Slides" value={count('Slides')} sub="Teaching presentations" />
         <Kpi icon={<Play size={16} />} label="Videos" value={count('Video')} sub="Practical learning videos" />
@@ -120,7 +127,7 @@ export default function ResourcesPage({ title }: ResourcesPageProps) {
       <Panel
         id="mentee-resources"
         title="Your learning materials"
-        count={`${filteredResources.length} ${filteredResources.length === 1 ? 'resource' : 'resources'}`}
+        count={`${filteredResources.length} ${filteredResources.length === 1 ? 'material' : 'materials'}`}
         action={
           <Button kind="ghost" size="sm" disabled={!hasFilters} onClick={handleClearFilters}>
             Clear filters
@@ -242,6 +249,8 @@ export default function ResourcesPage({ title }: ResourcesPageProps) {
           </div>
         )}
       </Panel>
+
+      <MaterialViewer key={viewing?.id ?? 'none'} material={viewing} onClose={() => setViewing(null)} />
     </div>
   )
 }

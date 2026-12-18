@@ -2,6 +2,8 @@ import { useState } from 'react'
 import { Button, InlineNotification } from '@carbon/react'
 import { Checkmark, Document, Education, Locked, TaskComplete } from '@carbon/icons-react'
 
+import MaterialViewer from '../components/MaterialViewer'
+import { canViewInPage } from '../components/materialViewer.helpers.ts'
 import MenteeLoadState from '../components/MenteeLoadState'
 import { Empty, Kpi, OutOf, PageHeader, Progress, Status } from '../components/ui/MenteeUi'
 import { materialIcon, moduleTone } from '../components/ui/menteeFormat'
@@ -31,6 +33,7 @@ function MyLearningPage({ title }: MyLearningPageProps) {
   const { data: modules, loading, error, reload } = useMenteeData(getMenteeModules)
   const [busyMaterialId, setBusyMaterialId] = useState<string | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
+  const [viewing, setViewing] = useState<{ module: MenteeModule; material: MenteeMaterial } | null>(null)
 
   async function handleMarkDone(module: MenteeModule, material: MenteeMaterial) {
     if (busyMaterialId || !module.progressId) return
@@ -40,6 +43,7 @@ function MyLearningPage({ title }: MyLearningPageProps) {
     try {
       await markMaterialDone(progressId, material.id)
       await reload()
+      setViewing(null)
     } catch (err) {
       setActionError(err instanceof Error ? err.message : 'This material could not be marked as done.')
     } finally {
@@ -47,9 +51,13 @@ function MyLearningPage({ title }: MyLearningPageProps) {
     }
   }
 
-  async function handleOpen(material: MenteeMaterial) {
+  async function handleOpen(module: MenteeModule, material: MenteeMaterial) {
     if (busyMaterialId) return
     setActionError(null)
+    if (canViewInPage(material)) {
+      setViewing({ module, material })
+      return
+    }
     if (!material.hasFile && material.externalUrl) {
       window.open(material.externalUrl, '_blank', 'noopener,noreferrer')
       return
@@ -240,7 +248,7 @@ function MyLearningPage({ title }: MyLearningPageProps) {
                                       size="sm"
                                       disabled={busy}
                                       aria-label={`Open ${material.title}`}
-                                      onClick={() => void handleOpen(material)}
+                                      onClick={() => void handleOpen(module, material)}
                                     >
                                       Open
                                     </Button>
@@ -259,6 +267,18 @@ function MyLearningPage({ title }: MyLearningPageProps) {
           </section>
         ))
       )}
+
+      <MaterialViewer
+        key={viewing?.material.id ?? 'none'}
+        material={viewing?.material ?? null}
+        onClose={() => setViewing(null)}
+        markingDone={viewing ? busyMaterialId === viewing.material.id : false}
+        onMarkDone={
+          viewing && viewing.module.progressId && !viewing.material.completed
+            ? () => handleMarkDone(viewing.module, viewing.material)
+            : undefined
+        }
+      />
     </div>
   )
 }
