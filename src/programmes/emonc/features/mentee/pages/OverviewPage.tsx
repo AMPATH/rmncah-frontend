@@ -135,7 +135,7 @@ function OverviewPage({ title, onNavigate }: OverviewPageProps) {
 
       <div className="mws-grid">
         <div className="mws-grid__wide">
-          <Panel id="mentee-overview-modules" title="My modules" count={learning.totalModules} action={viewAll('/mentee/learning')}>
+          <Panel id="mentee-overview-modules" title="My modules" count={learning.totalModules} action={viewAll('/mentee/cohort')}>
             {learning.modules.length === 0 ? (
               <Empty title="No modules yet">
                 <p>Modules appear here once they are given to your cohort.</p>
