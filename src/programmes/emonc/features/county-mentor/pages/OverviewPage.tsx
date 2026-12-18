@@ -1,20 +1,13 @@
+
 import { useEffect, useMemo, useState } from 'react'
 
-import {
-  Activity,
-  ArrowRight,
-  Building,
-  Chat,
-  ChartLine,
-  Renew,
-  User,
-  UserMultiple,
-  WarningAlt,
-} from '@carbon/icons-react'
 import { Button } from '@carbon/react'
 
+import { useAuth } from '../../../../../app/auth/hooks/useAuth'
 import { countyProgressApi } from '../services/county-progress.api'
 import { countyOverviewApi } from '../services/county-overview.api'
+import { countyMentorsApi } from '../services/county-mentors.api'
+import { countyMenteesApi } from '../services/county-mentees.api'
 
 import type {
   CountyMentorProgressSummary,
@@ -32,6 +25,14 @@ interface OverviewPageProps {
   onNavigate: (path: string) => void
 }
 
+type CountyMentorRecords = Awaited<
+  ReturnType<typeof countyMentorsApi.getMentors>
+>['mentors']
+
+type CountyMenteeRecords = Awaited<
+  ReturnType<typeof countyMenteesApi.getMentees>
+>['mentees']
+
 type ActivityRecord = {
   id: string
   title: string
@@ -41,6 +42,14 @@ type ActivityRecord = {
   priority?: string
 }
 
+type MentorPerformanceRecord = {
+  id: string
+  name: string
+  progress: number
+  cohorts: number
+  mentees: number
+}
+
 function isValidPercentage(value: number): boolean {
   return Number.isFinite(value) && value >= 0 && value <= 100
 }
@@ -48,29 +57,36 @@ function isValidPercentage(value: number): boolean {
 function getAverageRecordedProgress(
   progress: CountyProgressResponse | null,
 ): number | null {
-  if (!progress || !Array.isArray(progress.menteeProgress)) return null
+  if (!progress || !Array.isArray(progress.menteeProgress)) {
+    return null
+  }
 
   const values = progress.menteeProgress
     .map((item) => item.progressPercentage)
     .filter(isValidPercentage)
 
-  if (values.length === 0) return null
+  if (values.length === 0) {
+    return null
+  }
 
-  const average = values.reduce((sum, value) => sum + value, 0) / values.length
+  const average =
+    values.reduce((sum, value) => sum + value, 0) / values.length
 
   return Math.round(average * 10) / 10
 }
 
 function mapMentorPerformance(
   summaries: CountyMentorProgressSummary[] | undefined,
-) {
-  if (!Array.isArray(summaries)) return []
+): MentorPerformanceRecord[] {
+  if (!Array.isArray(summaries)) {
+    return []
+  }
 
   return summaries
     .filter(
       (item) =>
         Boolean(item.mentorId) &&
-        Boolean(item.mentorName) &&
+        Boolean(item.mentorName?.trim()) &&
         isValidPercentage(item.averageProgress),
     )
     .map((item) => ({
@@ -92,7 +108,9 @@ function formatStatus(value: string): string {
 function formatDate(value: string): string {
   const date = new Date(value)
 
-  if (Number.isNaN(date.getTime())) return 'Date unavailable'
+  if (Number.isNaN(date.getTime())) {
+    return 'Date unavailable'
+  }
 
   return new Intl.DateTimeFormat('en-KE', {
     day: 'numeric',
@@ -103,23 +121,9 @@ function formatDate(value: string): string {
   }).format(date)
 }
 
-function getLatestUpdate(
-  challenges: CountyChallengeRecord[] | null,
-  feedback: CountyFeedbackRecord[] | null,
-): string | null {
-  const timestamps = [
-    ...(challenges ?? []).map((item) => item.updatedAt),
-    ...(feedback ?? []).map((item) => item.updatedAt),
-  ]
-    .map((value) => new Date(value).getTime())
-    .filter((value) => Number.isFinite(value))
-
-  if (timestamps.length === 0) return null
-
-  return new Date(Math.max(...timestamps)).toISOString()
-}
-
-function isUnresolvedChallenge(status: CountyChallengeRecord['status']) {
+function isUnresolvedChallenge(
+  status: CountyChallengeRecord['status'],
+): boolean {
   return [
     'REPORTED',
     'UNDER_REVIEW',
@@ -128,18 +132,51 @@ function isUnresolvedChallenge(status: CountyChallengeRecord['status']) {
   ].includes(status)
 }
 
-function isFeedbackAwaitingReview(status: CountyFeedbackRecord['status']) {
+function isFeedbackAwaitingReview(
+  status: CountyFeedbackRecord['status'],
+): boolean {
   return status === 'SUBMITTED' || status === 'UNDER_REVIEW'
 }
 
-function OverviewPage({ title, onNavigate }: OverviewPageProps) {
-  const [progress, setProgress] = useState<CountyProgressResponse | null>(null)
-  const [challenges, setChallenges] = useState<CountyChallengeRecord[] | null>(
-    null,
+function OverviewPage({ onNavigate }: OverviewPageProps) {
+  const { state } = useAuth()
+
+  const user = state.status === 'signedIn' ? state.user : null
+
+  const countyAssignment = user?.places?.find(
+    (assignment) =>
+      assignment.level === 'COUNTY' &&
+      assignment.roles.some(
+        (role) =>
+          role.code === 'COUNTY_MENTOR_RH' &&
+          role.module === 'EMONC',
+      ),
   )
-  const [feedback, setFeedback] = useState<CountyFeedbackRecord[] | null>(null)
+
+  const countyName =
+    countyAssignment?.place?.name?.trim() || 'County not assigned'
+
+  const countyAssignmentId =
+    countyAssignment?.organizationAssignmentId ?? null
+
+  const [progress, setProgress] =
+    useState<CountyProgressResponse | null>(null)
+
+  const [mentors, setMentors] =
+    useState<CountyMentorRecords | null>(null)
+
+  const [mentees, setMentees] =
+    useState<CountyMenteeRecords | null>(null)
+
+  const [challenges, setChallenges] =
+    useState<CountyChallengeRecord[] | null>(null)
+
+  const [feedback, setFeedback] =
+    useState<CountyFeedbackRecord[] | null>(null)
 
   const [progressError, setProgressError] = useState(false)
+  const [mentorsError, setMentorsError] = useState(false)
+  const [menteesError, setMenteesError] = useState(false)
   const [challengesError, setChallengesError] = useState(false)
   const [feedbackError, setFeedbackError] = useState(false)
 
@@ -153,15 +190,42 @@ function OverviewPage({ title, onNavigate }: OverviewPageProps) {
     async function loadOverview() {
       setLoading(true)
 
+      if (!countyAssignmentId) {
+        setProgress(null)
+        setMentors(null)
+        setMentees(null)
+        setChallenges(null)
+        setFeedback(null)
+
+        setProgressError(true)
+        setMentorsError(true)
+        setMenteesError(true)
+        setChallengesError(true)
+        setFeedbackError(true)
+
+        setLoading(false)
+        return
+      }
+
       const results = await Promise.allSettled([
         countyProgressApi.getCountyProgress(),
         countyOverviewApi.getChallenges(),
         countyOverviewApi.getFeedback(),
-      ])
+        countyMentorsApi.getMentors(countyAssignmentId),
+        countyMenteesApi.getMentees(countyAssignmentId),
+      ] as const)
 
-      if (cancelled) return
+      if (cancelled) {
+        return
+      }
 
-      const [progressResult, challengesResult, feedbackResult] = results
+      const [
+        progressResult,
+        challengesResult,
+        feedbackResult,
+        mentorsResult,
+        menteesResult,
+      ] = results
 
       if (progressResult.status === 'fulfilled') {
         setProgress(progressResult.value)
@@ -187,6 +251,22 @@ function OverviewPage({ title, onNavigate }: OverviewPageProps) {
         setFeedbackError(true)
       }
 
+      if (mentorsResult.status === 'fulfilled') {
+        setMentors(mentorsResult.value.mentors)
+        setMentorsError(false)
+      } else {
+        setMentors(null)
+        setMentorsError(true)
+      }
+
+      if (menteesResult.status === 'fulfilled') {
+        setMentees(menteesResult.value.mentees)
+        setMenteesError(false)
+      } else {
+        setMentees(null)
+        setMenteesError(true)
+      }
+
       setLoading(false)
     }
 
@@ -195,7 +275,7 @@ function OverviewPage({ title, onNavigate }: OverviewPageProps) {
     return () => {
       cancelled = true
     }
-  }, [refreshKey])
+  }, [countyAssignmentId, refreshKey])
 
   const averageProgress = getAverageRecordedProgress(progress)
 
@@ -210,23 +290,28 @@ function OverviewPage({ title, onNavigate }: OverviewPageProps) {
   }, [progress?.mentorSummaries, sortDescending])
 
   const unresolvedChallenges = useMemo(
-    () => challenges?.filter((item) => isUnresolvedChallenge(item.status)) ?? [],
+    () =>
+      challenges?.filter((item) =>
+        isUnresolvedChallenge(item.status),
+      ) ?? [],
     [challenges],
   )
 
   const pendingFeedback = useMemo(
-    () => feedback?.filter((item) => isFeedbackAwaitingReview(item.status)) ?? [],
+    () =>
+      feedback?.filter((item) =>
+        isFeedbackAwaitingReview(item.status),
+      ) ?? [],
     [feedback],
   )
-
-  const latestUpdate = getLatestUpdate(challenges, feedback)
 
   const feedbackActivity = useMemo<ActivityRecord[]>(
     () =>
       [...(feedback ?? [])]
         .sort(
           (a, b) =>
-            new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+            new Date(b.createdAt).getTime() -
+            new Date(a.createdAt).getTime(),
         )
         .slice(0, 5)
         .map((item) => ({
@@ -244,7 +329,8 @@ function OverviewPage({ title, onNavigate }: OverviewPageProps) {
       [...(challenges ?? [])]
         .sort(
           (a, b) =>
-            new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+            new Date(b.createdAt).getTime() -
+            new Date(a.createdAt).getTime(),
         )
         .slice(0, 5)
         .map((item) => ({
@@ -258,73 +344,126 @@ function OverviewPage({ title, onNavigate }: OverviewPageProps) {
     [challenges],
   )
 
-  const liveSources = [
-    !progressError && progress !== null,
-    !challengesError && challenges !== null,
-    !feedbackError && feedback !== null,
-  ].filter(Boolean).length
+  const mentorSummaryState = (() => {
+    if (loading) {
+      return 'Loading mentor progress records'
+    }
 
-  const dataState =
-    loading
-      ? 'Loading county records'
-      : liveSources === 3
-        ? 'Live data'
-        : liveSources > 0
-          ? 'Partially available'
-          : 'Data unavailable'
+    if (progressError || progress === null) {
+      return 'Progress service unavailable'
+    }
+
+    if (!Array.isArray(progress.mentorSummaries)) {
+      return 'Mentor progress summaries unavailable'
+    }
+
+    if (progress.mentorSummaries.length === 0) {
+      return 'No mentor progress records'
+    }
+
+    if (mentorPerformance.length === 0) {
+      return 'No usable mentor progress records'
+    }
+
+    return `${mentorPerformance.length} mentors with recorded progress`
+  })()
+
+  const mentorEmptyState = (() => {
+    if (loading) {
+      return {
+        title: 'Loading mentor progress',
+        description: 'Retrieving county mentor progress summaries.',
+        unavailable: false,
+      }
+    }
+
+    if (progressError || progress === null) {
+      return {
+        title: 'Mentor performance unavailable',
+        description:
+          'The county progress service could not return mentor performance records.',
+        unavailable: true,
+      }
+    }
+
+    if (!Array.isArray(progress.mentorSummaries)) {
+      return {
+        title: 'Mentor progress summaries unavailable',
+        description:
+          'The progress response did not include mentor summary records.',
+        unavailable: true,
+      }
+    }
+
+    if (progress.mentorSummaries.length === 0) {
+      return {
+        title: 'No mentor progress records',
+        description:
+          'Mentor comparisons will appear when mentors have recorded progress.',
+        unavailable: false,
+      }
+    }
+
+    return {
+      title: 'No usable mentor progress records',
+      description:
+        'The returned mentor summaries do not contain valid mentor names and progress percentages.',
+      unavailable: false,
+    }
+  })()
+
+  const refreshOverview = () => {
+    setRefreshKey((current) => current + 1)
+  }
+
+  const registeredMentorCount =
+    loading || mentorsError || mentors === null
+      ? '—'
+      : mentors.length.toLocaleString()
+
+  const registeredMenteeCount =
+    loading || menteesError || mentees === null
+      ? '—'
+      : mentees.length.toLocaleString()
+
+  const challengeCount =
+    loading || challengesError || challenges === null
+      ? '—'
+      : unresolvedChallenges.length
+
+  const feedbackCount =
+    loading || feedbackError || feedback === null
+      ? '—'
+      : pendingFeedback.length
 
   return (
     <main className="county-overview">
       <header className="county-overview__header">
         <div className="county-overview__header-main">
           <div className="county-overview__eyebrow">
-            <span className="county-overview__eyebrow-dot" />
-            EMONC MENTORSHIP
-            <span className="county-overview__eyebrow-separator">/</span>
-            COUNTY MANAGEMENT
+            EmONC Mentorship Programme
           </div>
 
-          <h1>{title}</h1>
+          <h1>{countyName}</h1>
 
           <p>
-            Monitor mentorship delivery, identify programme gaps and
-            coordinate county-level action.
+            Monitor mentorship activities, track progress and coordinate
+            support across the county.
           </p>
+
+          <span className="county-overview__role-label">
+            County Mentor
+          </span>
         </div>
 
         <div className="county-overview__header-side">
-          <div className="county-overview__workspace">
-            <span className="county-overview__workspace-icon">
-              <Building size={17} />
-            </span>
-            <span>
-              <strong>County workspace</strong>
-              <small>County Mentor / RH</small>
-            </span>
-          </div>
-
-          <div className="county-overview__header-status">
-            <span
-              className={`county-overview__status-dot county-overview__status-dot--${liveSources === 3 ? 'live' : liveSources > 0 ? 'partial' : 'unavailable'}`}
-            />
-            <span>{dataState}</span>
-          </div>
-
-          <div className="county-overview__updated">
-            <span>Last updated</span>
-            <strong>
-              {latestUpdate ? formatDate(latestUpdate) : 'Not provided by available services'}
-            </strong>
-          </div>
-
           <Button
             kind="ghost"
             size="sm"
-            renderIcon={Renew}
             disabled={loading}
-            onClick={() => setRefreshKey((current) => current + 1)}
+            onClick={refreshOverview}
           >
-            Refresh
+            {loading ? 'Refreshing...' : 'Refresh overview'}
           </Button>
         </div>
       </header>
@@ -333,68 +472,117 @@ function OverviewPage({ title, onNavigate }: OverviewPageProps) {
       <section className="county-overview__section county-overview__section--performance">
         <div className="county-overview__section-heading">
           <div>
-            <span className="county-overview__section-index">01 / PROGRAMME PERFORMANCE</span>
+            <span className="county-overview__section-index">
+              01 / PROGRAMME
+            </span>
+
             <h2>County programme at a glance</h2>
-            <p>Participation and recorded mentorship progress across available county records.</p>
+
+            <p>
+              Participation and recorded mentorship progress across available
+              county records.
+            </p>
           </div>
-          <span className="county-overview__source-label">Backend records</span>
         </div>
 
         <div className="county-overview__metric-grid">
           <article className="county-overview__metric">
             <div className="county-overview__metric-heading">
               <span>Mentors</span>
-              <User size={19} />
+              <span className="county-overview__metric-label">
+                REGISTERED
+              </span>
             </div>
-            <strong>
-              {progressError ? '—' : progress?.totalMentors.toLocaleString() ?? '—'}
-            </strong>
-            <span className="county-overview__metric-caption">With recorded progress</span>
+
+            <strong>{registeredMentorCount}</strong>
+
+            <span className="county-overview__metric-caption">
+              {loading
+                ? 'Loading county records'
+                : mentorsError || mentors === null
+                  ? 'Data unavailable'
+                  : 'Registered in this county'}
+            </span>
           </article>
 
           <article className="county-overview__metric">
             <div className="county-overview__metric-heading">
               <span>Mentees</span>
-              <UserMultiple size={19} />
+              <span className="county-overview__metric-label">
+                REGISTERED
+              </span>
             </div>
-            <strong>
-              {progressError ? '—' : progress?.totalMentees.toLocaleString() ?? '—'}
-            </strong>
-            <span className="county-overview__metric-caption">With recorded progress</span>
+
+            <strong>{registeredMenteeCount}</strong>
+
+            <span className="county-overview__metric-caption">
+              {loading
+                ? 'Loading county records'
+                : menteesError || mentees === null
+                  ? 'Data unavailable'
+                  : 'Registered in this county'}
+            </span>
           </article>
 
           <article className="county-overview__metric county-overview__metric--emphasis">
             <div className="county-overview__metric-heading">
               <span>Recorded progress</span>
-              <ChartLine size={19} />
+              <span className="county-overview__metric-label">
+                COUNTY AVERAGE
+              </span>
             </div>
+
             <strong>
-              {progressError || averageProgress === null ? '—' : `${averageProgress}%`}
+              {loading
+                ? '—'
+                : progressError || averageProgress === null
+                  ? '—'
+                  : `${averageProgress}%`}
             </strong>
-            <span className="county-overview__metric-caption">Across progress records</span>
+
+            <span className="county-overview__metric-caption">
+              {loading
+                ? 'Loading progress records'
+                : progressError
+                  ? 'Data unavailable'
+                  : averageProgress === null
+                    ? 'No recorded progress'
+                    : 'Across progress records'}
+            </span>
           </article>
 
           <article className="county-overview__metric county-overview__metric--unavailable">
             <div className="county-overview__metric-heading">
               <span>Cohorts</span>
-              <Building size={19} />
+              <span className="county-overview__metric-label">
+                AVAILABILITY
+              </span>
             </div>
+
             <strong>—</strong>
-            <span className="county-overview__metric-caption">Not yet available</span>
-            <span className="county-overview__metric-state">Endpoint not connected</span>
+
+            <span className="county-overview__metric-caption">
+              Not yet available
+            </span>
+
+            <span className="county-overview__metric-state">
+              Endpoint not connected
+            </span>
           </article>
         </div>
 
-        <p className="county-overview__data-caption">
-          Mentor and mentee totals reflect records represented in the county progress service;
-          they are not a complete registered-user directory.
-        </p>
-
-        {progressError && (
+        {(progressError || mentorsError || menteesError) && (
           <div className="county-overview__error" role="alert">
-            <WarningAlt size={17} />
-            <span>Programme performance data could not be retrieved from the county progress service.</span>
-            <Button kind="ghost" size="sm" onClick={() => setRefreshKey((value) => value + 1)}>
+            <span>
+              Some county figures are unavailable. Check county report
+              permissions and try again.
+            </span>
+
+            <Button
+              kind="ghost"
+              size="sm"
+              onClick={refreshOverview}
+            >
               Retry
             </Button>
           </div>
@@ -405,79 +593,117 @@ function OverviewPage({ title, onNavigate }: OverviewPageProps) {
       <section className="county-overview__section">
         <div className="county-overview__section-heading">
           <div>
-            <span className="county-overview__section-index">02 / COUNTY OPERATIONAL PRIORITIES</span>
+            <span className="county-overview__section-index">
+              02 / PRIORITIES
+            </span>
+
             <h2>Where intervention is needed</h2>
-            <p>County-scoped challenges and feedback requiring review or follow-up.</p>
+
+            <p>
+              County-scoped challenges and feedback requiring review or
+              follow-up.
+            </p>
           </div>
-          <span className="county-overview__source-label">County services</span>
         </div>
 
         <div className="county-overview__priority-grid">
           <article className="county-overview__priority-card county-overview__priority-card--challenge">
             <div className="county-overview__priority-top">
-              <span className="county-overview__priority-icon">
-                <WarningAlt size={20} />
+              <span className="county-overview__priority-kicker">
+                FOLLOW-UP
               </span>
-              <span className="county-overview__priority-kicker">FOLLOW-UP</span>
+
+              <span className="county-overview__availability">
+                {loading
+                  ? 'Loading'
+                  : challengesError || challenges === null
+                    ? 'Unavailable'
+                    : 'CHALLENGES'}
+              </span>
             </div>
 
             <div className="county-overview__priority-number">
-              {challengesError ? '—' : challenges === null ? '—' : unresolvedChallenges.length}
+              {challengeCount}
             </div>
 
             <h3>Unresolved challenges</h3>
-            <p>Reported issues requiring county review or action.</p>
+
+            <p>
+              Reported issues requiring county review or action.
+            </p>
 
             <div className="county-overview__priority-bottom">
-              {challengesError ? (
-                <span className="county-overview__availability county-overview__availability--error">Data unavailable</span>
-              ) : challenges === null ? (
-                <span className="county-overview__availability">Loading records</span>
-              ) : (
-                <span className="county-overview__availability">
-                  {unresolvedChallenges.length === 0 ? 'No unresolved records' : 'Open follow-up records'}
-                </span>
-              )}
+              <span
+                className={`county-overview__availability ${
+                  challengesError
+                    ? 'county-overview__availability--error'
+                    : ''
+                }`}
+              >
+                {loading
+                  ? 'Loading records'
+                  : challengesError || challenges === null
+                    ? 'Data unavailable'
+                    : unresolvedChallenges.length === 0
+                      ? 'No unresolved records'
+                      : 'Open follow-up records'}
+              </span>
+
               <Button
                 kind="ghost"
                 size="sm"
-                renderIcon={ArrowRight}
                 onClick={() => onNavigate('/county-mentor/feedback')}
               >
-                View feedback and challenges
+                View challenges and feedback
               </Button>
             </div>
           </article>
 
           <article className="county-overview__priority-card county-overview__priority-card--feedback">
             <div className="county-overview__priority-top">
-              <span className="county-overview__priority-icon">
-                <Chat size={20} />
+              <span className="county-overview__priority-kicker">
+                REVIEW
               </span>
-              <span className="county-overview__priority-kicker">REVIEW</span>
+
+              <span className="county-overview__availability">
+                {loading
+                  ? 'Loading'
+                  : feedbackError || feedback === null
+                    ? 'Unavailable'
+                    : 'FEEDBACK'}
+              </span>
             </div>
 
             <div className="county-overview__priority-number">
-              {feedbackError ? '—' : feedback === null ? '—' : pendingFeedback.length}
+              {feedbackCount}
             </div>
 
             <h3>Feedback awaiting review</h3>
-            <p>Submitted and under-review county feedback.</p>
+
+            <p>
+              Submitted and under-review county feedback.
+            </p>
 
             <div className="county-overview__priority-bottom">
-              {feedbackError ? (
-                <span className="county-overview__availability county-overview__availability--error">Data unavailable</span>
-              ) : feedback === null ? (
-                <span className="county-overview__availability">Loading records</span>
-              ) : (
-                <span className="county-overview__availability">
-                  {pendingFeedback.length === 0 ? 'No feedback awaiting review' : 'Review queue'}
-                </span>
-              )}
+              <span
+                className={`county-overview__availability ${
+                  feedbackError
+                    ? 'county-overview__availability--error'
+                    : ''
+                }`}
+              >
+                {loading
+                  ? 'Loading records'
+                  : feedbackError || feedback === null
+                    ? 'Data unavailable'
+                    : pendingFeedback.length === 0
+                      ? 'No feedback awaiting review'
+                      : 'Review queue'}
+              </span>
+
               <Button
                 kind="ghost"
                 size="sm"
-                renderIcon={ArrowRight}
                 onClick={() => onNavigate('/county-mentor/feedback')}
               >
                 Review feedback
@@ -486,67 +712,96 @@ function OverviewPage({ title, onNavigate }: OverviewPageProps) {
           </article>
         </div>
 
-        <p className="county-overview__integration-note">
-          The counts above use live county-scoped backend records. The existing Feedback workspace
-          has not yet been integrated with these records.
-        </p>
+        {(challengesError || feedbackError) && (
+          <div className="county-overview__error" role="alert">
+            <span>
+              Some county priority records are unavailable. Check county
+              access permissions and try again.
+            </span>
+
+            <Button
+              kind="ghost"
+              size="sm"
+              onClick={refreshOverview}
+            >
+              Retry
+            </Button>
+          </div>
+        )}
       </section>
 
       {/* 03 — Mentorship performance */}
       <section className="county-overview__section">
         <div className="county-overview__section-heading">
           <div>
-            <span className="county-overview__section-index">03 / MENTORSHIP PERFORMANCE</span>
+            <span className="county-overview__section-index">
+              03 / MENTORSHIP
+            </span>
+
             <h2>Mentor progress comparison</h2>
-            <p>Average recorded progress by mentor.</p>
+
+            <p>
+              Compare average recorded progress across county mentors.
+            </p>
           </div>
-          <span className="county-overview__source-label">Backend records</span>
         </div>
 
         <div className="county-overview__panel">
           <div className="county-overview__panel-toolbar">
             <div>
               <strong>Mentor performance</strong>
-              <span>
-                {progressError
-                  ? 'Progress service unavailable'
-                  : `${mentorPerformance.length} mentor records`}
-              </span>
+
+              <span>{mentorSummaryState}</span>
             </div>
 
             <Button
               kind="tertiary"
               size="sm"
               disabled={mentorPerformance.length < 2}
-              onClick={() => setSortDescending((current) => !current)}
+              onClick={() =>
+                setSortDescending((current) => !current)
+              }
             >
-              Sort: {sortDescending ? 'Highest progress' : 'Lowest progress'}
+              {sortDescending
+                ? 'Highest progress first'
+                : 'Lowest progress first'}
             </Button>
           </div>
 
-          {progressError ? (
+          {mentorPerformance.length === 0 ? (
             <div className="county-overview__empty">
-              <WarningAlt size={20} />
-              <strong>Mentor performance unavailable</strong>
-              <p>The county progress service could not be reached.</p>
-            </div>
-          ) : mentorPerformance.length === 0 ? (
-            <div className="county-overview__empty">
-              <ChartLine size={20} />
-              <strong>No mentor progress records</strong>
-              <p>Actual mentor comparisons will appear when progress summaries are available.</p>
+              <strong>{mentorEmptyState.title}</strong>
+
+              <p>{mentorEmptyState.description}</p>
+
+              {!loading &&
+                (progressError || progress === null) && (
+                  <Button
+                    kind="ghost"
+                    size="sm"
+                    onClick={refreshOverview}
+                  >
+                    Retry
+                  </Button>
+                )}
             </div>
           ) : (
             <div className="county-overview__mentor-list">
               {mentorPerformance.map((mentor, index) => (
-                <article className="county-overview__mentor-row" key={mentor.id}>
+                <article
+                  className="county-overview__mentor-row"
+                  key={mentor.id}
+                >
                   <span className="county-overview__mentor-rank">
                     {String(index + 1).padStart(2, '0')}
                   </span>
 
                   <div className="county-overview__mentor-info">
                     <strong>{mentor.name}</strong>
-                    <span>{mentor.cohorts} cohorts · {mentor.mentees} mentees</span>
+
+                    <span>
+                      {mentor.cohorts} cohorts · {mentor.mentees} mentees
+                    </span>
                   </div>
 
                   <div
@@ -557,10 +812,16 @@ function OverviewPage({ title, onNavigate }: OverviewPageProps) {
                     aria-valuemin={0}
                     aria-valuemax={100}
                   >
-                    <span style={{ width: `${mentor.progress}%` }} />
+                    <span
+                      style={{
+                        width: `${mentor.progress}%`,
+                      }}
+                    />
                   </div>
 
-                  <strong className="county-overview__mentor-value">{mentor.progress}%</strong>
+                  <strong className="county-overview__mentor-value">
+                    {mentor.progress}%
+                  </strong>
                 </article>
               ))}
             </div>
@@ -572,46 +833,70 @@ function OverviewPage({ title, onNavigate }: OverviewPageProps) {
       <section className="county-overview__section">
         <div className="county-overview__section-heading">
           <div>
-            <span className="county-overview__section-index">04 / COUNTY ACTIVITY STREAM</span>
+            <span className="county-overview__section-index">
+              04 / RECENT ACTIVITY
+            </span>
+
             <h2>Latest programme updates</h2>
-            <p>Recent feedback received and challenges reported in the county.</p>
+
+            <p>
+              Recent feedback received and challenges reported in the county.
+            </p>
           </div>
-          <Activity size={20} className="county-overview__section-icon" />
         </div>
 
         <div className="county-overview__activity-grid">
           <div className="county-overview__panel county-overview__activity-panel">
             <div className="county-overview__activity-heading">
               <div>
-                <span className="county-overview__activity-heading-icon county-overview__activity-heading-icon--feedback">
-                  <Chat size={17} />
-                </span>
-                <div>
-                  <h3>Feedback received</h3>
-                  <p>Subject, category, status and submission date.</p>
-                </div>
+                <h3>Feedback received</h3>
+
+                <p>
+                  Subject, category, status and submission date.
+                </p>
               </div>
+
               <span className="county-overview__activity-count">
-                {feedbackError ? '—' : feedback === null ? '—' : feedback.length}
+                {loading
+                  ? '—'
+                  : feedbackError || feedback === null
+                    ? '—'
+                    : feedback.length}
               </span>
             </div>
 
-            {feedbackError ? (
-              <div className="county-overview__activity-empty">Feedback records unavailable.</div>
-            ) : feedback === null ? (
-              <div className="county-overview__activity-empty">Loading feedback records...</div>
+            {loading ? (
+              <div className="county-overview__activity-empty">
+                Loading feedback records...
+              </div>
+            ) : feedbackError || feedback === null ? (
+              <div className="county-overview__activity-empty">
+                Feedback records unavailable.
+              </div>
             ) : feedbackActivity.length === 0 ? (
-              <div className="county-overview__activity-empty">No feedback records returned.</div>
+              <div className="county-overview__activity-empty">
+                No feedback records returned.
+              </div>
             ) : (
               <div className="county-overview__activity-list">
                 {feedbackActivity.map((item) => (
-                  <article className="county-overview__activity-item" key={item.id}>
+                  <article
+                    className="county-overview__activity-item"
+                    key={item.id}
+                  >
                     <div className="county-overview__activity-item-main">
                       <strong>{item.title}</strong>
+
                       <span>{item.category}</span>
-                      <time dateTime={item.date}>{formatDate(item.date)}</time>
+
+                      <time dateTime={item.date}>
+                        {formatDate(item.date)}
+                      </time>
                     </div>
-                    <span className="county-overview__record-status">{item.status}</span>
+
+                    <span className="county-overview__record-status">
+                      {item.status}
+                    </span>
                   </article>
                 ))}
               </div>
@@ -621,38 +906,59 @@ function OverviewPage({ title, onNavigate }: OverviewPageProps) {
           <div className="county-overview__panel county-overview__activity-panel">
             <div className="county-overview__activity-heading">
               <div>
-                <span className="county-overview__activity-heading-icon county-overview__activity-heading-icon--challenge">
-                  <WarningAlt size={17} />
-                </span>
-                <div>
-                  <h3>Challenges reported</h3>
-                  <p>Challenge title, priority, status and reporting date.</p>
-                </div>
+                <h3>Challenges reported</h3>
+
+                <p>
+                  Challenge title, priority, status and reporting date.
+                </p>
               </div>
+
               <span className="county-overview__activity-count">
-                {challengesError ? '—' : challenges === null ? '—' : challenges.length}
+                {loading
+                  ? '—'
+                  : challengesError || challenges === null
+                    ? '—'
+                    : challenges.length}
               </span>
             </div>
 
-            {challengesError ? (
-              <div className="county-overview__activity-empty">Challenge records unavailable.</div>
-            ) : challenges === null ? (
-              <div className="county-overview__activity-empty">Loading challenge records...</div>
+            {loading ? (
+              <div className="county-overview__activity-empty">
+                Loading challenge records...
+              </div>
+            ) : challengesError || challenges === null ? (
+              <div className="county-overview__activity-empty">
+                Challenge records unavailable.
+              </div>
             ) : challengeActivity.length === 0 ? (
-              <div className="county-overview__activity-empty">No challenge records returned.</div>
+              <div className="county-overview__activity-empty">
+                No challenge records returned.
+              </div>
             ) : (
               <div className="county-overview__activity-list">
                 {challengeActivity.map((item) => (
-                  <article className="county-overview__activity-item" key={item.id}>
+                  <article
+                    className="county-overview__activity-item"
+                    key={item.id}
+                  >
                     <div className="county-overview__activity-item-main">
                       <strong>{item.title}</strong>
+
                       <span>
                         {item.category}
-                        {item.priority ? ` · ${item.priority} priority` : ''}
+                        {item.priority
+                          ? ` · ${item.priority} priority`
+                          : ''}
                       </span>
-                      <time dateTime={item.date}>{formatDate(item.date)}</time>
+
+                      <time dateTime={item.date}>
+                        {formatDate(item.date)}
+                      </time>
                     </div>
-                    <span className="county-overview__record-status">{item.status}</span>
+
+                    <span className="county-overview__record-status">
+                      {item.status}
+                    </span>
                   </article>
                 ))}
               </div>
@@ -661,8 +967,12 @@ function OverviewPage({ title, onNavigate }: OverviewPageProps) {
         </div>
 
         {(feedbackError || challengesError) && (
-          <p className="county-overview__activity-warning" role="status">
-            Some activity records could not be loaded. The activity stream may be incomplete.
+          <p
+            className="county-overview__activity-warning"
+            role="status"
+          >
+            Some activity records could not be loaded. The activity stream
+            may be incomplete.
           </p>
         )}
       </section>
@@ -671,9 +981,15 @@ function OverviewPage({ title, onNavigate }: OverviewPageProps) {
       <section className="county-overview__section county-overview__management-section">
         <div className="county-overview__section-heading">
           <div>
-            <span className="county-overview__section-index">05 / MANAGEMENT WORKSPACE</span>
+            <span className="county-overview__section-index">
+              05 / MANAGEMENT
+            </span>
+
             <h2>County programme management</h2>
-            <p>Access the teams and operational areas you coordinate.</p>
+
+            <p>
+              Access the teams and operational areas you coordinate.
+            </p>
           </div>
         </div>
 
@@ -683,12 +999,12 @@ function OverviewPage({ title, onNavigate }: OverviewPageProps) {
             className="county-overview__management-card"
             onClick={() => onNavigate('/county-mentor/mentors')}
           >
-            <span className="county-overview__management-card-icon"><User size={20} /></span>
             <span className="county-overview__management-card-copy">
               <strong>Mentor management</strong>
               <small>Manage county mentors</small>
             </span>
-            <ArrowRight size={18} />
+
+            <span aria-hidden="true">→</span>
           </button>
 
           <button
@@ -696,12 +1012,12 @@ function OverviewPage({ title, onNavigate }: OverviewPageProps) {
             className="county-overview__management-card"
             onClick={() => onNavigate('/county-mentor/mentees')}
           >
-            <span className="county-overview__management-card-icon"><UserMultiple size={20} /></span>
             <span className="county-overview__management-card-copy">
               <strong>Mentee management</strong>
               <small>Manage mentees</small>
             </span>
-            <ArrowRight size={18} />
+
+            <span aria-hidden="true">→</span>
           </button>
 
           <button
@@ -709,12 +1025,12 @@ function OverviewPage({ title, onNavigate }: OverviewPageProps) {
             className="county-overview__management-card"
             onClick={() => onNavigate('/county-mentor/cohorts')}
           >
-            <span className="county-overview__management-card-icon"><ChartLine size={20} /></span>
             <span className="county-overview__management-card-copy">
               <strong>Cohort management</strong>
               <small>View county cohorts</small>
             </span>
-            <ArrowRight size={18} />
+
+            <span aria-hidden="true">→</span>
           </button>
 
           <button
@@ -722,19 +1038,18 @@ function OverviewPage({ title, onNavigate }: OverviewPageProps) {
             className="county-overview__management-card"
             onClick={() => onNavigate('/county-mentor/facilities')}
           >
-            <span className="county-overview__management-card-icon"><Building size={20} /></span>
             <span className="county-overview__management-card-copy">
               <strong>Facility management</strong>
-              <small>View facilities</small>
+              <small>View county facilities</small>
             </span>
-            <ArrowRight size={18} />
+
+            <span aria-hidden="true">→</span>
           </button>
         </div>
       </section>
 
       <footer className="county-overview__footer">
         <span>EmONC Mentorship Training System</span>
-        <span>County Mentor workspace</span>
       </footer>
     </main>
   )
