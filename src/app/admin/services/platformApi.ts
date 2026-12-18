@@ -110,10 +110,15 @@ async function get<T>(path: string) {
 }
 
 // Reads every page of a paged list (the backend gives at most 100 rows a page).
-async function getAll<T>(path: string, query: Record<string, string> = {}): Promise<T[]> {
+// The optional `init` is passed to every page request, for example to send extra headers.
+async function getAll<T>(
+  path: string,
+  query: Record<string, string> = {},
+  init?: RequestInit,
+): Promise<T[]> {
   const pageOf = (page: number) => {
     const params = new URLSearchParams({ ...query, page: String(page), limit: '100' });
-    return backendRequest<T[]>(`${path}?${params}`);
+    return backendRequest<T[]>(`${path}?${params}`, init);
   };
   const first = await pageOf(1);
   const totalPages = first.meta?.totalPages ?? 1;
@@ -260,6 +265,16 @@ export async function assignRole(userId: string, roleId: string, place: PlaceCho
 export const listCounties = () => getAll<Place>('/counties');
 export const listSubCounties = (countyId: string) => getAll<Place>('/sub-counties', { countyId });
 export const listFacilities = (subCountyId: string) => getAll<Place>('/facilities', { subCountyId, isActive: 'true' });
+
+// Facilities an EmONC user may see (needs emonc.facilities.read, not the platform permission).
+// The header tells the backend which organization assignment the request is made for.
+export const listEmoncFacilities = (subCountyId: string, assignmentId: string) =>
+  getAll<Place>(
+    '/facilities/emonc',
+    { subCountyId, isActive: 'true' },
+    { headers: { 'x-organization-assignment-id': assignmentId } },
+  );
+
 export const listCommunityUnits = (facilityId: string) => getAll<Place>('/community-units', { facilityId, isActive: 'true' });
 
 // Whether the signed-in person can manage users (only a System Administrator can read roles).
