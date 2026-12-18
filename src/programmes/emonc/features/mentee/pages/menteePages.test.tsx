@@ -307,7 +307,7 @@ describe('Overview', () => {
     expect(mocked.getCohortHistory).toHaveBeenCalledWith('assignment-place-1')
 
     fireEvent.click(within(modules).getByRole('button', { name: 'View all' }))
-    expect(onNavigate).toHaveBeenCalledWith('/mentee/learning')
+    expect(onNavigate).toHaveBeenCalledWith('/mentee/cohort')
   })
 
   it('still shows the dashboard when the extra parts fail', async () => {
@@ -365,6 +365,32 @@ describe('My learning', () => {
     expect(await within(module).findByText('Done')).toBeTruthy()
     expect(mocked.markMaterialDone).toHaveBeenCalledWith('progress-1', 'material-1')
     expect(mocked.getMenteeModules).toHaveBeenCalledTimes(2)
+  })
+
+  it('plays a YouTube video inside the page and marks it done from there', async () => {
+    const video = {
+      ...learningModule.materials[0],
+      hasFile: false,
+      fileName: '',
+      externalUrl: 'https://www.youtube.com/watch?v=tSGC7VHoN_E',
+    }
+    mocked.getMenteeModules
+      .mockResolvedValueOnce([{ ...learningModule, materials: [video] }])
+      .mockResolvedValueOnce([{ ...learningModule, materials: [{ ...video, completed: true }] }])
+    mocked.markMaterialDone.mockResolvedValue()
+    const open = vi.spyOn(window, 'open')
+    render(<MyLearningPage title="My cohort" />)
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Open PPH video' }))
+    const frame = await screen.findByTitle('PPH video')
+    expect(frame.getAttribute('src')).toBe('https://www.youtube-nocookie.com/embed/tSGC7VHoN_E')
+    expect(open).not.toHaveBeenCalled()
+
+    const dialog = screen.getByRole('dialog')
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Mark as done' }))
+    await waitFor(() => expect(mocked.markMaterialDone).toHaveBeenCalledWith('progress-1', 'material-1'))
+    await waitFor(() => expect(screen.queryByTitle('PPH video')).toBeNull())
+    open.mockRestore()
   })
 
   it('says when materials are still locked', async () => {
@@ -557,6 +583,23 @@ describe('Resources', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Download Resource material-2' }))
     await waitFor(() => expect(mocked.saveFile).toHaveBeenCalledWith(blob, 'material-2.pdf'))
     expect(mocked.downloadMaterialFile).toHaveBeenCalledWith('material-2')
+  })
+
+  it('shows a PDF inside the page', async () => {
+    const createUrl = vi.fn(() => 'blob:pdf-1')
+    const revokeUrl = vi.fn()
+    Object.assign(URL, { createObjectURL: createUrl, revokeObjectURL: revokeUrl })
+    mocked.getMenteeResources.mockResolvedValue([resource('material-1', 'Postpartum haemorrhage')])
+    mocked.downloadMaterialFile.mockResolvedValue(new Blob(['pdf'], { type: 'application/pdf' }))
+    render(<ResourcesPage title="Modules" />)
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Open Resource material-1' }))
+    const frame = await screen.findByTitle('Resource material-1')
+    expect(frame.getAttribute('src')).toBe('blob:pdf-1')
+    expect(mocked.downloadMaterialFile).toHaveBeenCalledWith('material-1')
+
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Download' }))
+    expect(mocked.saveFile).toHaveBeenCalledWith(expect.any(Blob), 'material-1.pdf')
   })
 })
 
