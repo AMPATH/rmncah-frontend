@@ -11,7 +11,7 @@ import { useAuth } from '../../../../../../app/auth/hooks/useAuth'
 import { EMAIL_PATTERN } from '../../../../../../app/auth/utils/passwordRules'
 import { messageOf } from '../../../../../../app/admin/hooks/useAsync'
 import {
-  listFacilities,
+  listEmoncFacilities,
   listSubCounties,
   type Place,
 } from '../../../../../../app/admin/services/platformApi'
@@ -47,6 +47,7 @@ function CreateMentorMenteeModal({
   const { state } = useAuth()
   const user = state.status === 'signedIn' ? state.user : null
   const countyId = findCountyId(user)
+  const countyAssignmentId = findCountyAssignmentId(user)
   const label = roleCode === 'MENTOR' ? 'mentor' : 'mentee'
   const today = getLocalDateKey()
 
@@ -88,12 +89,14 @@ function CreateMentorMenteeModal({
   }, [open, countyId])
 
   // When a sub-county is picked, load its facilities.
+  // This uses the EmONC route and sends the county assignment, so a County Mentor
+  // does not need the platform facilities permission.
   useEffect(() => {
-    if (!subCountyId) return
+    if (!subCountyId || !countyAssignmentId) return
 
     let cancelled = false
 
-    listFacilities(subCountyId)
+    listEmoncFacilities(subCountyId, countyAssignmentId)
       .then((items) => {
         if (!cancelled) setFacilities(items)
       })
@@ -104,7 +107,7 @@ function CreateMentorMenteeModal({
     return () => {
       cancelled = true
     }
-  }, [subCountyId])
+  }, [subCountyId, countyAssignmentId])
 
   const problems = {
     firstName: firstName.trim() ? '' : 'Enter a first name.',
@@ -141,8 +144,6 @@ function CreateMentorMenteeModal({
     setTried(true)
 
     if (Object.values(problems).some(Boolean)) return
-
-    const countyAssignmentId = findCountyAssignmentId(user)
 
     if (!countyAssignmentId) {
       setError('Your account has no active county assignment.')
