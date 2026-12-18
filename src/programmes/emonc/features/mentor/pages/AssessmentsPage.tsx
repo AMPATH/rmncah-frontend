@@ -1,15 +1,21 @@
 
 import { useEffect, useMemo, useState } from 'react'
 
+import { useAuth } from '../../../../../app/auth/hooks/useAuth'
+
 import AssessmentSummary from '../components/assessments/AssessmentSummary'
 import AssessmentFilters from '../components/assessments/AssessmentFilters'
 import AssessmentTable from '../components/assessments/AssessmentTable'
 import AssessmentDetails from '../components/assessments/AssessmentDetails'
 
 import {
+  findMentorAssignmentId,
+} from '../services/mentor-cohort.service'
+
+import {
   getMentorMenteeProgress,
   type MentorMenteeProgress,
-} from '../services/mentor-mentee-progress.service.ts'
+} from '../services/mentor-mentee-progress.service'
 
 import '../styles/mentor-assessments.scss'
 
@@ -26,10 +32,16 @@ function getErrorMessage(error: unknown): string {
 }
 
 function AssessmentsPage({ title }: AssessmentsPageProps) {
+  const { state } = useAuth()
+
+  const user = state.status === 'signedIn' ? state.user : null
+
+  const assignmentId = findMentorAssignmentId(user)
+
   const [assessments, setAssessments] =
     useState<MentorMenteeProgress[] | null>(null)
 
-  const [loading, setLoading] = useState(true)
+  const [loading, setLoading] = useState(Boolean(assignmentId))
   const [error, setError] = useState<string | null>(null)
 
   const [searchTerm, setSearchTerm] = useState('')
@@ -43,8 +55,20 @@ function AssessmentsPage({ title }: AssessmentsPageProps) {
     let active = true
 
     async function loadProgress() {
+      if (!assignmentId) {
+        setAssessments(null)
+        setError(
+          'Your account does not have an active EmONC mentor facility assignment. Learning progress cannot be loaded.',
+        )
+        setLoading(false)
+        return
+      }
+
+      setLoading(true)
+      setError(null)
+
       try {
-        const data = await getMentorMenteeProgress()
+        const data = await getMentorMenteeProgress(assignmentId)
 
         if (active) {
           setAssessments(data)
@@ -67,7 +91,7 @@ function AssessmentsPage({ title }: AssessmentsPageProps) {
     return () => {
       active = false
     }
-  }, [])
+  }, [assignmentId])
 
   const availableAssessments = useMemo(
     () => assessments ?? [],
