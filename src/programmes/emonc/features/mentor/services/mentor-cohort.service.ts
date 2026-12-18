@@ -126,6 +126,7 @@ export function createCohort(payload: CreateCohortPayload) {
   })
 }
 
+// Add a mentee to a cohort.
 export function addMenteeToCohort(
   cohortId: string,
   menteeId: string,
@@ -138,4 +139,17 @@ export function addMenteeToCohort(
     },
     body: JSON.stringify({ menteeId }),
   })
+}
+
+// Remove a mentee's membership from a cohort without deleting their account.
+export function removeMenteeFromCohort(
+  cohortId: string,
+  menteeId: string,
+) {
+  return backendRequest(
+    `/emonc/cohorts/${cohortId}/mentees/${menteeId}/remove`,
+    {
+      method: 'PATCH',
+    },
+  )
 }

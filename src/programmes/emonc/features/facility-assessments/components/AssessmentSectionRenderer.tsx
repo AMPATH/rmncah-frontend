@@ -62,6 +62,29 @@ const PROFILE_GROUPS: ProfileGroup[] = [
   },
 ]
 
+/**
+ * Returns today's date using the Africa/Nairobi timezone.
+ * This avoids UTC and browser-timezone date shifts.
+ */
+function getKenyaDateInputValue(): string {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Africa/Nairobi',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(new Date())
+
+  const year = parts.find((part) => part.type === 'year')?.value
+  const month = parts.find((part) => part.type === 'month')?.value
+  const day = parts.find((part) => part.type === 'day')?.value
+
+  if (!year || !month || !day) {
+    throw new Error('Unable to determine the current Kenya date.')
+  }
+
+  return `${year}-${month}-${day}`
+}
+
 function asObject(value: unknown): Config {
   return value !== null && typeof value === 'object' && !Array.isArray(value)
     ? value as Config
@@ -121,8 +144,11 @@ function getDisplayLabel(part: Config, fallback: string): string {
 
 function readText(...values: unknown[]): string | undefined {
   for (const value of values) {
-    if (typeof value === 'string' && value.trim() !== '') return value.trim()
+    if (typeof value === 'string' && value.trim() !== '') {
+      return value.trim()
+    }
   }
+
   return undefined
 }
 
@@ -133,7 +159,14 @@ function getPartKey(part: Config, fallback: string): string {
 function getPartGroupLabel(part: Config): string | undefined {
   if (part.group !== null && typeof part.group === 'object') {
     const group = asObject(part.group)
-    return readText(group.label, group.title, group.name, group.key, group.code)
+
+    return readText(
+      group.label,
+      group.title,
+      group.name,
+      group.key,
+      group.code,
+    )
   }
 
   return readText(
@@ -198,9 +231,14 @@ function getCompositeGroups(
       }
     }).filter((group) => group.parts.length > 0)
 
-    const covered = groups.reduce((sum, group) => sum + group.parts.length, 0)
+    const covered = groups.reduce(
+      (sum, group) => sum + group.parts.length,
+      0,
+    )
 
-    if (groups.length > 1 && covered === parts.length) return groups
+    if (groups.length > 1 && covered === parts.length) {
+      return groups
+    }
   }
 
   const partGroupLabels = parts.map(getPartGroupLabel)
@@ -230,7 +268,9 @@ function getCompositeGroups(
   }
 
   const labels = parts.map((part, index) =>
-    getDisplayLabel(part, getPartKey(part, String(index))).trim().toLowerCase(),
+    getDisplayLabel(part, getPartKey(part, String(index)))
+      .trim()
+      .toLowerCase(),
   )
 
   const blockSize = findRepeatingBlockSize(labels)
@@ -252,6 +292,7 @@ function isAnswered(value: unknown): boolean {
   if (value === null || value === undefined || value === '') return false
   if (Array.isArray(value)) return value.length > 0
   if (typeof value === 'object') return Object.keys(value).length > 0
+
   return true
 }
 
@@ -322,6 +363,7 @@ function ChoiceControl({
     return (
       <fieldset className="assessment-question__response">
         <legend>{label}</legend>
+
         <div className="assessment-question__checklist">
           {options.map((option) => (
             <label key={option.value}>
@@ -350,6 +392,7 @@ function ChoiceControl({
   return (
     <div className="assessment-question__response">
       <label htmlFor={id}>{label}</label>
+
       <select
         id={id}
         value={value === null || value === undefined ? '' : String(value)}
@@ -357,6 +400,7 @@ function ChoiceControl({
         onChange={(event) => onChange(event.target.value || null)}
       >
         <option value="">Select an option</option>
+
         {options.map((option) => (
           <option key={option.value} value={option.value}>
             {option.label}
@@ -392,6 +436,7 @@ function YesNoControl({
   return (
     <fieldset className="assessment-question__response">
       <legend>{label}</legend>
+
       <div className="assessment-question__choices">
         {choices.map((option) => {
           const selected =
@@ -427,6 +472,7 @@ function ScalarControl({
   onChange,
   readOnly = false,
   helpText,
+  minDate,
 }: {
   id: string
   label: string
@@ -435,6 +481,7 @@ function ScalarControl({
   onChange: (value: unknown) => void
   readOnly?: boolean
   helpText?: string
+  minDate?: string
 }) {
   const inputValue = type === 'date' || type === 'time'
     ? getInputValue(value, type)
@@ -445,12 +492,19 @@ function ScalarControl({
   return (
     <div className="assessment-question__response">
       <label htmlFor={id}>{label}</label>
+
       <input
         id={id}
         type={type}
         value={inputValue}
         disabled={readOnly}
-        min={type === 'number' ? 0 : undefined}
+        min={
+          type === 'number'
+            ? 0
+            : type === 'date'
+              ? minDate
+              : undefined
+        }
         onChange={(event) => {
           const raw = event.target.value
 
@@ -463,6 +517,7 @@ function ScalarControl({
           }
         }}
       />
+
       {helpText && <small>{helpText}</small>}
     </div>
   )
@@ -482,6 +537,7 @@ function CompositePart({
   readOnly: boolean
 }) {
   const key = String(part.key ?? part.code ?? '')
+
   if (!key) return null
 
   const label = getDisplayLabel(part, key)
@@ -529,7 +585,12 @@ function CompositePart({
     )
   }
 
-  if (type === 'NUMBER' || type === 'TEXT' || type === 'DATE' || type === 'TIME') {
+  if (
+    type === 'NUMBER' ||
+    type === 'TEXT' ||
+    type === 'DATE' ||
+    type === 'TIME'
+  ) {
     return (
       <ScalarControl
         id={id}
@@ -545,6 +606,7 @@ function CompositePart({
   return (
     <div className="assessment-question__response">
       <label htmlFor={id}>{label}</label>
+
       <textarea
         id={id}
         value={typeof value === 'string' ? value : ''}
@@ -560,15 +622,18 @@ function QuestionResponse({
   value,
   onChange,
   readOnly,
+  minDate,
 }: {
   question: BackendAssessmentQuestion
   value: unknown
   onChange: (value: unknown) => void
   readOnly: boolean
+  minDate?: string
 }) {
   const configuration = getQuestionConfig(question)
   const type = getResponseType(question)
   const options = getOptions(question)
+
   const helpText = typeof configuration.helpText === 'string'
     ? configuration.helpText
     : undefined
@@ -627,6 +692,7 @@ function QuestionResponse({
         value={value}
         readOnly={readOnly}
         helpText={helpText}
+        minDate={minDate}
         onChange={onChange}
       />
     )
@@ -716,12 +782,14 @@ function QuestionCard({
   value,
   onAnswerChange,
   readOnly,
+  minDate,
 }: {
   question: BackendAssessmentQuestion
   index: number
   value: unknown
   onAnswerChange: (questionId: string, answer: unknown) => void
   readOnly: boolean
+  minDate?: string
 }) {
   return (
     <article className="assessment-question">
@@ -729,6 +797,7 @@ function QuestionCard({
         <span className="assessment-question__source-number">
           {index + 1}.
         </span>
+
         <div>
           <p>{question.question}</p>
           {question.isRequired && <small>Required</small>}
@@ -739,6 +808,7 @@ function QuestionCard({
         question={question}
         value={value}
         readOnly={readOnly}
+        minDate={minDate}
         onChange={(answer) => onAnswerChange(question.id, answer)}
       />
 
@@ -764,6 +834,8 @@ function FacilityProfile({
   onAnswerChange: (questionId: string, answer: unknown) => void
   readOnly: boolean
 }) {
+  const minimumAssessmentDate = getKenyaDateInputValue()
+
   return (
     <div className="assessment-profile">
       <FacilityDetails facility={facility} />
@@ -780,6 +852,7 @@ function FacilityProfile({
                 <h3>{group.title}</h3>
                 <p>{group.description}</p>
               </div>
+
               <span>{groupQuestions.length} questions</span>
             </header>
 
@@ -797,6 +870,11 @@ function FacilityProfile({
                     value={answers[question.id]}
                     onAnswerChange={onAnswerChange}
                     readOnly={readOnly}
+                    minDate={
+                      question.code === 'PROF.DATE'
+                        ? minimumAssessmentDate
+                        : undefined
+                    }
                   />
                 )
               })}

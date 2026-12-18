@@ -11,7 +11,7 @@ import { useAuth } from '../../../../../../app/auth/hooks/useAuth'
 import { EMAIL_PATTERN } from '../../../../../../app/auth/utils/passwordRules'
 import { messageOf } from '../../../../../../app/admin/hooks/useAsync'
 import {
-  listFacilities,
+  listEmoncFacilities,
   listSubCounties,
   type Place,
 } from '../../../../../../app/admin/services/platformApi'
@@ -29,6 +29,15 @@ interface Props {
   onCreated: () => void
 }
 
+function getLocalDateKey(): string {
+  const now = new Date()
+  const year = now.getFullYear()
+  const month = String(now.getMonth() + 1).padStart(2, '0')
+  const day = String(now.getDate()).padStart(2, '0')
+
+  return `${year}-${month}-${day}`
+}
+
 function CreateMentorMenteeModal({
   open,
   roleCode,
@@ -38,7 +47,9 @@ function CreateMentorMenteeModal({
   const { state } = useAuth()
   const user = state.status === 'signedIn' ? state.user : null
   const countyId = findCountyId(user)
+  const countyAssignmentId = findCountyAssignmentId(user)
   const label = roleCode === 'MENTOR' ? 'mentor' : 'mentee'
+  const today = getLocalDateKey()
 
   // Form fields
   const [firstName, setFirstName] = useState('')
@@ -78,12 +89,14 @@ function CreateMentorMenteeModal({
   }, [open, countyId])
 
   // When a sub-county is picked, load its facilities.
+  // This uses the EmONC route and sends the county assignment, so a County Mentor
+  // does not need the platform facilities permission.
   useEffect(() => {
-    if (!subCountyId) return
+    if (!subCountyId || !countyAssignmentId) return
 
     let cancelled = false
 
-    listFacilities(subCountyId)
+    listEmoncFacilities(subCountyId, countyAssignmentId)
       .then((items) => {
         if (!cancelled) setFacilities(items)
       })
@@ -94,7 +107,7 @@ function CreateMentorMenteeModal({
     return () => {
       cancelled = true
     }
-  }, [subCountyId])
+  }, [subCountyId, countyAssignmentId])
 
   const problems = {
     firstName: firstName.trim() ? '' : 'Enter a first name.',
@@ -103,6 +116,10 @@ function CreateMentorMenteeModal({
       ? ''
       : 'Enter a valid email address.',
     facility: facilityId ? '' : 'Choose a facility.',
+    expiry:
+      !roleExpiresAt || roleExpiresAt >= today
+        ? ''
+        : 'Role expiry date cannot be in the past.',
   }
 
   function reset() {
@@ -127,8 +144,6 @@ function CreateMentorMenteeModal({
     setTried(true)
 
     if (Object.values(problems).some(Boolean)) return
-
-    const countyAssignmentId = findCountyAssignmentId(user)
 
     if (!countyAssignmentId) {
       setError('Your account has no active county assignment.')
@@ -270,6 +285,9 @@ function CreateMentorMenteeModal({
           type="date"
           labelText="Role expiry date (optional)"
           value={roleExpiresAt}
+          min={today}
+          invalid={tried && Boolean(problems.expiry)}
+          invalidText={problems.expiry}
           onChange={(e) => setRoleExpiresAt(e.target.value)}
         />
       </Stack>
