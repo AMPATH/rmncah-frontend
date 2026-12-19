@@ -5,6 +5,8 @@ import {
   FolderOpen,
   Certificate,
   Chat,
+  Help,
+  Report,
 } from '@carbon/icons-react'
 
 import type { RoleNavigation } from './navigation.types.ts'
@@ -45,6 +47,16 @@ export const menteeNavigation: RoleNavigation = {
           label: 'Feedback',
           path: '/mentee/feedback',
           icon: <Chat size={20} />,
+        },
+        {
+          label: 'Challenges',
+          path: '/mentee/challenges',
+          icon: <Help size={20} />,
+        },
+        {
+          label: 'My report',
+          path: '/mentee/report',
+          icon: <Report size={20} />,
         },
       ],
     },

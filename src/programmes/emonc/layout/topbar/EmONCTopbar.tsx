@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import {
   Search,
   Notification,
@@ -13,12 +14,15 @@ interface EmONCTopbarProps {
   pageTitle: string
   onMenuClick: () => void
   mobileMenuOpen: boolean
+  // Replaces the notifications button, for roles that have notifications.
+  notifications?: ReactNode
 }
 
 export default function EmONCTopbar({
   pageTitle,
   onMenuClick,
   mobileMenuOpen,
+  notifications,
 }: EmONCTopbarProps) {
   return (
     <header className="emonc-topbar">
@@ -60,13 +64,15 @@ export default function EmONCTopbar({
           <Search size={20} />
         </button>
 
-        <button
-          type="button"
-          className="emonc-topbar__icon-button"
-          aria-label="Notifications"
-        >
-          <Notification size={20} />
-        </button>
+        {notifications ?? (
+          <button
+            type="button"
+            className="emonc-topbar__icon-button"
+            aria-label="Notifications"
+          >
+            <Notification size={20} />
+          </button>
+        )}
 
         <ProfileMenu />
       </div>

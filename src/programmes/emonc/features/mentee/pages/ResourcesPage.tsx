@@ -1,286 +1,247 @@
-
 import { useMemo, useState } from 'react'
-import { Button, Search } from '@carbon/react'
+import { Button, InlineNotification, Search, Select, SelectItem } from '@carbon/react'
+import { Document, FolderOpen, Play, PresentationFile } from '@carbon/icons-react'
 
-import ResourceCard from '../../../components/resources/ResourceCard'
-import ResourceDetails from '../../../components/resources/ResourceDetails'
+import MenteeLoadState from '../components/MenteeLoadState'
+import { Empty, Kpi, PageHeader, Panel } from '../components/ui/MenteeUi'
+import { materialIcon } from '../components/ui/menteeFormat'
 
-import { menteeResourcesData } from '../data/menteeResourcesData'
-import { menteeOverviewData } from '../data/menteeOverviewData'
-
-import type { LearningResource } from '../../../data/models/learning-resource.types.ts'
-
-import '../styles/mentee-resources.scss'
+import { useMenteeData } from '../hooks/useMenteeData'
+import {
+  downloadMaterialFile,
+  getMenteeResources,
+  saveFile,
+  type MenteeResource,
+} from '../services/mentee.service.ts'
+import { openFile } from '../services/openFile.ts'
 
 interface ResourcesPageProps {
   title: string
 }
 
-export default function ResourcesPage({
-  title,
-}: ResourcesPageProps) {
+const ALL_MODULES = 'All modules'
+const ALL_TYPES = 'All types'
+
+export default function ResourcesPage({ title }: ResourcesPageProps) {
+  const { data: resources, loading, error, reload } = useMenteeData(getMenteeResources)
+
   const [searchTerm, setSearchTerm] = useState('')
-  const [selectedModule, setSelectedModule] = useState('All modules')
-  const [selectedType, setSelectedType] = useState('All types')
-  const [selectedResource, setSelectedResource] =
-    useState<LearningResource | null>(null)
+  const [selectedModule, setSelectedModule] = useState(ALL_MODULES)
+  const [selectedType, setSelectedType] = useState(ALL_TYPES)
+  const [busyId, setBusyId] = useState<string | null>(null)
+  const [actionError, setActionError] = useState<string | null>(null)
+
+  const all = useMemo(() => resources ?? [], [resources])
 
   const moduleOptions = useMemo(
-    () =>
-      Array.from(
-        new Set(
-          menteeResourcesData.map(
-            (resource) => resource.moduleTitle,
-          ),
-        ),
-      ).sort(),
-    [],
+    () => Array.from(new Set(all.map((resource) => resource.moduleTitle))).sort(),
+    [all],
   )
 
   const filteredResources = useMemo(() => {
     const normalizedSearch = searchTerm.trim().toLowerCase()
 
-    return menteeResourcesData.filter((resource) => {
+    return all.filter((resource) => {
       const matchesSearch =
         normalizedSearch === '' ||
         resource.title.toLowerCase().includes(normalizedSearch) ||
         resource.description.toLowerCase().includes(normalizedSearch) ||
-        resource.moduleTitle.toLowerCase().includes(normalizedSearch) ||
-        resource.sectionTitle.toLowerCase().includes(normalizedSearch)
-
-      const matchesModule =
-        selectedModule === 'All modules' ||
-        resource.moduleTitle === selectedModule
-
-      const matchesType =
-        selectedType === 'All types' ||
-        resource.type === selectedType
-
+        resource.moduleTitle.toLowerCase().includes(normalizedSearch)
+      const matchesModule = selectedModule === ALL_MODULES || resource.moduleTitle === selectedModule
+      const matchesType = selectedType === ALL_TYPES || resource.type === selectedType
       return matchesSearch && matchesModule && matchesType
     })
-  }, [searchTerm, selectedModule, selectedType])
-
-  const summaryItems = [
-    {
-      label: 'Assigned resources',
-      value: menteeResourcesData.length,
-      description: 'Materials linked to your learning plan',
-    },
-    {
-      label: 'E-books',
-      value: menteeResourcesData.filter(
-        (item) => item.type === 'E-book',
-      ).length,
-      description: 'Digital learning guides',
-    },
-    {
-      label: 'Slides',
-      value: menteeResourcesData.filter(
-        (item) => item.type === 'Slides',
-      ).length,
-      description: 'Mentor teaching presentations',
-    },
-    {
-      label: 'Videos',
-      value: menteeResourcesData.filter(
-        (item) => item.type === 'Video',
-      ).length,
-      description: 'Practical learning videos',
-    },
-  ]
+  }, [all, searchTerm, selectedModule, selectedType])
 
   function handleClearFilters() {
     setSearchTerm('')
-    setSelectedModule('All modules')
-    setSelectedType('All types')
+    setSelectedModule(ALL_MODULES)
+    setSelectedType(ALL_TYPES)
   }
 
-  const hasFilters =
-    searchTerm !== '' ||
-    selectedModule !== 'All modules' ||
-    selectedType !== 'All types'
+  const hasFilters = searchTerm !== '' || selectedModule !== ALL_MODULES || selectedType !== ALL_TYPES
+
+  async function handleFile(resource: MenteeResource, mode: 'open' | 'download') {
+    if (busyId) return
+    setActionError(null)
+    if (mode === 'open' && !resource.hasFile && resource.externalUrl) {
+      window.open(resource.externalUrl, '_blank', 'noopener,noreferrer')
+      return
+    }
+    setBusyId(resource.id)
+    try {
+      if (mode === 'open') {
+        await openFile(() => downloadMaterialFile(resource.id), resource.fileName)
+      } else {
+        saveFile(await downloadMaterialFile(resource.id), resource.fileName)
+      }
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'This resource could not be opened.')
+    } finally {
+      setBusyId(null)
+    }
+  }
+
+  const header = <PageHeader title={title} subtitle="Materials for the modules given to your cohort." />
+
+  if (!resources) {
+    return (
+      <div className="mws-page">
+        {header}
+        <MenteeLoadState loading={loading} error={error} onRetry={() => void reload()} what="resources" />
+      </div>
+    )
+  }
+
+  const count = (type: MenteeResource['type']) => all.filter((item) => item.type === type).length
 
   return (
-    <main className="mentee-resources-page">
-      <header className="mentee-resources-page__header">
-        <div>
-          <span className="mentee-resources-page__eyebrow">
-            MENTEE WORKSPACE
-          </span>
+    <div className="mws-page">
+      {header}
 
-          <h1>{title}</h1>
-
-          <p>
-            Learning materials shared for your assigned training
-            modules by your mentorship programme.
-          </p>
-        </div>
-
-        <div className="mentee-resources-page__context">
-          <span>Assigned learning plan</span>
-          <strong>
-            {menteeOverviewData.learning.planTitle}
-          </strong>
-          <span>{menteeOverviewData.mentee.cohort}</span>
-        </div>
-      </header>
-
-      <section
-        className="mentee-resource-summary"
-        aria-label="Assigned resource summary"
-      >
-        {summaryItems.map((item) => (
-          <article key={item.label}>
-            <span>{item.label}</span>
-            <strong>{item.value}</strong>
-            <p>{item.description}</p>
-          </article>
-        ))}
+      <section className="mws-kpis" aria-label="Resource summary">
+        <Kpi icon={<FolderOpen size={16} />} label="Resources" value={all.length} sub="Materials for your modules" />
+        <Kpi icon={<Document size={16} />} label="E-books" value={count('E-book')} sub="Digital learning guides" />
+        <Kpi icon={<PresentationFile size={16} />} label="Slides" value={count('Slides')} sub="Teaching presentations" />
+        <Kpi icon={<Play size={16} />} label="Videos" value={count('Video')} sub="Practical learning videos" />
       </section>
 
-      <section className="mentee-resource-library">
-        <div className="mentee-resource-library__header">
-          <div>
-            <h2>Your learning materials</h2>
-            <p>
-              Browse resources associated with the modules
-              assigned by your mentor.
-            </p>
-          </div>
+      {actionError && (
+        <InlineNotification
+          className="mws-notice"
+          kind="error"
+          lowContrast
+          title="That did not work."
+          subtitle={actionError}
+          onCloseButtonClick={() => setActionError(null)}
+        />
+      )}
 
-          <span>
-            {filteredResources.length}{' '}
-            {filteredResources.length === 1
-              ? 'resource'
-              : 'resources'}
-          </span>
-        </div>
-
-        <div className="mentee-resource-filters">
-          <div className="mentee-resource-filters__search">
-            <Search
-              size="lg"
-              labelText="Search learning materials"
-              placeholder="Search by title, module or keyword"
-              value={searchTerm}
-              onChange={(event) =>
-                setSearchTerm(event.target.value)
-              }
-            />
-          </div>
-
-          <div className="mentee-resource-filters__field">
-            <label htmlFor="mentee-resource-module">
-              Assigned module
-            </label>
-
-            <select
-              id="mentee-resource-module"
-              value={selectedModule}
-              onChange={(event) =>
-                setSelectedModule(event.target.value)
-              }
-            >
-              <option value="All modules">All modules</option>
-
-              {moduleOptions.map((module) => (
-                <option key={module} value={module}>
-                  {module}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div className="mentee-resource-filters__field">
-            <label htmlFor="mentee-resource-type">
-              Resource type
-            </label>
-
-            <select
-              id="mentee-resource-type"
-              value={selectedType}
-              onChange={(event) =>
-                setSelectedType(event.target.value)
-              }
-            >
-              <option value="All types">All types</option>
-              <option value="E-book">E-book</option>
-              <option value="Slides">Slides</option>
-              <option value="Video">Video</option>
-            </select>
-          </div>
-
-          <div className="mentee-resource-filters__actions">
-            <Button
-              kind="ghost"
-              size="md"
-              disabled={!hasFilters}
-              onClick={handleClearFilters}
-            >
-              Clear filters
-            </Button>
-          </div>
-        </div>
-
-        {filteredResources.length > 0 ? (
-          <div className="mentee-resource-list">
-            {filteredResources.map((resource) => (
-              <ResourceCard
-                variant="mentee"
-                key={resource.id}
-                resource={resource}
-                onView={setSelectedResource}
-              />
+      <Panel
+        id="mentee-resources"
+        title="Your learning materials"
+        count={`${filteredResources.length} ${filteredResources.length === 1 ? 'resource' : 'resources'}`}
+        action={
+          <Button kind="ghost" size="sm" disabled={!hasFilters} onClick={handleClearFilters}>
+            Clear filters
+          </Button>
+        }
+      >
+        <div className="mws-toolbar">
+          <Search
+            size="md"
+            labelText="Search learning materials"
+            placeholder="Search by title, module or keyword"
+            value={searchTerm}
+            onChange={(event) => setSearchTerm(event.target.value)}
+          />
+          <Select
+            id="mentee-resource-module"
+            labelText="Module"
+            size="md"
+            value={selectedModule}
+            onChange={(event) => setSelectedModule(event.target.value)}
+          >
+            <SelectItem value={ALL_MODULES} text={ALL_MODULES} />
+            {moduleOptions.map((module) => (
+              <SelectItem key={module} value={module} text={module} />
             ))}
-          </div>
-        ) : (
-          <div className="mentee-resource-empty">
-            <h3>
-              {menteeResourcesData.length === 0
-                ? 'No learning materials assigned yet'
-                : 'No resources found'}
-            </h3>
+          </Select>
+          <Select
+            id="mentee-resource-type"
+            labelText="Resource type"
+            size="md"
+            value={selectedType}
+            onChange={(event) => setSelectedType(event.target.value)}
+          >
+            <SelectItem value={ALL_TYPES} text={ALL_TYPES} />
+            <SelectItem value="E-book" text="E-book" />
+            <SelectItem value="Slides" text="Slides" />
+            <SelectItem value="Video" text="Video" />
+          </Select>
+        </div>
 
+        {filteredResources.length === 0 ? (
+          <Empty title={all.length === 0 ? 'No learning materials yet' : 'No resources found'}>
             <p>
-              {menteeResourcesData.length === 0
-                ? 'Your assigned mentor has not shared learning materials for your current learning plan.'
-                : 'No learning materials match your search or selected filters. Try changing your search criteria.'}
+              {all.length === 0
+                ? 'Materials appear here once your cohort is given a module that has some.'
+                : 'No learning materials match your search or filters.'}
             </p>
-
-            {hasFilters && (
-              <Button
-                kind="tertiary"
-                size="sm"
-                onClick={handleClearFilters}
-              >
-                Clear filters
-              </Button>
-            )}
+          </Empty>
+        ) : (
+          <div className="mws-table-wrap">
+            <table className="mws-table">
+              <thead>
+                <tr>
+                  <th scope="col">Material</th>
+                  <th scope="col">Module</th>
+                  <th scope="col">Type</th>
+                  <th scope="col" className="mws-table__end">
+                    <span className="cds--visually-hidden">Actions</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {filteredResources.map((resource) => {
+                  const canOpen = resource.hasFile || Boolean(resource.externalUrl)
+                  const busy = busyId === resource.id
+                  return (
+                    <tr key={resource.id}>
+                      <td>
+                        <div className="mws-row-title">
+                          <span className="mws-row-title__icon mws-row-title__icon--plain" aria-hidden="true">
+                            {materialIcon[resource.type]}
+                          </span>
+                          <div>
+                            <span className="mws-row-title__name">{resource.title}</span>
+                            {(resource.description || resource.fileName) && (
+                              <span className="mws-row-title__meta">{resource.description || resource.fileName}</span>
+                            )}
+                          </div>
+                        </div>
+                      </td>
+                      <td>{resource.moduleTitle}</td>
+                      <td className="mws-table__nowrap">
+                        {resource.type}
+                        {resource.duration && <span className="mws-row-title__meta">{resource.duration}</span>}
+                      </td>
+                      <td className="mws-table__end">
+                        {canOpen ? (
+                          <span className="mws-row-actions">
+                            <Button
+                              kind="tertiary"
+                              size="sm"
+                              disabled={busy}
+                              aria-label={`Open ${resource.title}`}
+                              onClick={() => void handleFile(resource, 'open')}
+                            >
+                              {busy ? 'Opening...' : 'Open'}
+                            </Button>
+                            {resource.hasFile && (
+                              <Button
+                                kind="ghost"
+                                size="sm"
+                                disabled={busy}
+                                aria-label={`Download ${resource.title}`}
+                                onClick={() => void handleFile(resource, 'download')}
+                              >
+                                Download
+                              </Button>
+                            )}
+                          </span>
+                        ) : (
+                          <span className="mws-row-title__meta">No file attached</span>
+                        )}
+                      </td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
           </div>
         )}
-      </section>
-
-      <footer className="mentee-resources-page__footer">
-        <span>EmONC Mentorship Training System</span>
-        <span>Mentee workspace</span>
-      </footer>
-
-      {selectedResource && (
-        <div className="mentee-resource-overlay">
-          <button
-            type="button"
-            className="mentee-resource-overlay__backdrop"
-            aria-label="Close resource details"
-            onClick={() => setSelectedResource(null)}
-          />
-
-          <ResourceDetails
-            variant="mentee"
-            resource={selectedResource}
-            onClose={() => setSelectedResource(null)}
-          />
-        </div>
-      )}
-    </main>
+      </Panel>
+    </div>
   )
 }
