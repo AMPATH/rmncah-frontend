@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useState } from 'react'
 
 import { useAuth } from '../../../../../../app/auth/hooks/useAuth'
+
 import {
   addMenteeToCohort,
   findMentorAssignmentId,
@@ -32,6 +33,8 @@ function CohortMentees({
   const { state } = useAuth()
   const user = state.status === 'signedIn' ? state.user : null
 
+  const assignmentId = findMentorAssignmentId(user)
+
   const [members, setMembers] = useState<CohortMember[]>([])
   const [eligible, setEligible] = useState<Mentee[]>([])
   const [loading, setLoading] = useState(true)
@@ -46,48 +49,77 @@ function CohortMentees({
   useEffect(() => {
     let cancelled = false
 
-    Promise.all([
-      getCohortMentees(cohortId),
-      getEligibleMentees(),
-    ])
-      .then(([memberList, eligibleList]) => {
+    const run = async () => {
+      await Promise.resolve()
+
+      if (!assignmentId) {
+        if (!cancelled) {
+          setMembers([])
+          setEligible([])
+          setError(
+            'Your account has no active EmONC Mentor assignment.',
+          )
+          setLoading(false)
+        }
+        return
+      }
+
+      if (!cancelled) {
+        setLoading(true)
+        setError('')
+      }
+
+      try {
+        const [memberList, eligibleList] = await Promise.all([
+          getCohortMentees(cohortId, assignmentId),
+          getEligibleMentees(assignmentId),
+        ])
+
         if (cancelled) return
 
         setMembers(memberList)
         setEligible(eligibleList)
         setError('')
-      })
-      .catch((err: unknown) => {
-        if (cancelled) return
-
-        setError(errorText(err))
-      })
-      .finally(() => {
+      } catch (err: unknown) {
+        if (!cancelled) {
+          setError(errorText(err))
+        }
+      } finally {
         if (!cancelled) {
           setLoading(false)
         }
-      })
+      }
+    }
+
+    void run()
 
     return () => {
       cancelled = true
     }
-  }, [cohortId])
+  }, [cohortId, assignmentId])
 
   // Refresh both membership lists after a successful change.
   const load = useCallback(async () => {
+    if (!assignmentId) {
+      setError(
+        'Your account has no active EmONC Mentor assignment.',
+      )
+      return
+    }
+
     try {
       const [memberList, eligibleList] = await Promise.all([
-        getCohortMentees(cohortId),
-        getEligibleMentees(),
+        getCohortMentees(cohortId, assignmentId),
+        getEligibleMentees(assignmentId),
       ])
 
       setMembers(memberList)
       setEligible(eligibleList)
       setError('')
-    } catch (err) {
+    } catch (err: unknown) {
       setError(errorText(err))
     }
-  }, [cohortId])
+  }, [cohortId, assignmentId])
 
   // Identify mentees already assigned to this cohort.
   const assignedIds = new Set(
@@ -109,15 +141,15 @@ function CohortMentees({
       return
     }
 
-    if (assignedIds.has(menteeId)) {
-      setError('This mentee is already assigned to this cohort.')
+    if (!assignmentId) {
+      setError(
+        'Your account has no active EmONC Mentor assignment.',
+      )
       return
     }
 
-    const assignmentId = findMentorAssignmentId(user)
-
-    if (!assignmentId) {
-      setError('Your account has no active mentor assignment.')
+    if (assignedIds.has(menteeId)) {
+      setError('This mentee is already assigned to this cohort.')
       return
     }
 
@@ -136,7 +168,7 @@ function CohortMentees({
 
       await load()
       onAdded()
-    } catch (err) {
+    } catch (err: unknown) {
       setError(errorText(err))
     } finally {
       setSavingId(null)
@@ -153,6 +185,13 @@ function CohortMentees({
       return
     }
 
+    if (!assignmentId) {
+      setError(
+        'Your account has no active EmONC Mentor assignment.',
+      )
+      return
+    }
+
     const member = selectedMember
 
     setRemovingId(member.menteeId)
@@ -163,6 +202,7 @@ function CohortMentees({
       await removeMenteeFromCohort(
         cohortId,
         member.menteeId,
+        assignmentId,
       )
 
       setSelectedMember(null)
@@ -173,7 +213,7 @@ function CohortMentees({
 
       await load()
       onAdded()
-    } catch (err) {
+    } catch (err: unknown) {
       setError(errorText(err))
     } finally {
       setRemovingId(null)
@@ -356,6 +396,7 @@ function CohortMentees({
                     className="cohort-mentees__add-button"
                     disabled={
                       !canAdd ||
+                      !assignmentId ||
                       savingId !== null ||
                       removingId !== null
                     }
@@ -415,7 +456,9 @@ function CohortMentees({
               <button
                 type="button"
                 className="cohort-mentees__dialog-confirm"
-                disabled={removingId !== null}
+                disabled={
+                  removingId !== null || !assignmentId
+                }
                 onClick={() => void handleRemove()}
               >
                 {removingId !== null
