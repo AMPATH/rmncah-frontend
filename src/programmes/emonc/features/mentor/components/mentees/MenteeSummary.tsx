@@ -2,7 +2,6 @@ interface MenteeSummaryProps {
   totalMentees: number
   totalCohorts: number
 }
-
 export default function MenteeSummary({
   totalMentees,
   totalCohorts,
@@ -10,8 +9,6 @@ export default function MenteeSummary({
   const items = [
     { label: 'Assigned mentees', value: totalMentees },
     { label: 'Assigned cohorts', value: totalCohorts },
-    { label: 'Competency tracking', value: '—' },
-    { label: 'Learning progress', value: '—' },
   ]
 
   return (
