@@ -82,8 +82,16 @@ export interface MentorLearningPlansResult {
   warnings: string[]
 }
 
-async function requestData<T>(path: string): Promise<T> {
-  const response = await backendRequest<T>(path)
+async function requestData<T>(
+  path: string,
+  assignmentId: string,
+): Promise<T> {
+  const response = await backendRequest<T>(path, {
+    headers: {
+      'x-organization-assignment-id': assignmentId,
+    },
+  })
+
   return response.data
 }
 
@@ -222,8 +230,19 @@ function getActiveMenteeCount(cohort: ApiCohort): number | null {
   ).size
 }
 
-export async function getMentorLearningPlans(): Promise<MentorLearningPlansResult> {
-  const cohorts = await requestData<ApiCohort[]>('/emonc/cohorts/mine')
+export async function getMentorLearningPlans(
+  assignmentId: string,
+): Promise<MentorLearningPlansResult> {
+  if (!assignmentId.trim()) {
+    throw new Error(
+      'Your EmONC mentor assignment is unavailable. Learning plans cannot be loaded.',
+    )
+  }
+
+  const cohorts = await requestData<ApiCohort[]>(
+    '/emonc/cohorts/mine',
+    assignmentId,
+  )
 
   if (!Array.isArray(cohorts)) {
     throw new Error('The cohorts endpoint returned an invalid response.')
@@ -236,10 +255,14 @@ export async function getMentorLearningPlans(): Promise<MentorLearningPlansResul
       cohorts.map((cohort) =>
         requestData<ApiModuleAssignment[]>(
           `/emonc/cohort-module-assignments/${cohort.id}/modules`,
+          assignmentId,
         ),
       ),
     ),
-    requestData<ApiProgress[]>('/emonc/progress/mentor').then(
+    requestData<ApiProgress[]>(
+      '/emonc/progress/mentor',
+      assignmentId,
+    ).then(
       (value) => ({
         status: 'fulfilled' as const,
         value,
@@ -308,6 +331,7 @@ export async function getMentorLearningPlans(): Promise<MentorLearningPlansResul
     allAssignments.map(({ assignment }) =>
       requestData<ApiTrainingSession[]>(
         `/emonc/training-sessions/assignments/${assignment.id}`,
+        assignmentId,
       ),
     ),
   )

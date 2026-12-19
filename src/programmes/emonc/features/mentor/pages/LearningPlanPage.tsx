@@ -2,10 +2,13 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Button } from '@carbon/react'
 
+import { useAuth } from '../../../../../app/auth/hooks/useAuth'
+
 import LearningPlanSummary from '../components/learning-plan/LearningPlanSummary'
 import LearningPlanFilters from '../components/learning-plan/LearningPlanFilters'
 import LearningPlanList from '../components/learning-plan/LearningPlanList'
 
+import { findMentorAssignmentId } from '../services/mentor-cohort.service'
 import { getMentorLearningPlans } from '../services/mentor-learning-plan.service'
 
 import type { MentorApiLearningPlan } from '../types/mentor.types'
@@ -16,7 +19,15 @@ interface LearningPlanPageProps {
   title: string
 }
 
+const MISSING_ASSIGNMENT_ERROR =
+  'No active EmONC mentor facility assignment was found for your account. Contact your County RH Mentor to verify your assignment.'
+
 function LearningPlanPage({ title }: LearningPlanPageProps) {
+  const { state } = useAuth()
+
+  const user = state.status === 'signedIn' ? state.user : null
+  const assignmentId = findMentorAssignmentId(user)
+
   const [plans, setPlans] = useState<MentorApiLearningPlan[]>([])
   const [searchTerm, setSearchTerm] = useState('')
   const [selectedCohort, setSelectedCohort] = useState('All cohorts')
@@ -31,7 +42,13 @@ function LearningPlanPage({ title }: LearningPlanPageProps) {
   useEffect(() => {
     let active = true
 
-    getMentorLearningPlans()
+    if (!assignmentId) {
+      return () => {
+        active = false
+      }
+    }
+
+    getMentorLearningPlans(assignmentId)
       .then((result) => {
         if (!active) return
 
@@ -57,7 +74,7 @@ function LearningPlanPage({ title }: LearningPlanPageProps) {
     return () => {
       active = false
     }
-  }, [reloadKey])
+  }, [assignmentId, reloadKey])
 
   const cohortOptions = useMemo(
     () => [...new Set(plans.map((plan) => plan.cohortName))],
@@ -105,6 +122,9 @@ function LearningPlanPage({ title }: LearningPlanPageProps) {
     setReloadKey((key) => key + 1)
   }
 
+  const displayError = assignmentId ? error : MISSING_ASSIGNMENT_ERROR
+  const isLoading = Boolean(assignmentId) && loading
+
   return (
     <main className="mentor-learning-plan">
       <header className="mentor-learning-plan__header">
@@ -116,33 +136,35 @@ function LearningPlanPage({ title }: LearningPlanPageProps) {
         </div>
       </header>
 
-      {loading && (
+      {isLoading && (
         <div className="learning-plan-state" role="status">
           Loading cohort learning plans…
         </div>
       )}
 
-      {!loading && error && (
+      {!isLoading && displayError && (
         <div
           className="learning-plan-state learning-plan-state--error"
           role="alert"
         >
           <div>
             <strong>Unable to load learning plans</strong>
-            <p>{error}</p>
+            <p>{displayError}</p>
           </div>
 
-          <Button
-            kind="secondary"
-            size="sm"
-            onClick={handleRetry}
-          >
-            Try again
-          </Button>
+          {assignmentId && (
+            <Button
+              kind="secondary"
+              size="sm"
+              onClick={handleRetry}
+            >
+              Try again
+            </Button>
+          )}
         </div>
       )}
 
-      {!loading && !error && (
+      {!isLoading && !displayError && (
         <>
           {warnings.length > 0 && (
             <div
