@@ -70,6 +70,12 @@ import './App.scss'
 const DEFAULT_PATH = '/program-lead/overview'
 const EMONC_PREFIX = '/emonc'
 
+// Old mentee addresses, kept so saved links still open the right page.
+const RENAMED_PATHS: Record<string, string> = {
+  '/mentee/learning': '/mentee/cohort',
+  '/mentee/resources': '/mentee/modules',
+}
+
 function getRoleDefaultPath(role: UserRole): string {
   const items = navigationByRole[role].groups.flatMap(
     (group) => group.items,
@@ -94,9 +100,10 @@ function App() {
   const availableRoles = getEmoncRoles(user)
 
   // Identify the requested internal EmONC route.
-  const requestedPath = location.pathname.startsWith(EMONC_PREFIX)
+  const rawPath = location.pathname.startsWith(EMONC_PREFIX)
     ? location.pathname.slice(EMONC_PREFIX.length) || DEFAULT_PATH
     : DEFAULT_PATH
+  const requestedPath = RENAMED_PATHS[rawPath] ?? rawPath
 
   // Determine which role owns the requested route.
   const matchedRole = (
@@ -407,7 +414,7 @@ function App() {
 
     if (
       activeRole === 'mentee' &&
-      activePath === '/mentee/learning'
+      activePath === '/mentee/cohort'
     ) {
       return <MyLearningPage title={pageTitle} />
     }
@@ -428,7 +435,7 @@ function App() {
 
     if (
       activeRole === 'mentee' &&
-      activePath === '/mentee/resources'
+      activePath === '/mentee/modules'
     ) {
       return <MenteeResourcesPage title={pageTitle} />
     }
