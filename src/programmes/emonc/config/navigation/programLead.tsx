@@ -31,6 +31,11 @@ export const programLeadNavigation: RoleNavigation = {
       label: 'Curriculum Management',
       items: [
         {
+          label: 'Module Library',
+          path: '/program-lead/module-library',
+          icon: <Document size={20} />,
+        },
+        {
           label: 'Training Modules',
           path: '/program-lead/training-modules',
           icon: <DocumentTasks size={20} />,
