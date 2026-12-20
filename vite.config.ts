@@ -25,16 +25,6 @@ export default defineConfig({
         target: 'http://localhost:3000',
         rewrite: (path) => path.replace(/^\/backend/, '/api'),
       },
-
-      // EmONC curriculum data — emoncdb.json
-      '/emonc-api': {
-        target: 'http://localhost:3001',
-      },
-
-      // Facility Assessment data — site-assessments.json
-      '/assessment-api': {
-        target: 'http://localhost:3001',
-      },
     },
   },
 })
