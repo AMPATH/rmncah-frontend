@@ -24,8 +24,8 @@ export const menteeNavigation: RoleNavigation = {
           icon: <Dashboard size={20} />,
         },
         {
-          label: 'My learning',
-          path: '/mentee/learning',
+          label: 'My cohort',
+          path: '/mentee/cohort',
           icon: <DocumentTasks size={20} />,
         },
         {
@@ -39,8 +39,8 @@ export const menteeNavigation: RoleNavigation = {
           icon: <Certificate size={20} />,
         },
         {
-          label: 'Resources',
-          path: '/mentee/resources',
+          label: 'Modules',
+          path: '/mentee/modules',
           icon: <FolderOpen size={20} />,
         },
         {
