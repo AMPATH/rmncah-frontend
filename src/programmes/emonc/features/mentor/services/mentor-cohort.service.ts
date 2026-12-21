@@ -8,17 +8,17 @@ interface ApiCohort {
   id: string
   name: string
   description: string | null
-  startDate: string
-  endDate: string
+  startDate: string | null
+  endDate: string | null
   status: string
   facility?: {
     id?: string
-    name: string
-  }
+    name: string | null
+  } | null
   memberships?: {
     menteeId: string
     status: string
-  }[]
+  }[] | null
 }
 
 export interface Mentee {
@@ -50,28 +50,37 @@ async function requestData<T>(
   return response.data
 }
 
-// Progress is not provided by this endpoint yet, so it is left at 0.
 function toMentorCohort(cohort: ApiCohort): MentorCohort {
-  const status = cohort.status.toLowerCase()
+  const statusMap: Record<string, string> = {
+    DRAFT: 'Draft',
+    ACTIVE: 'Active',
+    PAUSED: 'Paused',
+    COMPLETED: 'Completed',
+    CANCELLED: 'Cancelled',
+  }
+
+  const statusKey = cohort.status.trim().toUpperCase()
 
   return {
     id: cohort.id,
     name: cohort.name,
-    description: cohort.description ?? '',
-    facility: cohort.facility?.name ?? 'Unknown facility',
-    status: status.charAt(0).toUpperCase() + status.slice(1),
+    description: cohort.description,
+    facility: cohort.facility?.name ?? null,
+    status: statusMap[statusKey] ?? 'Unknown',
     startDate: cohort.startDate,
     endDate: cohort.endDate,
-    menteesCount:
-      cohort.memberships?.filter(
-        (membership) => membership.status.toLowerCase() === 'active',
-      ).length ?? 0,
-    progress: 0,
-    completedCount: 0,
-    inProgressCount: 0,
-    needsSupportCount: 0,
-    trainingModules: [],
-  } as unknown as MentorCohort
+    menteesCount: Array.isArray(cohort.memberships)
+      ? cohort.memberships.filter(
+          (membership) => membership.status.trim().toUpperCase() === 'ACTIVE',
+        ).length
+      : null,
+    progress: null,
+    completedCount: null,
+    inProgressCount: null,
+    needsSupportCount: null,
+    trainingModules: null,
+    nextSession: null,
+  }
 }
 
 // Retrieve cohorts for the authenticated Mentor assignment.
