@@ -1,4 +1,3 @@
-
 import { Button, Tag } from '@carbon/react'
 
 import type { MentorApiLearningPlan } from '../../types/mentor.types.ts'
@@ -16,10 +15,10 @@ function getPlanTagType(
   status: MentorApiLearningPlan['status'],
 ): 'gray' | 'blue' | 'green' | 'red' {
   switch (status) {
+    case 'Active':
+      return 'blue'
     case 'Completed':
       return 'green'
-    case 'In Progress':
-      return 'blue'
     case 'Cancelled':
       return 'red'
     default:
@@ -27,12 +26,12 @@ function getPlanTagType(
   }
 }
 
-function formatDate(value: string): string {
-  if (!value) return 'Not specified'
+function formatDate(value: string | null): string {
+  if (!value) return 'Unavailable'
 
   const date = new Date(`${value}T00:00:00`)
 
-  if (Number.isNaN(date.getTime())) return value
+  if (Number.isNaN(date.getTime())) return 'Unavailable'
 
   return new Intl.DateTimeFormat(undefined, {
     day: 'numeric',
@@ -56,11 +55,11 @@ function LearningPlanCard({
             <div className="learning-plan-card__title-row">
               <h3>{plan.title}</h3>
               <Tag type={getPlanTagType(plan.status)}>
-                {plan.status}
+                {plan.status ?? 'Status unavailable'}
               </Tag>
             </div>
 
-            <p>{plan.description}</p>
+            {plan.description && <p>{plan.description}</p>}
           </div>
         </div>
 
@@ -70,7 +69,7 @@ function LearningPlanCard({
           </span>
 
           <span>
-            <strong>Facility:</strong> {plan.facility}
+            <strong>Facility:</strong> {plan.facility ?? 'Unavailable'}
           </span>
 
           <span>
@@ -80,9 +79,7 @@ function LearningPlanCard({
 
           <span>
             <strong>Active mentees:</strong>{' '}
-            {plan.menteesCount === null || plan.menteesCount === undefined
-              ? 'Unavailable'
-              : plan.menteesCount}
+            {plan.menteesCount ?? 'Unavailable'}
           </span>
         </div>
 
@@ -97,7 +94,11 @@ function LearningPlanCard({
             </strong>
           </div>
 
-          {progress !== null && progress !== undefined ? (
+          {progress !== null &&
+          progress !== undefined &&
+          Number.isFinite(progress) &&
+          progress >= 0 &&
+          progress <= 100 ? (
             <div
               className="learning-plan-card__progress-track"
               role="progressbar"
@@ -108,21 +109,26 @@ function LearningPlanCard({
             >
               <span
                 style={{
-                  width: `${Math.max(0, Math.min(100, progress))}%`,
+                  width: `${progress}%`,
                 }}
               />
             </div>
           ) : (
             <p className="learning-plan-card__progress-unavailable">
-              No progress figure is currently available from the backend.
+              No valid progress figure is currently available from the backend.
             </p>
           )}
         </div>
 
         <div className="learning-plan-card__footer">
           <span>
-            {plan.modules.length} assigned modules · {plan.sessions.length}{' '}
-            training sessions
+            {plan.modulesAvailable
+              ? `${plan.modules.length} assigned modules`
+              : 'Assigned modules unavailable'}
+            {' · '}
+            {plan.sessionsAvailable
+              ? `${plan.sessions.length} training sessions`
+              : 'Training sessions unavailable'}
           </span>
 
           <Button
@@ -140,12 +146,12 @@ function LearningPlanCard({
         <div className="learning-plan-card__details">
           <LearningPlanModuleList
             modules={plan.modules}
-            available={plan.modulesAvailable !== false}
+            available={plan.modulesAvailable === true}
           />
 
           <LearningPlanSessions
             sessions={plan.sessions}
-            available={plan.sessionsAvailable !== false}
+            available={plan.sessionsAvailable === true}
           />
         </div>
       )}
