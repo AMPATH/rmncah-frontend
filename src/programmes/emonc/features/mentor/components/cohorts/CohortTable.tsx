@@ -9,12 +9,42 @@ function CohortTable({
   cohorts,
   onViewCohort,
 }: CohortTableProps) {
-  function formatDate(date: string) {
+  function formatDate(date: string | null) {
+    if (!date) return 'Unavailable'
+
+    const dateKey = date.slice(0, 10)
+
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(dateKey)) {
+      return 'Unavailable'
+    }
+
+    const parts = dateKey.split('-').map(Number)
+
+    if (
+      parts[0] < 1 ||
+      parts[1] < 1 ||
+      parts[1] > 12 ||
+      parts[2] < 1 ||
+      parts[2] > 31
+    ) {
+      return 'Unavailable'
+    }
+
+    const parsed = new Date(parts[0], parts[1] - 1, parts[2])
+
+    if (
+      parsed.getFullYear() !== parts[0] ||
+      parsed.getMonth() !== parts[1] - 1 ||
+      parsed.getDate() !== parts[2]
+    ) {
+      return 'Unavailable'
+    }
+
     return new Intl.DateTimeFormat('en-GB', {
       day: '2-digit',
       month: 'short',
       year: 'numeric',
-    }).format(new Date(`${date}T00:00:00`))
+    }).format(parsed)
   }
 
   return (
@@ -44,26 +74,30 @@ function CohortTable({
                 </span>
               </td>
 
-              <td>{cohort.facility}</td>
+              <td>{cohort.facility ?? 'Unavailable'}</td>
 
-              <td>{cohort.menteesCount}</td>
+              <td>{cohort.menteesCount ?? 'Unavailable'}</td>
 
               <td>
-                <div className="mentor-cohort-table__progress">
-                  <div className="mentor-cohort-table__progress-track">
-                    <div
-                      className="mentor-cohort-table__progress-fill"
-                      style={{
-                        width: `${Math.min(
-                          100,
-                          Math.max(0, cohort.progress),
-                        )}%`,
-                      }}
-                    />
-                  </div>
+                {cohort.progress === null
+                  ? 'Unavailable'
+                  : (
+                    <div className="mentor-cohort-table__progress">
+                      <div className="mentor-cohort-table__progress-track">
+                        <div
+                          className="mentor-cohort-table__progress-fill"
+                          style={{
+                            width: `${Math.min(
+                              100,
+                              Math.max(0, cohort.progress),
+                            )}%`,
+                          }}
+                        />
+                      </div>
 
-                  <span>{cohort.progress}%</span>
-                </div>
+                      <span>{cohort.progress}%</span>
+                    </div>
+                  )}
               </td>
 
               <td>
