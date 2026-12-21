@@ -1179,12 +1179,13 @@ const AssessmentQuestionsPage = ({
             id="assessment-title"
             labelText="Assessment title"
             value={assessmentForm.title}
-            onChange={(event) =>
+            onChange={(event) => {
+              const value = event.currentTarget.value
               setAssessmentForm((current) => ({
                 ...current,
-                title: event.currentTarget.value,
+                title: value,
               }))
-            }
+            }}
             required
           />
 
@@ -1192,12 +1193,13 @@ const AssessmentQuestionsPage = ({
             id="assessment-description"
             labelText="Description"
             value={assessmentForm.description}
-            onChange={(event) =>
+            onChange={(event) => {
+              const value = event.currentTarget.value
               setAssessmentForm((current) => ({
                 ...current,
-                description: event.currentTarget.value,
+                description: value,
               }))
-            }
+            }}
             rows={3}
           />
 
@@ -1242,12 +1244,13 @@ const AssessmentQuestionsPage = ({
               labelText="Module section"
               value={assessmentForm.moduleSectionId}
               disabled={Boolean(assessmentToUpdate)}
-              onChange={(event) =>
+              onChange={(event) => {
+                const value = event.currentTarget.value
                 setAssessmentForm((current) => ({
                   ...current,
-                  moduleSectionId: event.currentTarget.value,
+                  moduleSectionId: value,
                 }))
-              }
+              }}
             >
               <SelectItem value="" text="Select a module section" />
 
@@ -1269,12 +1272,13 @@ const AssessmentQuestionsPage = ({
             max="100"
             step="0.01"
             value={assessmentForm.passMark}
-            onChange={(event) =>
+            onChange={(event) => {
+              const value = event.currentTarget.value
               setAssessmentForm((current) => ({
                 ...current,
-                passMark: event.currentTarget.value,
+                passMark: value,
               }))
-            }
+            }}
           />
         </div>
       </Modal>
@@ -1304,12 +1308,13 @@ const AssessmentQuestionsPage = ({
             id="question-text"
             labelText="Question"
             value={questionForm.questionText}
-            onChange={(event) =>
+            onChange={(event) => {
+              const value = event.currentTarget.value
               setQuestionForm((current) => ({
                 ...current,
-                questionText: event.currentTarget.value,
+                questionText: value,
               }))
-            }
+            }}
             rows={4}
           />
 
@@ -1317,14 +1322,15 @@ const AssessmentQuestionsPage = ({
             id="question-type"
             labelText="Question type"
             value={questionForm.type}
-            onChange={(event) =>
+            onChange={(event) => {
+              const value = event.currentTarget.value as ProgramLeadQuestionType
               setQuestionForm((current) => ({
                 ...current,
-                type: event.currentTarget.value as ProgramLeadQuestionType,
+                type: value,
                 options: '',
                 correctAnswer: '',
               }))
-            }
+            }}
           >
             <SelectItem value="MULTIPLE_CHOICE" text="Multiple choice" />
             <SelectItem value="TRUE_FALSE" text="True / False" />
@@ -1336,12 +1342,13 @@ const AssessmentQuestionsPage = ({
               labelText="Answer options"
               helperText="Enter one option per line. At least two unique options are required."
               value={questionForm.options}
-              onChange={(event) =>
+              onChange={(event) => {
+                const value = event.currentTarget.value
                 setQuestionForm((current) => ({
                   ...current,
-                  options: event.currentTarget.value,
+                  options: value,
                 }))
-              }
+              }}
               rows={5}
             />
           )}
@@ -1352,24 +1359,26 @@ const AssessmentQuestionsPage = ({
               labelText="Correct answer"
               helperText="Enter the exact text of one of the options above."
               value={questionForm.correctAnswer}
-              onChange={(event) =>
+              onChange={(event) => {
+                const value = event.currentTarget.value
                 setQuestionForm((current) => ({
                   ...current,
-                  correctAnswer: event.currentTarget.value,
+                  correctAnswer: value,
                 }))
-              }
+              }}
             />
           ) : (
             <Select
               id="question-true-false-answer"
               labelText="Correct answer"
               value={questionForm.correctAnswer}
-              onChange={(event) =>
+              onChange={(event) => {
+                const value = event.currentTarget.value
                 setQuestionForm((current) => ({
                   ...current,
-                  correctAnswer: event.currentTarget.value,
+                  correctAnswer: value,
                 }))
-              }
+              }}
             >
               <SelectItem value="" text="Select the correct answer" />
               <SelectItem value="TRUE" text="True" />
@@ -1385,12 +1394,13 @@ const AssessmentQuestionsPage = ({
             max="100"
             step="1"
             value={questionForm.points}
-            onChange={(event) =>
+            onChange={(event) => {
+              const value = event.currentTarget.value
               setQuestionForm((current) => ({
                 ...current,
-                points: event.currentTarget.value,
+                points: value,
               }))
-            }
+            }}
           />
         </div>
       </Modal>
