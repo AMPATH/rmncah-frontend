@@ -37,18 +37,57 @@ async function fetchMentorMentees(assignmentId: string | null) {
 
   const cohorts = await getMyCohorts(assignmentId)
 
+  if (!Array.isArray(cohorts)) {
+    throw new Error('The assigned cohort response has an unexpected format.')
+  }
+
   const memberships = await Promise.all(
     cohorts.map(async (assignedCohort) => {
+      if (
+        typeof assignedCohort.id !== 'string' ||
+        !assignedCohort.id.trim() ||
+        typeof assignedCohort.name !== 'string' ||
+        !assignedCohort.name.trim()
+      ) {
+        throw new Error(
+          'An assigned cohort contains incomplete identification data.',
+        )
+      }
+
       const members = await getCohortMentees(
         assignedCohort.id,
         assignmentId,
       )
 
-      return members.map(({ mentee }) => ({
-        mentee,
-        cohortName: assignedCohort.name,
-        facilityName: assignedCohort.facility,
-      }))
+      if (!Array.isArray(members)) {
+        throw new Error(
+          `The mentee response for cohort "${assignedCohort.name}" has an unexpected format.`,
+        )
+      }
+
+      return members.map((membership) => {
+        const mentee = membership?.mentee
+
+        if (
+          !mentee ||
+          typeof mentee.id !== 'string' ||
+          !mentee.id.trim() ||
+          typeof mentee.firstName !== 'string' ||
+          typeof mentee.lastName !== 'string' ||
+          typeof mentee.email !== 'string' ||
+          !`${mentee.firstName} ${mentee.lastName}`.trim()
+        ) {
+          throw new Error(
+            `The mentee response for cohort "${assignedCohort.name}" contains incomplete identity data.`,
+          )
+        }
+
+        return {
+          mentee,
+          cohortName: assignedCohort.name,
+          facilityName: assignedCohort.facility,
+        }
+      })
     }),
   )
 
@@ -65,7 +104,6 @@ async function fetchMentorMentees(assignmentId: string | null) {
 
         if (
           facilityName &&
-          facilityName !== 'Unknown facility' &&
           !existing.facilityNames.includes(facilityName)
         ) {
           existing.facilityNames.push(facilityName)
@@ -79,10 +117,7 @@ async function fetchMentorMentees(assignmentId: string | null) {
         name: `${mentee.firstName} ${mentee.lastName}`.trim(),
         email: mentee.email,
         cohortNames: [cohortName],
-        facilityNames:
-          facilityName && facilityName !== 'Unknown facility'
-            ? [facilityName]
-            : [],
+        facilityNames: facilityName ? [facilityName] : [],
       })
     },
   )
@@ -114,52 +149,44 @@ function MenteesPage({ title }: MenteesPageProps) {
   const [selectedMentee, setSelectedMentee] =
     useState<MentorAssignedMentee | null>(null)
 
-  const loadMentees = useCallback(async () => {
-    setLoading(true)
-    setError('')
+  const loadMentees = useCallback(
+    async (isActive: () => boolean = () => true) => {
+      setLoading(true)
+      setError('')
 
-    try {
-      const result = await fetchMentorMentees(assignmentId)
-      setMentees(result.mentees)
-      setAssignedCohortCount(result.assignedCohortCount)
-      setAssignedCohortNames(result.assignedCohortNames)
-    } catch (loadError) {
-      setMentees([])
-      setAssignedCohortCount(0)
-      setAssignedCohortNames([])
-      setError(errorMessage(loadError))
-    } finally {
-      setLoading(false)
-    }
-  }, [assignmentId])
+      try {
+        const result = await fetchMentorMentees(assignmentId)
 
-  useEffect(() => {
-    let active = true
-
-    fetchMentorMentees(assignmentId)
-      .then((result) => {
-        if (!active) return
+        if (!isActive()) return
 
         setMentees(result.mentees)
         setAssignedCohortCount(result.assignedCohortCount)
         setAssignedCohortNames(result.assignedCohortNames)
-      })
-      .catch((loadError: unknown) => {
-        if (!active) return
+      } catch (loadError) {
+        if (!isActive()) return
 
         setMentees([])
         setAssignedCohortCount(0)
         setAssignedCohortNames([])
         setError(errorMessage(loadError))
-      })
-      .finally(() => {
-        if (active) setLoading(false)
-      })
+      } finally {
+        if (isActive()) {
+          setLoading(false)
+        }
+      }
+    },
+    [assignmentId],
+  )
+
+  useEffect(() => {
+    let active = true
+
+    void loadMentees(() => active)
 
     return () => {
       active = false
     }
-  }, [assignmentId])
+  }, [loadMentees])
 
   const cohortOptions = useMemo(
     () => [...assignedCohortNames].sort(),
