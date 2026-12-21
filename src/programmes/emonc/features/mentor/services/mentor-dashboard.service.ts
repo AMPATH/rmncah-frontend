@@ -171,13 +171,14 @@ function getCohortProgress(
 
   for (const menteeRecords of menteeProgress.values()) {
     const percentages = menteeRecords
-      .map((record) => Number(record.progressPercentage))
       .filter(
-        (percentage) =>
-          Number.isFinite(percentage) &&
-          percentage >= 0 &&
-          percentage <= 100,
+        (record) =>
+          typeof record.progressPercentage === 'number' &&
+          Number.isFinite(record.progressPercentage) &&
+          record.progressPercentage >= 0 &&
+          record.progressPercentage <= 100,
       )
+      .map((record) => record.progressPercentage)
 
     if (percentages.length > 0) {
       const average =
