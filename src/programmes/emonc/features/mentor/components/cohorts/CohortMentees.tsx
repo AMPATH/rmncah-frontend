@@ -11,6 +11,13 @@ import {
   type CohortMember,
   type Mentee,
 } from '../../services/mentor-cohort.service'
+import {
+  getCohortMemberStatuses,
+  pauseMentee,
+  resumeMentee,
+  type CohortMemberStatus,
+} from '../../services/mentor-cohort-manage.service.ts'
+import MenteeHistory from '../../../../components/workflow/MenteeHistory'
 
 interface CohortMenteesProps {
   cohortId: string
@@ -41,6 +48,52 @@ function CohortMentees({
     useState<CohortMember | null>(null)
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
+  const [paused, setPaused] = useState<CohortMemberStatus[]>([])
+  const [pausingId, setPausingId] = useState<string | null>(null)
+  const [historyFor, setHistoryFor] = useState<{ id: string; name: string } | null>(null)
+
+  // Paused members are not in the mentee list, so they come from the cohort.
+  const loadPaused = useCallback(async () => {
+    try {
+      const statuses = await getCohortMemberStatuses(cohortId, findMentorAssignmentId(user))
+      setPaused(statuses.filter((member) => member.status === 'PAUSED'))
+    } catch {
+      setPaused([])
+    }
+  }, [cohortId, user])
+
+  useEffect(() => {
+    let cancelled = false
+    getCohortMemberStatuses(cohortId, findMentorAssignmentId(user))
+      .then((statuses) => {
+        if (!cancelled) setPaused(statuses.filter((member) => member.status === 'PAUSED'))
+      })
+      .catch(() => {
+        if (!cancelled) setPaused([])
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [cohortId, user])
+
+  async function handlePause(menteeId: string, name: string, action: 'pause' | 'resume') {
+    if (pausingId || savingId || removingId) return
+    setPausingId(menteeId)
+    setError('')
+    setMessage('')
+    try {
+      const assignmentId = findMentorAssignmentId(user)
+      if (action === 'pause') await pauseMentee(cohortId, menteeId, assignmentId)
+      else await resumeMentee(cohortId, menteeId, assignmentId)
+      setMessage(action === 'pause' ? `${name} is paused in this cohort.` : `${name} is back in this cohort.`)
+      await Promise.all([load(), loadPaused()])
+      onAdded()
+    } catch (err) {
+      setError(errorText(err))
+    } finally {
+      setPausingId(null)
+    }
+  }
 
   // Load the selected cohort's members and eligible mentees.
   useEffect(() => {
@@ -282,6 +335,38 @@ function CohortMentees({
                     <button
                       type="button"
                       className="cohort-mentees__remove-button"
+                      onClick={() =>
+                        setHistoryFor({
+                          id: menteeId,
+                          name: `${mentee.firstName} ${mentee.lastName}`,
+                        })
+                      }
+                    >
+                      History
+                    </button>
+
+                    <button
+                      type="button"
+                      className="cohort-mentees__remove-button"
+                      disabled={
+                        savingId !== null ||
+                        removingId !== null ||
+                        pausingId !== null
+                      }
+                      onClick={() =>
+                        void handlePause(
+                          menteeId,
+                          `${mentee.firstName} ${mentee.lastName}`,
+                          'pause',
+                        )
+                      }
+                    >
+                      {pausingId === menteeId ? 'Pausing...' : 'Pause'}
+                    </button>
+
+                    <button
+                      type="button"
+                      className="cohort-mentees__remove-button"
                       disabled={
                         savingId !== null ||
                         removingId !== null
@@ -301,6 +386,55 @@ function CohortMentees({
           </ul>
         )}
       </section>
+
+      {/* Paused mentees */}
+      {paused.length > 0 && (
+        <section className="cohort-mentees__section">
+          <div className="cohort-mentees__section-heading">
+            <div>
+              <h4>Paused mentees</h4>
+
+              <p>
+                Mentees taking a break from this cohort. Resume them to
+                continue.
+              </p>
+            </div>
+
+            <span>{paused.length}</span>
+          </div>
+
+          <ul className="cohort-mentees__list">
+            {paused.map((member) => (
+              <li
+                className="cohort-mentees__person"
+                key={member.menteeId}
+              >
+                <div className="cohort-mentees__person-info">
+                  <strong>{member.name}</strong>
+                  <span>{member.email}</span>
+                </div>
+
+                <div className="cohort-mentees__person-actions">
+                  <span className="cohort-mentees__assigned-label">
+                    Paused
+                  </span>
+
+                  <button
+                    type="button"
+                    className="cohort-mentees__remove-button"
+                    disabled={pausingId !== null}
+                    onClick={() =>
+                      void handlePause(member.menteeId, member.name, 'resume')
+                    }
+                  >
+                    {pausingId === member.menteeId ? 'Resuming...' : 'Resume'}
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       {/* Available mentees */}
       <section className="cohort-mentees__section">
@@ -425,6 +559,13 @@ function CohortMentees({
             </div>
           </div>
         </div>
+      )}
+      {historyFor && (
+        <MenteeHistory
+          menteeId={historyFor.id}
+          menteeName={historyFor.name}
+          onClose={() => setHistoryFor(null)}
+        />
       )}
     </section>
   )
