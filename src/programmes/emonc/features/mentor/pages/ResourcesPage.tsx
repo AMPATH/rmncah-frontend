@@ -360,7 +360,10 @@ useEffect(() => {
             </div>
           )}
 
-          <ResourceSummary resources={resources} />
+          <ResourceSummary
+            resources={resources}
+            isIncomplete={warnings.length > 0}
+          />
 
           <section className="resource-directory">
             <div className="resource-directory__header">
@@ -392,6 +395,7 @@ useEffect(() => {
             <ResourceList
               resources={filteredResources}
               hasResources={resources.length > 0}
+              isIncomplete={warnings.length > 0}
               onView={(resource) => {
                 setResourceActionError(null)
                 setSelectedResource(resource)
