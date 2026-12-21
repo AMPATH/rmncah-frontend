@@ -5,18 +5,18 @@
 export interface MentorCohort {
   id: string
   name: string
-  facility: string
-  menteesCount: number
-  completedCount: number
-  inProgressCount: number
-  needsSupportCount: number
-  progress: number
-  status: 'Active' | 'Completed' | 'Paused'
-  startDate: string
-  endDate: string
-  trainingModules: string[]
+  facility: string | null
+  menteesCount: number | null
+  completedCount: number | null
+  inProgressCount: number | null
+  needsSupportCount: number | null
+  progress: number | null
+  status: string
+  startDate: string | null
+  endDate: string | null
+  trainingModules: string[] | null
   nextSession: string | null
-  description: string
+  description: string | null
 }
 
 /**
