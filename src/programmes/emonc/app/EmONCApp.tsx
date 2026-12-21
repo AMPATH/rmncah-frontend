@@ -31,9 +31,6 @@ import LearningMaterialsPage from '../features/program-lead/pages/LearningMateri
 import AssessmentQuestionsPage from '../features/program-lead/pages/AssessmentQuestionsPage'
 import ProgramLeadReportsPage from '../features/program-lead/pages/ReportsPage'
 import ModuleLibraryPage from '../features/program-lead/pages/ModuleLibraryPage'
-import ProgramLeadMentorsPage from '../features/program-lead/pages/MentorsPage'
-import ProgramLeadMenteesPage from '../features/program-lead/pages/MenteesPage'
-import ProgramLeadCohortsPage from '../features/program-lead/pages/CohortsPage'
 
 // Mentor pages
 import MentorOverviewPage from '../features/mentor/pages/OverviewPage'
@@ -260,27 +257,6 @@ function App() {
           onNavigate={handleNavigate}
         />
       )
-    }
-
-    if (
-      activeRole === 'program-lead' &&
-      activePath === '/program-lead/mentors'
-    ) {
-      return <ProgramLeadMentorsPage title={pageTitle} />
-    }
-
-    if (
-      activeRole === 'program-lead' &&
-      activePath === '/program-lead/mentees'
-    ) {
-      return <ProgramLeadMenteesPage title={pageTitle} />
-    }
-
-    if (
-      activeRole === 'program-lead' &&
-      activePath === '/program-lead/cohorts'
-    ) {
-      return <ProgramLeadCohortsPage title={pageTitle} />
     }
 
     if (
