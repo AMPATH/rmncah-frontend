@@ -480,8 +480,8 @@ const TrainingModulesPage = ({
       </div>
 
       {loadError && (
-        <div className="program-modules__demo-notice" role="alert">
-          <span className="program-modules__demo-indicator" />
+        <div className="program-modules__notice" role="alert">
+          <span className="program-modules__notice-indicator" />
           <div>
             <p>{loadError}</p>
             <Button
