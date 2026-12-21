@@ -59,8 +59,8 @@ export interface MenteeSummaryItem {
  * as required fields and must not be fabricated by the frontend.
  */
 export type MentorApiLearningPlanStatus =
-  | 'Not Started'
-  | 'In Progress'
+  | 'Draft'
+  | 'Active'
   | 'Paused'
   | 'Completed'
   | 'Cancelled'
@@ -86,8 +86,8 @@ export type MentorApiLearningSessionStatus =
 export interface MentorApiLearningPlanModule {
   id: string
   title: string
-  description: string
-  sectionsCount: number
+  description: string | null
+  sectionsCount: number | null
 }
 
 export interface MentorApiLearningPlanSession {
@@ -107,13 +107,13 @@ export interface MentorApiLearningPlan {
   title: string
   cohortId: string
   cohortName: string
-  facility: string
-  startDate: string
-  endDate: string
-  status: MentorApiLearningPlanStatus
+  facility: string | null
+  startDate: string | null
+  endDate: string | null
+  status: MentorApiLearningPlanStatus | null
   modules: MentorApiLearningPlanModule[]
   sessions: MentorApiLearningPlanSession[]
-  description: string
+  description: string | null
 
   /**
    * Calculated from actual mentee progress records.
@@ -129,7 +129,7 @@ export interface MentorApiLearningPlan {
   /**
    * Number of progress records used in the progress calculation.
    */
-  progressRecordsCount?: number
+  progressRecordsCount?: number | null
 
   /**
    * Whether the corresponding backend data was retrieved successfully.
