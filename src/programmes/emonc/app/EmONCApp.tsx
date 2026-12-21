@@ -53,15 +53,6 @@ import MenteeChallengesPage from '../features/mentee/pages/ChallengesPage'
 import MenteeReportPage from '../features/mentee/pages/ReportPage'
 import NotificationsBell from '../features/mentee/components/notifications/NotificationsBell'
 
-// System Administrator pages
-import AdminOverviewPage from '../features/system-admin/pages/OverviewPage'
-import AdminUserManagementPage from '../features/system-admin/pages/UserManagementPage'
-import AdminRolePermissionsPage from '../features/system-admin/pages/RolePermissionsPage'
-import AdminSystemConfigurationPage from '../features/system-admin/pages/SystemConfigurationPage'
-import AdminModuleManagementPage from '../features/system-admin/pages/ModuleManagementPage'
-import AdminAuditLogsPage from '../features/system-admin/pages/AuditLogsPage'
-import AdminReportsPage from '../features/system-admin/pages/ReportsPage'
-
 import './App.scss'
 
 const DEFAULT_PATH = '/program-lead/overview'
@@ -435,57 +426,6 @@ function App() {
       activePath === '/mentee/report'
     ) {
       return <MenteeReportPage title={pageTitle} />
-    }
-
-    // System Administrator pages remain in the renderer.
-    // SYSTEM_ADMIN is intentionally not mapped to an EmONC role.
-    if (
-      activeRole === 'admin' &&
-      activePath === '/admin/overview'
-    ) {
-      return <AdminOverviewPage title={pageTitle} />
-    }
-
-    if (
-      activeRole === 'admin' &&
-      activePath === '/admin/users'
-    ) {
-      return <AdminUserManagementPage title={pageTitle} />
-    }
-
-    if (
-      activeRole === 'admin' &&
-      activePath === '/admin/roles'
-    ) {
-      return <AdminRolePermissionsPage title={pageTitle} />
-    }
-
-    if (
-      activeRole === 'admin' &&
-      activePath === '/admin/configuration'
-    ) {
-      return <AdminSystemConfigurationPage title={pageTitle} />
-    }
-
-    if (
-      activeRole === 'admin' &&
-      activePath === '/admin/modules'
-    ) {
-      return <AdminModuleManagementPage title={pageTitle} />
-    }
-
-    if (
-      activeRole === 'admin' &&
-      activePath === '/admin/audit-logs'
-    ) {
-      return <AdminAuditLogsPage title={pageTitle} />
-    }
-
-    if (
-      activeRole === 'admin' &&
-      activePath === '/admin/reports'
-    ) {
-      return <AdminReportsPage title={pageTitle} />
     }
 
     return (
