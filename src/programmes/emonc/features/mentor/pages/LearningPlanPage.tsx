@@ -89,7 +89,7 @@ function LearningPlanPage({ title }: LearningPlanPageProps) {
         normalizedSearch === '' ||
         plan.title.toLowerCase().includes(normalizedSearch) ||
         plan.cohortName.toLowerCase().includes(normalizedSearch) ||
-        plan.facility.toLowerCase().includes(normalizedSearch)
+        (plan.facility ?? '').toLowerCase().includes(normalizedSearch)
 
       const matchesCohort =
         selectedCohort === 'All cohorts' ||
@@ -195,6 +195,7 @@ function LearningPlanPage({ title }: LearningPlanPageProps) {
 
           <LearningPlanList
             plans={filteredPlans}
+            totalPlans={plans.length}
             expandedPlanId={expandedPlanId}
             onTogglePlan={handleTogglePlan}
           />
