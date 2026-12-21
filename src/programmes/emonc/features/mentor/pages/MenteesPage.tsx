@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Button } from '@carbon/react'
+
+import { useAuth } from '../../../../../app/auth/hooks/useAuth'
 import { ArrowLeft } from '@carbon/icons-react'
 
 import MenteeSummary from '../components/mentees/MenteeSummary'
@@ -7,6 +9,7 @@ import MenteeFilters from '../components/mentees/MenteeFilters'
 import MenteeTable from '../components/mentees/MenteeTable'
 
 import {
+  findMentorAssignmentId,
   getCohortMentees,
   getMyCohorts,
 } from '../services/mentor-cohort.service'
@@ -25,12 +28,21 @@ function errorMessage(error: unknown): string {
     : 'Unable to load your assigned mentees.'
 }
 
-async function fetchMentorMentees() {
-  const cohorts = await getMyCohorts()
+async function fetchMentorMentees(assignmentId: string | null) {
+  if (!assignmentId) {
+    throw new Error(
+      'Your account has no active EmONC Mentor assignment.',
+    )
+  }
+
+  const cohorts = await getMyCohorts(assignmentId)
 
   const memberships = await Promise.all(
     cohorts.map(async (assignedCohort) => {
-      const members = await getCohortMentees(assignedCohort.id)
+      const members = await getCohortMentees(
+        assignedCohort.id,
+        assignmentId,
+      )
 
       return members.map(({ mentee }) => ({
         mentee,
@@ -87,6 +99,10 @@ async function fetchMentorMentees() {
 }
 
 function MenteesPage({ title }: MenteesPageProps) {
+  const { state } = useAuth()
+  const user = state.status === 'signedIn' ? state.user : null
+  const assignmentId = findMentorAssignmentId(user)
+
   const [mentees, setMentees] = useState<MentorAssignedMentee[]>([])
   const [assignedCohortCount, setAssignedCohortCount] = useState(0)
   const [assignedCohortNames, setAssignedCohortNames] = useState<string[]>([])
@@ -103,7 +119,7 @@ function MenteesPage({ title }: MenteesPageProps) {
     setError('')
 
     try {
-      const result = await fetchMentorMentees()
+      const result = await fetchMentorMentees(assignmentId)
       setMentees(result.mentees)
       setAssignedCohortCount(result.assignedCohortCount)
       setAssignedCohortNames(result.assignedCohortNames)
@@ -115,12 +131,12 @@ function MenteesPage({ title }: MenteesPageProps) {
     } finally {
       setLoading(false)
     }
-  }, [])
+  }, [assignmentId])
 
   useEffect(() => {
     let active = true
 
-    fetchMentorMentees()
+    fetchMentorMentees(assignmentId)
       .then((result) => {
         if (!active) return
 
@@ -143,7 +159,7 @@ function MenteesPage({ title }: MenteesPageProps) {
     return () => {
       active = false
     }
-  }, [])
+  }, [assignmentId])
 
   const cohortOptions = useMemo(
     () => [...assignedCohortNames].sort(),

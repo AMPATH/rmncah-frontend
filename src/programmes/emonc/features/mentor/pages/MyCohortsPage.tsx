@@ -11,6 +11,7 @@ import CohortMentees from '../components/cohorts/CohortMentees'
 
 import {
   createCohort,
+  findMentorAssignmentId,
   findMentorFacilityId,
   getMyCohorts,
 } from '../services/mentor-cohort.service'
@@ -42,6 +43,7 @@ function MyCohortsPage({ title }: MyCohortsPageProps) {
   const { state } = useAuth()
   const user = state.status === 'signedIn' ? state.user : null
 
+  const assignmentId = findMentorAssignmentId(user)
   const facilityId = findMentorFacilityId(user)
   const today = getLocalDateKey()
 
@@ -62,31 +64,41 @@ function MyCohortsPage({ title }: MyCohortsPageProps) {
   const [createError, setCreateError] = useState('')
   const [createMessage, setCreateMessage] = useState('')
 
-  // Load the Mentor's cohorts.
-  const loadCohorts = useCallback(
-    () =>
-      getMyCohorts()
-        .then((data) => {
-          setCohorts(data)
-          setError('')
-        })
-        .catch((err: unknown) =>
-          setError(
-            err instanceof Error
-              ? err.message
-              : 'Could not load cohorts',
-          ),
+  // Load cohorts belonging to the authenticated Mentor assignment.
+  const loadCohorts = useCallback(() => {
+    if (!assignmentId) {
+      return Promise.resolve()
+    }
+
+    return getMyCohorts(assignmentId)
+      .then((data) => {
+        setCohorts(data)
+        setError('')
+      })
+      .catch((err: unknown) => {
+        setCohorts([])
+        setError(
+          err instanceof Error
+            ? err.message
+            : 'Could not load cohorts',
         )
-        .finally(() => setLoading(false)),
-    [],
-  )
+      })
+      .finally(() => {
+        setLoading(false)
+      })
+  }, [assignmentId])
 
   useEffect(() => {
-    void loadCohorts()
-  }, [loadCohorts])
+    if (!assignmentId) {
+      return
+    }
 
-  const selectedCohort =
-    cohorts.find((cohort) => cohort.id === selectedId) ?? null
+    void loadCohorts()
+  }, [assignmentId, loadCohorts])
+
+  const selectedCohort = assignmentId
+    ? cohorts.find((cohort) => cohort.id === selectedId) ?? null
+    : null
 
   // Search and filter cohorts.
   const filteredCohorts = useMemo(() => {
@@ -136,7 +148,7 @@ function MyCohortsPage({ title }: MyCohortsPageProps) {
     setShowCreateForm(true)
   }
 
-  // Submit a new cohort to the existing backend endpoint.
+  // Submit a new cohort using the authenticated Mentor assignment.
   async function handleCreateCohort(
     event: FormEvent<HTMLFormElement>,
   ) {
@@ -147,9 +159,16 @@ function MyCohortsPage({ title }: MyCohortsPageProps) {
       return
     }
 
+    if (!assignmentId) {
+      setCreateError(
+        'No active EmONC Mentor facility assignment was found for your account.',
+      )
+      return
+    }
+
     if (!facilityId) {
       setCreateError(
-        'No EmONC Mentor facility assignment was found for your account.',
+        'No EmONC Mentor facility was found for your account.',
       )
       return
     }
@@ -176,14 +195,17 @@ function MyCohortsPage({ title }: MyCohortsPageProps) {
     setCreateMessage('')
 
     try {
-      await createCohort({
-        name: cohortName.trim(),
-        description: description.trim(),
-        facilityId,
-        mentorId: user.id,
-        startDate,
-        endDate,
-      })
+      await createCohort(
+        {
+          name: cohortName.trim(),
+          description: description.trim(),
+          facilityId,
+          mentorId: user.id,
+          startDate,
+          endDate,
+        },
+        assignmentId,
+      )
 
       setCreateMessage('Cohort created successfully.')
       resetCreateForm()
@@ -219,6 +241,7 @@ function MyCohortsPage({ title }: MyCohortsPageProps) {
           className="mentor-cohorts__create-button"
           onClick={toggleCreateForm}
           aria-expanded={showCreateForm}
+          disabled={!assignmentId || !facilityId}
         >
           <span aria-hidden="true">
             {showCreateForm ? '−' : '+'}
@@ -227,9 +250,14 @@ function MyCohortsPage({ title }: MyCohortsPageProps) {
         </button>
       </header>
 
-      {loading && <p>Loading cohorts...</p>}
+      {loading && assignmentId && <p>Loading cohorts...</p>}
 
-      {error && <p role="alert">{error}</p>}
+      {(!assignmentId || error) && (
+        <p role="alert">
+          {error ||
+            'Your account has no active EmONC Mentor facility assignment.'}
+        </p>
+      )}
 
       <CohortSummary cohorts={cohorts} />
 
@@ -354,7 +382,7 @@ function MyCohortsPage({ title }: MyCohortsPageProps) {
               <button
                 type="submit"
                 className="mentor-cohorts__submit-button"
-                disabled={saving || !facilityId}
+                disabled={saving || !assignmentId || !facilityId}
               >
                 {saving ? 'Creating...' : 'Create cohort'}
               </button>
