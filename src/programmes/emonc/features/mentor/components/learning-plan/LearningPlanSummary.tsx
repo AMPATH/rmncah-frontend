@@ -1,4 +1,3 @@
-
 import type { MentorApiLearningPlan } from '../../types/mentor.types.ts'
 
 interface LearningPlanSummaryProps {
@@ -9,17 +8,20 @@ function LearningPlanSummary({ plans }: LearningPlanSummaryProps) {
   const totalPlans = plans.length
 
   const activePlans = plans.filter(
-    (plan) => plan.status === 'In Progress',
+    (plan) => plan.status === 'Active',
   ).length
 
   const completedPlans = plans.filter(
     (plan) => plan.status === 'Completed',
   ).length
 
-  const assignedModules = plans.reduce(
-    (total, plan) => total + plan.modules.length,
-    0,
+  const modulesAvailable = plans.every(
+    (plan) => plan.modulesAvailable === true,
   )
+
+  const assignedModules = modulesAvailable
+    ? plans.reduce((total, plan) => total + plan.modules.length, 0)
+    : null
 
   const summaryItems = [
     { id: 'total', label: 'Total learning plans', value: totalPlans },
@@ -40,7 +42,7 @@ function LearningPlanSummary({ plans }: LearningPlanSummaryProps) {
       {summaryItems.map((item) => (
         <article className="learning-plan-summary__item" key={item.id}>
           <span>{item.label}</span>
-          <strong>{item.value}</strong>
+          <strong>{item.value ?? 'Unavailable'}</strong>
         </article>
       ))}
     </section>
