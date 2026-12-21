@@ -6,7 +6,9 @@ import {
   refreshAccessToken,
 } from '../../../../../app/auth/services/authApi.ts'
 
-import { getAccessToken } from '../../../../../app/auth/services/authSession.ts'
+import {
+  getAccessToken,
+} from '../../../../../app/auth/services/authSession.ts'
 
 import {
   getProgramLeadTrainingModules,
@@ -83,6 +85,7 @@ async function requestData<T>(
   init?: RequestInit,
 ): Promise<T> {
   const response = await backendRequest<T>(path, init)
+
   return response.data
 }
 
@@ -112,6 +115,7 @@ async function getModuleMaterials(
   moduleId: string,
 ): Promise<ProgramLeadLearningMaterial[]> {
   const materials: ProgramLeadLearningMaterial[] = []
+
   let page = 1
   let totalPages = 1
 
@@ -126,6 +130,7 @@ async function getModuleMaterials(
     const result = unwrapPage(response)
 
     materials.push(...result.items)
+
     totalPages = result.totalPages
     page += 1
   }
@@ -133,12 +138,36 @@ async function getModuleMaterials(
   return materials
 }
 
+/**
+ * Retrieves all learning materials belonging to one training module.
+ *
+ * This is used by Module Library and other module-specific views.
+ */
+export async function getProgramLeadLearningMaterialsForModule(
+  moduleId: string,
+): Promise<ProgramLeadLearningMaterial[]> {
+  if (!moduleId.trim()) {
+    throw new Error(
+      'A training module ID is required to load learning materials.',
+    )
+  }
+
+  return getModuleMaterials(moduleId)
+}
+
+/**
+ * Retrieves learning materials for all Program Lead training modules.
+ */
 export async function getProgramLeadLearningMaterialsData(): Promise<ProgramLeadLearningMaterialsData> {
-  const modules = await getProgramLeadTrainingModules()
+  const modules = await getProgramLeadTrainingModules({
+    includeCounts: false,
+  })
 
   const results = await Promise.all(
     modules.map(async (module) => ({
-      materials: await getModuleMaterials(module.id),
+      materials: await getProgramLeadLearningMaterialsForModule(
+        module.id,
+      ),
     })),
   )
 
@@ -154,7 +183,10 @@ function buildFormData(
   const formData = new FormData()
 
   if (payload.trainingModuleId !== undefined) {
-    formData.append('trainingModuleId', payload.trainingModuleId)
+    formData.append(
+      'trainingModuleId',
+      payload.trainingModuleId,
+    )
   }
 
   if (payload.title !== undefined) {
@@ -185,7 +217,10 @@ function buildFormData(
   }
 
   if (payload.displayOrder !== undefined) {
-    formData.append('displayOrder', String(payload.displayOrder))
+    formData.append(
+      'displayOrder',
+      String(payload.displayOrder),
+    )
   }
 
   return formData
@@ -250,12 +285,17 @@ export async function deleteProgramLeadLearningMaterial(
 ): Promise<void> {
   await backendRequest(
     `/emonc/learning-materials/${encodeURIComponent(id)}`,
-    { method: 'DELETE' },
+    {
+      method: 'DELETE',
+    },
   )
 }
 
-function getFileExtension(fileName: string): string | null {
+function getFileExtension(
+  fileName: string,
+): string | null {
   const match = fileName.toLowerCase().match(/\.([a-z0-9]+)$/)
+
   return match?.[1] ?? null
 }
 
@@ -263,7 +303,9 @@ function getDownloadFileName(
   disposition: string | null,
   fallback: string,
 ): string {
-  if (!disposition) return fallback
+  if (!disposition) {
+    return fallback
+  }
 
   const encodedMatch = disposition.match(
     /filename\*=UTF-8''([^;]+)/i,
@@ -279,7 +321,9 @@ function getDownloadFileName(
     }
   }
 
-  const match = disposition.match(/filename="?([^";]+)"?/i)
+  const match = disposition.match(
+    /filename="?([^";]+)"?/i,
+  )
 
   return match?.[1]?.trim() || fallback
 }
@@ -306,8 +350,13 @@ function identifyFileFormat(
   }
 
   if (signature.startsWith('504b0304')) {
-    if (expectedExtension === 'pptx') return 'pptx'
-    if (expectedExtension === 'docx') return 'docx'
+    if (expectedExtension === 'pptx') {
+      return 'pptx'
+    }
+
+    if (expectedExtension === 'docx') {
+      return 'docx'
+    }
   }
 
   return null
@@ -322,7 +371,10 @@ async function getDownloadErrorMessage(
       details?: string[]
     }
 
-    if (Array.isArray(body.details) && body.details.length > 0) {
+    if (
+      Array.isArray(body.details) &&
+      body.details.length > 0
+    ) {
       return body.details.join(', ')
     }
 
@@ -386,6 +438,7 @@ async function requestFile(
 
   if (!response.ok) {
     const message = await getDownloadErrorMessage(response)
+
     throw new AuthError(response.status, message)
   }
 
@@ -402,7 +455,9 @@ async function requestFile(
     )
   }
 
-  const bytes = new Uint8Array(await response.arrayBuffer())
+  const bytes = new Uint8Array(
+    await response.arrayBuffer(),
+  )
 
   if (bytes.length === 0) {
     throw new Error(
@@ -411,7 +466,10 @@ async function requestFile(
   }
 
   const expectedExtension = getFileExtension(originalFileName)
-  const format = identifyFileFormat(bytes, expectedExtension)
+  const format = identifyFileFormat(
+    bytes,
+    expectedExtension,
+  )
 
   if (!format) {
     throw new Error(
