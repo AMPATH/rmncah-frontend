@@ -105,7 +105,7 @@ function MyCohortsPage({ title }: MyCohortsPageProps) {
     return cohorts.filter((cohort) => {
       const matchesSearch =
         cohort.name.toLowerCase().includes(search.toLowerCase()) ||
-        cohort.facility.toLowerCase().includes(search.toLowerCase())
+        (cohort.facility ?? '').toLowerCase().includes(search.toLowerCase())
 
       const matchesStatus =
         status === 'All' || cohort.status === status
@@ -114,12 +114,42 @@ function MyCohortsPage({ title }: MyCohortsPageProps) {
     })
   }, [cohorts, search, status])
 
-  function formatDate(date: string) {
+  function formatDate(date: string | null) {
+    if (!date) return 'Unavailable'
+
+    const dateKey = date.slice(0, 10)
+
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(dateKey)) {
+      return 'Unavailable'
+    }
+
+    const parts = dateKey.split('-').map(Number)
+
+    if (
+      parts[0] < 1 ||
+      parts[1] < 1 ||
+      parts[1] > 12 ||
+      parts[2] < 1 ||
+      parts[2] > 31
+    ) {
+      return 'Unavailable'
+    }
+
+    const parsed = new Date(parts[0], parts[1] - 1, parts[2])
+
+    if (
+      parsed.getFullYear() !== parts[0] ||
+      parsed.getMonth() !== parts[1] - 1 ||
+      parsed.getDate() !== parts[2]
+    ) {
+      return 'Unavailable'
+    }
+
     return new Intl.DateTimeFormat('en-GB', {
       day: 'numeric',
       month: 'long',
       year: 'numeric',
-    }).format(new Date(`${date}T00:00:00`))
+    }).format(parsed)
   }
 
   function resetCreateForm() {
@@ -418,7 +448,7 @@ function MyCohortsPage({ title }: MyCohortsPageProps) {
                 {selectedCohort.name}
               </h2>
 
-              <p>{selectedCohort.facility}</p>
+              <p>{selectedCohort.facility ?? 'Facility unavailable'}</p>
             </div>
 
             <button
@@ -431,13 +461,15 @@ function MyCohortsPage({ title }: MyCohortsPageProps) {
           </div>
 
           <p className="mentor-cohort-details__description">
-            {selectedCohort.description}
+            {selectedCohort.description || 'Description unavailable'}
           </p>
 
           <div className="mentor-cohort-details__grid">
             <div>
-              <span>Assigned mentees</span>
-              <strong>{selectedCohort.menteesCount}</strong>
+              <span>Active cohort memberships</span>
+              <strong>
+                {selectedCohort.menteesCount ?? 'Unavailable'}
+              </strong>
             </div>
           </div>
 
