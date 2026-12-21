@@ -1,4 +1,3 @@
-
 import { Search, Dropdown, Button } from '@carbon/react'
 
 interface LearningPlanFiltersProps {
@@ -14,8 +13,8 @@ interface LearningPlanFiltersProps {
 
 const statusOptions = [
   'All statuses',
-  'Not Started',
-  'In Progress',
+  'Draft',
+  'Active',
   'Paused',
   'Completed',
   'Cancelled',
