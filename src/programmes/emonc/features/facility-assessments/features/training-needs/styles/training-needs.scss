@@ -275,3 +275,61 @@
     }
   }
 }
+
+.emonc-training-needs {
+  &__create,
+  &__save,
+  &__submit {
+    min-height: 38px;
+    padding: 9px 16px;
+    color: #fff;
+    background: #0f62fe;
+    border: 1px solid #0f62fe;
+    border-radius: 0;
+    font: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  &__create {
+    margin-top: 12px;
+  }
+
+  &__save {
+    align-self: flex-start;
+  }
+
+  &__submit {
+    flex-shrink: 0;
+  }
+
+  &__create:disabled,
+  &__save:disabled,
+  &__submit:disabled {
+    color: #8d8d8d;
+    background: #e0e0e0;
+    border-color: #e0e0e0;
+    cursor: not-allowed;
+  }
+
+  &__footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+  }
+}
+
+@media (max-width: 760px) {
+  .emonc-training-needs {
+    &__footer {
+      align-items: flex-start;
+      flex-direction: column;
+    }
+
+    &__submit {
+      width: 100%;
+    }
+  }
+}
