@@ -239,6 +239,34 @@
     line-height: 1.6;
   }
 
+  &__pdf {
+    display: flex;
+    align-items: flex-start;
+    gap: 6px;
+    min-width: 160px;
+    max-width: 240px;
+    color: #252d28;
+
+    svg {
+      flex-shrink: 0;
+      margin-top: 2px;
+      color: #da1e28;
+    }
+  }
+
+  &__pdf-name {
+    display: block;
+    overflow-wrap: anywhere;
+    font-size: 12px;
+    line-height: 1.5;
+  }
+
+  &__pdf-size {
+    display: block;
+    color: #69736e;
+    font-size: 11px;
+  }
+
   &__reorder,
   &__actions {
     display: flex;
