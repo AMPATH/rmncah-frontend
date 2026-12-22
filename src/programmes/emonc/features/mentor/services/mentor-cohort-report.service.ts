@@ -1,5 +1,6 @@
 
 import { backendRequest } from '../../../../../app/auth/services/authApi'
+import { capPercentages } from '../../../services/percent.ts'
 
 export interface MentorCohortReportSummary {
   totalMentees: number
@@ -148,7 +149,7 @@ async function requestReport<T>(
     },
   })
 
-  return response.data
+  return capPercentages(response.data)
 }
 
 export function getMentorCohortReports(
