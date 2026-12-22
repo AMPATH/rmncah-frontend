@@ -25,6 +25,7 @@ import type {
   CohortReportStatus,
 } from '../components/cohort-submissions/CohortSubmissionFilters'
 
+import ReportDownloads from '../../../components/workflow/ReportDownloads'
 import '../styles/mentor-cohort-submissions.scss'
 
 interface CohortSubmissionsPageProps {
@@ -354,6 +355,25 @@ const reports = useMemo(
             activity across your assigned cohorts.
           </p>
         </div>
+
+        {assignmentId && (
+          <ReportDownloads
+            assignmentId={assignmentId}
+            fileName={selectedCohortId ? 'emonc-cohort-report' : 'emonc-cohort-reports'}
+            label={selectedCohortId ? 'This cohort as' : 'All cohorts as'}
+            paths={
+              selectedCohortId
+                ? {
+                    pdf: `/emonc/reports/mentor/cohorts/${encodeURIComponent(selectedCohortId)}/pdf`,
+                    xlsx: `/emonc/reports/mentor/cohorts/${encodeURIComponent(selectedCohortId)}/export`,
+                  }
+                : {
+                    pdf: '/emonc/reports/mentor/cohorts/pdf',
+                    xlsx: '/emonc/reports/mentor/cohorts/export',
+                  }
+            }
+          />
+        )}
       </div>
 
       {!assignmentId ? (

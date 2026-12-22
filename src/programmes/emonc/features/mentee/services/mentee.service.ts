@@ -211,6 +211,8 @@ export interface MenteeMaterial {
   completed: boolean
   // How much of a video was watched, 0 to 100.
   watched: number
+  // Length of a video in seconds, when known.
+  durationSeconds?: number | null
 }
 
 export interface MenteeSection {
@@ -554,6 +556,7 @@ export function toMaterial(item: ApiSectionMaterial): MenteeMaterial {
     isRequired: item.isRequired,
     completed: item.progress?.status === 'COMPLETED',
     watched: Math.round(Number(item.progress?.watchedPercentage) || 0),
+    durationSeconds: item.durationSeconds,
   }
 }
 
@@ -715,10 +718,17 @@ export async function getMenteeFeedback(): Promise<MenteeFeedback[]> {
 // Changes
 // ---------------------------------------------------------------------------
 
-export async function markMaterialDone(progressId: string, materialId: string): Promise<void> {
+// For a video the backend also needs how far it was watched, so marking it
+// done sends the video's full length.
+export async function markMaterialDone(
+  progressId: string,
+  materialId: string,
+  videoSeconds?: number | null,
+): Promise<void> {
+  const body = videoSeconds ? { isCompleted: true, lastPositionSeconds: videoSeconds } : { isCompleted: true }
   await requestData(
     `/emonc/progress/${encodeURIComponent(progressId)}/materials/${encodeURIComponent(materialId)}`,
-    { method: 'PATCH', body: JSON.stringify({ isCompleted: true }) },
+    { method: 'PATCH', body: JSON.stringify(body) },
   )
 }
 

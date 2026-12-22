@@ -1191,3 +1191,72 @@ $mentee-blue-soft: #eff6ff;
     background: #000;
   }
 }
+
+.mws-viewer .mws-viewer__other {
+  padding: 32px 16px;
+  text-align: center;
+
+  p {
+    margin: 0 0 8px;
+    font-size: 14px;
+    line-height: 1.5;
+  }
+}
+
+// One slide at a time, drawn on the page.
+.mws-slides {
+  display: grid;
+  gap: 12px;
+  outline: none;
+  user-select: none;
+
+  .mws-slides__frame {
+    display: grid;
+    place-items: center;
+    min-height: 320px;
+    padding: 8px;
+    border: 1px solid #e2e8f0;
+    background: #f8fafc;
+  }
+
+  .mws-slides__canvas {
+    max-width: 100%;
+    height: auto !important;
+    background: #ffffff;
+    box-shadow: 0 1px 4px rgba(15, 23, 42, 0.12);
+  }
+
+  .mws-slides__controls {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 16px;
+  }
+
+  .mws-slides__count {
+    min-width: 110px;
+    color: #334155;
+    font-size: 14px;
+    text-align: center;
+  }
+}
+
+.emonc-app .mws-steps .mws-steps__open {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #0f62fe;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+
+  &:hover {
+    text-decoration: underline;
+  }
+}
+
+.emonc-app .mws-steps__note {
+  margin: 4px 0 0;
+  color: #64748b;
+  font-size: 13px;
+}

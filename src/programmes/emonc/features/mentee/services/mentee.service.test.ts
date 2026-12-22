@@ -332,6 +332,15 @@ describe('talking to the backend', () => {
     })
   })
 
+  it('marks a video done with its full length', async () => {
+    backendRequest.mockResolvedValue({ data: {} })
+    await markMaterialDone('progress-1', 'video-1', 600)
+    expect(backendRequest).toHaveBeenCalledWith('/emonc/progress/progress-1/materials/video-1', {
+      method: 'PATCH',
+      body: JSON.stringify({ isCompleted: true, lastPositionSeconds: 600 }),
+    })
+  })
+
   it('sends feedback about one module of one cohort', async () => {
     backendRequest.mockResolvedValue({
       data: {

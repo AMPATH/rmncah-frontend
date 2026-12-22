@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react'
 import { Button, ComposedModal, InlineLoading, InlineNotification, ModalBody, ModalFooter, ModalHeader } from '@carbon/react'
 
 import { downloadMaterialFile, saveFile } from '../services/mentee.service.ts'
-import { isPdf, youtubeId, type ViewableMaterial } from './materialViewer.helpers.ts'
+import { fileKind, isPdf, youtubeId, type ViewableMaterial } from './materialViewer.helpers.ts'
+import SlidesViewer from './SlidesViewer'
 
 interface MaterialViewerProps {
   material: ViewableMaterial | null
@@ -12,12 +13,13 @@ interface MaterialViewerProps {
   markingDone?: boolean
 }
 
-// Shows a PDF or YouTube video inside the page, with download and mark-done actions.
+// Shows PDF slides (one at a time) or a YouTube video inside the page, with
+// a mark-done action. Slides are not offered for download here.
 // Give it a key per material so each one starts fresh.
 function MaterialViewer({ material, onClose, onMarkDone, markingDone = false }: MaterialViewerProps) {
-  const [fileUrl, setFileUrl] = useState<string | null>(null)
   const [blob, setBlob] = useState<Blob | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [downloading, setDownloading] = useState(false)
 
   const videoId = material && !material.hasFile ? youtubeId(material.externalUrl) : null
   const pdf = material ? isPdf(material) : false
@@ -25,25 +27,35 @@ function MaterialViewer({ material, onClose, onMarkDone, markingDone = false }: 
   useEffect(() => {
     if (!material || !pdf) return
     let cancelled = false
-    let url: string | null = null
     downloadMaterialFile(material.id)
       .then((file) => {
-        if (cancelled) return
-        const typed = file.type === 'application/pdf' ? file : new Blob([file], { type: 'application/pdf' })
-        url = URL.createObjectURL(typed)
-        setBlob(typed)
-        setFileUrl(url)
+        if (!cancelled) setBlob(file)
       })
       .catch((err: unknown) => {
         if (!cancelled) setError(err instanceof Error ? err.message : 'This file could not be opened.')
       })
     return () => {
       cancelled = true
-      if (url) URL.revokeObjectURL(url)
     }
   }, [material, pdf])
 
   if (!material) return null
+
+  // Files the browser cannot show (PowerPoint, Word) are downloaded instead.
+  const otherFile = material.hasFile && !pdf
+
+  async function handleDownload() {
+    if (!material || downloading) return
+    setDownloading(true)
+    setError(null)
+    try {
+      saveFile(await downloadMaterialFile(material.id), material.fileName)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'This file could not be downloaded.')
+    } finally {
+      setDownloading(false)
+    }
+  }
 
   return (
     <ComposedModal open size="lg" onClose={onClose} className="mws-viewer" aria-label={material.title}>
@@ -59,26 +71,29 @@ function MaterialViewer({ material, onClose, onMarkDone, markingDone = false }: 
           />
         ) : error ? (
           <InlineNotification kind="error" lowContrast hideCloseButton title="That did not work." subtitle={error} />
-        ) : fileUrl ? (
-          <iframe className="mws-viewer__frame" title={material.title} src={fileUrl} />
+        ) : otherFile ? (
+          <div className="mws-viewer__other">
+            <p>
+              <strong>{fileKind(material.fileName)} file{fileKind(material.fileName) === 'This' ? ' cannot' : 's cannot'} be shown in the browser.</strong>
+            </p>
+            <p>Download {material.fileName} to view it, or ask your Programme Lead to add a PDF of it.</p>
+          </div>
+        ) : blob ? (
+          <SlidesViewer file={blob} title={material.title} />
         ) : (
           <InlineLoading description="Opening..." />
         )}
       </ModalBody>
       <ModalFooter>
-        {blob ? (
-          <Button kind="secondary" onClick={() => saveFile(blob, material.fileName)}>
-            Download
+        {otherFile ? (
+          <Button kind="secondary" disabled={downloading} onClick={() => void handleDownload()}>
+            {downloading ? 'Downloading...' : 'Download'}
           </Button>
-        ) : material.externalUrl ? (
-          <Button kind="secondary" href={material.externalUrl} target="_blank" rel="noopener noreferrer">
-            Open on YouTube
-          </Button>
-        ) : (
+        ) : onMarkDone ? (
           <Button kind="secondary" onClick={onClose}>
             Close
           </Button>
-        )}
+        ) : null}
         {onMarkDone ? (
           <Button kind="primary" disabled={markingDone} onClick={() => void onMarkDone()}>
             {markingDone ? 'Saving...' : 'Mark as done'}

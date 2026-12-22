@@ -31,6 +31,11 @@ vi.mock('../services/support.service.ts', async (importOriginal) => ({
   submitSupportTask: vi.fn(),
 }))
 
+// Slides are drawn with pdf.js, which needs a real browser; draw nothing here.
+vi.mock('../services/pdfPages.ts', () => ({
+  openPdf: vi.fn(async () => ({ pageCount: 3, renderPage: vi.fn(async () => {}), close: vi.fn() })),
+}))
+
 vi.mock('../services/report.service.ts', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../services/report.service.ts')>()),
   getMyReport: vi.fn(),
@@ -147,6 +152,7 @@ const learningModule: MenteeModule = {
       isRequired: true,
       completed: false,
       watched: 40,
+      durationSeconds: 600,
     },
   ],
 }
@@ -363,7 +369,7 @@ describe('My learning', () => {
     fireEvent.click(within(module).getByRole('button', { name: 'Mark as done' }))
 
     expect(await within(module).findByText('Done')).toBeTruthy()
-    expect(mocked.markMaterialDone).toHaveBeenCalledWith('progress-1', 'material-1')
+    expect(mocked.markMaterialDone).toHaveBeenCalledWith('progress-1', 'material-1', 600)
     expect(mocked.getMenteeModules).toHaveBeenCalledTimes(2)
   })
 
@@ -388,9 +394,36 @@ describe('My learning', () => {
 
     const dialog = screen.getByRole('dialog')
     fireEvent.click(within(dialog).getByRole('button', { name: 'Mark as done' }))
-    await waitFor(() => expect(mocked.markMaterialDone).toHaveBeenCalledWith('progress-1', 'material-1'))
+    await waitFor(() => expect(mocked.markMaterialDone).toHaveBeenCalledWith('progress-1', 'material-1', 600))
     await waitFor(() => expect(screen.queryByTitle('PPH video')).toBeNull())
     open.mockRestore()
+  })
+
+  it('opens a section\'s own slides when the section is clicked', async () => {
+    const sectionSlides = (id: string, title: string) => ({
+      ...learningModule.materials[0],
+      id,
+      title,
+      type: 'Slides' as const,
+      fileName: `${id}.pdf`,
+      duration: null,
+      watched: 0,
+    })
+    mocked.getMenteeModules.mockResolvedValue([
+      {
+        ...learningModule,
+        materials: [sectionSlides('slides-1', 'Section 1: Recognition - slides'), sectionSlides('slides-2', 'Section 2: Management - slides')],
+      },
+    ])
+    mocked.downloadMaterialFile.mockResolvedValue(new Blob(['pdf'], { type: 'application/pdf' }))
+    render(<MyLearningPage title="My cohort" />)
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Open section Management' }))
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByText('Section 2: Management - slides')).toBeTruthy()
+    expect(await within(dialog).findByText('Slide 1 of 3')).toBeTruthy()
+    expect(mocked.downloadMaterialFile).toHaveBeenCalledWith('slides-2')
+    expect(screen.queryByRole('button', { name: 'Open section Referral' })).toBeNull()
   })
 
   it('says when materials are still locked', async () => {
@@ -585,21 +618,39 @@ describe('Resources', () => {
     expect(mocked.downloadMaterialFile).toHaveBeenCalledWith('material-2')
   })
 
-  it('shows a PDF inside the page', async () => {
-    const createUrl = vi.fn(() => 'blob:pdf-1')
-    const revokeUrl = vi.fn()
-    Object.assign(URL, { createObjectURL: createUrl, revokeObjectURL: revokeUrl })
+  it('opens a PowerPoint in the page window with a download, since browsers cannot show it', async () => {
+    const blob = new Blob(['pptx'])
+    mocked.getMenteeResources.mockResolvedValue([{ ...resource('material-3', 'Cord prolapse'), type: 'Slides', fileName: 'Module 4.pptx' }])
+    mocked.downloadMaterialFile.mockResolvedValue(blob)
+    render(<ResourcesPage title="Modules" />)
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Open Resource material-3' }))
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByText('PowerPoint files cannot be shown in the browser.')).toBeTruthy()
+    expect(mocked.downloadMaterialFile).not.toHaveBeenCalled()
+
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Download' }))
+    await waitFor(() => expect(mocked.saveFile).toHaveBeenCalledWith(blob, 'Module 4.pptx'))
+  })
+
+  it('shows PDF slides one at a time inside the page, with no download', async () => {
     mocked.getMenteeResources.mockResolvedValue([resource('material-1', 'Postpartum haemorrhage')])
     mocked.downloadMaterialFile.mockResolvedValue(new Blob(['pdf'], { type: 'application/pdf' }))
     render(<ResourcesPage title="Modules" />)
 
     fireEvent.click(await screen.findByRole('button', { name: 'Open Resource material-1' }))
-    const frame = await screen.findByTitle('Resource material-1')
-    expect(frame.getAttribute('src')).toBe('blob:pdf-1')
+    const dialog = await screen.findByRole('dialog')
+    expect(await within(dialog).findByText('Slide 1 of 3')).toBeTruthy()
     expect(mocked.downloadMaterialFile).toHaveBeenCalledWith('material-1')
 
-    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Download' }))
-    expect(mocked.saveFile).toHaveBeenCalledWith(expect.any(Blob), 'material-1.pdf')
+    expect((within(dialog).getByRole('button', { name: 'Previous' }) as HTMLButtonElement).disabled).toBe(true)
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Next' }))
+    expect(await within(dialog).findByText('Slide 2 of 3')).toBeTruthy()
+    fireEvent.keyDown(within(dialog).getByRole('region', { name: 'Resource material-1 slides' }), { key: 'ArrowRight' })
+    expect(await within(dialog).findByText('Slide 3 of 3')).toBeTruthy()
+
+    expect(within(dialog).queryByRole('button', { name: 'Download' })).toBeNull()
+    expect(within(dialog).queryByRole('link')).toBeNull()
   })
 })
 

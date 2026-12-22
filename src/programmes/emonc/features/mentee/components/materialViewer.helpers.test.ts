@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { canViewInPage, youtubeId } from './materialViewer.helpers.ts'
+import { canViewInPage, fileKind, youtubeId } from './materialViewer.helpers.ts'
 
 describe('youtubeId', () => {
   it('reads the id from each kind of YouTube link', () => {
@@ -26,8 +26,14 @@ describe('canViewInPage', () => {
     expect(canViewInPage({ ...base, externalUrl: 'https://youtu.be/N7pt6M78l3A' })).toBe(true)
   })
 
-  it('leaves other files and links to open outside', () => {
-    expect(canViewInPage({ ...base, hasFile: true, fileName: 'slides.pptx' })).toBe(false)
+  it('opens other uploaded files in the page too, but leaves other links outside', () => {
+    expect(canViewInPage({ ...base, hasFile: true, fileName: 'slides.pptx' })).toBe(true)
     expect(canViewInPage({ ...base, externalUrl: 'https://example.org/video' })).toBe(false)
+  })
+
+  it('names the kind of file for messages', () => {
+    expect(fileKind('Module 4.PPTX')).toBe('PowerPoint')
+    expect(fileKind('guide.docx')).toBe('Word')
+    expect(fileKind('notes.txt')).toBe('This')
   })
 })

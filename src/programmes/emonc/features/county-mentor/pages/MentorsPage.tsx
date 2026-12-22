@@ -25,6 +25,7 @@ import { useAuth } from '../../../../../app/auth/hooks/useAuth'
 
 import MentorSummary from '../components/mentors/MentorSummary'
 import CreateMentorMenteeModal from '../components/accounts/CreateMentorMenteeModal'
+import DeactivateMentor from '../../../components/workflow/DeactivateMentor'
 
 import {
   findCountyAssignmentId,
@@ -466,13 +467,23 @@ function MentorsPage({ title }: MentorsPageProps) {
               <span>{selectedMentor.mentor.id}</span>
             </div>
 
-            <Button
-              kind="ghost"
-              size="sm"
-              onClick={closeDetails}
-            >
-              Close details
-            </Button>
+            <div className="county-mentor-details__actions">
+              <DeactivateMentor
+                key={selectedMentor.mentor.id}
+                mentorId={selectedMentor.mentor.id}
+                mentorName={`${selectedMentor.mentor.firstName} ${selectedMentor.mentor.lastName}`}
+                assignmentId={countyAssignmentId}
+                onDeactivated={() => setReloadKey((key) => key + 1)}
+              />
+
+              <Button
+                kind="ghost"
+                size="sm"
+                onClick={closeDetails}
+              >
+                Close details
+              </Button>
+            </div>
           </div>
 
           <div className="county-mentor-details__grid">
