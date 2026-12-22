@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 
 import {
   Button,
@@ -23,7 +23,10 @@ import {
   ArrowUp,
   ArrowDown,
   Document,
+  DocumentPdf,
   CheckmarkFilled,
+  Upload,
+  Close,
 } from '@carbon/icons-react'
 
 import type { ProgramLeadTrainingModule } from '../services/program-lead-training-modules.service'
@@ -32,8 +35,12 @@ import {
   createProgramLeadModuleSection,
   deleteProgramLeadModuleSection,
   getProgramLeadModuleSectionsData,
+  removeProgramLeadSectionPdf,
   reorderProgramLeadModuleSections,
+  SECTION_PDF_MAX_MB,
+  sectionPdfProblem,
   updateProgramLeadModuleSection,
+  uploadProgramLeadSectionPdf,
   type ProgramLeadModuleSection,
 } from '../services/program-lead-module-sections.service'
 
@@ -57,6 +64,14 @@ const formatDate = (date: string) => {
     month: 'short',
     year: 'numeric',
   })
+}
+
+// "2.4 MB", "830 KB"
+const formatSize = (bytes: number | null) => {
+  if (!bytes) return ''
+  return bytes >= 1024 * 1024
+    ? `${(bytes / 1024 / 1024).toFixed(1)} MB`
+    : `${Math.max(1, Math.round(bytes / 1024))} KB`
 }
 
 const getErrorMessage = (
@@ -96,6 +111,13 @@ const ModuleSectionsPage = ({
 
   const [actionError, setActionError] = useState<string | null>(null)
 
+  // Section PDFs: the section a PDF is being chosen for, and the one saving.
+  const pdfInputRef = useRef<HTMLInputElement>(null)
+  const [pdfSectionId, setPdfSectionId] = useState<string | null>(null)
+  const [pdfBusyId, setPdfBusyId] = useState<string | null>(null)
+  const [sectionPdfToRemove, setSectionPdfToRemove] =
+    useState<ProgramLeadModuleSection | null>(null)
+
   const selectedModule = useMemo(() => {
     return (
       modules.find((module) => module.id === selectedModuleId) ??
@@ -134,6 +156,10 @@ const ModuleSectionsPage = ({
   }, [sections, modules])
 
   const isModuleEditable = selectedModule?.status === 'Draft'
+
+  const sectionsMissingPdf = moduleSections.filter(
+    (section) => section.isActive && !section.pdf,
+  ).length
 
   const loadData = async () => {
     const data = await getProgramLeadModuleSectionsData()
@@ -330,6 +356,66 @@ const ModuleSectionsPage = ({
       }
     } finally {
       setIsSaving(false)
+    }
+  }
+
+  const choosePdf = (section: ProgramLeadModuleSection) => {
+    if (!isModuleEditable || pdfBusyId) return
+
+    setActionError(null)
+    setPdfSectionId(section.id)
+    pdfInputRef.current?.click()
+  }
+
+  const handlePdfChosen = async (file: File | undefined) => {
+    const sectionId = pdfSectionId
+
+    if (pdfInputRef.current) pdfInputRef.current.value = ''
+    setPdfSectionId(null)
+
+    if (!file || !sectionId) return
+
+    const problem = sectionPdfProblem(file)
+
+    if (problem) {
+      setActionError(problem)
+      return
+    }
+
+    setPdfBusyId(sectionId)
+    setActionError(null)
+
+    try {
+      await uploadProgramLeadSectionPdf(sectionId, file)
+      await refreshData()
+    } catch (uploadError) {
+      setActionError(
+        getErrorMessage(uploadError, 'The PDF could not be uploaded.'),
+      )
+    } finally {
+      setPdfBusyId(null)
+    }
+  }
+
+  const handleRemovePdf = async () => {
+    const section = sectionPdfToRemove
+
+    if (!section || pdfBusyId || !isModuleEditable) return
+
+    setPdfBusyId(section.id)
+    setActionError(null)
+
+    try {
+      await removeProgramLeadSectionPdf(section.id)
+      setSectionPdfToRemove(null)
+      await refreshData()
+    } catch (removeError) {
+      setActionError(
+        getErrorMessage(removeError, 'The PDF could not be removed.'),
+      )
+      setSectionPdfToRemove(null)
+    } finally {
+      setPdfBusyId(null)
     }
   }
 
@@ -556,6 +642,21 @@ const ModuleSectionsPage = ({
               </div>
             )}
 
+            {isModuleEditable && sectionsMissingPdf > 0 && (
+              <div className="program-sections__notice" role="status">
+                <span />
+
+                <p>
+                  {sectionsMissingPdf === 1
+                    ? '1 section still needs its PDF.'
+                    : `${sectionsMissingPdf} sections still need their PDF.`}{' '}
+                  Every section needs its own PDF (up to {SECTION_PDF_MAX_MB} MB)
+                  before this module can be published. Mentees read it one section
+                  at a time.
+                </p>
+              </div>
+            )}
+
             {selectedModule?.status === 'Published' && (
               <div className="program-sections__notice" role="status">
                 <span />
@@ -587,6 +688,7 @@ const ModuleSectionsPage = ({
                     <TableHeader>Order</TableHeader>
                     <TableHeader>Section title</TableHeader>
                     <TableHeader>Description</TableHeader>
+                    <TableHeader>Section PDF</TableHeader>
                     <TableHeader>Last updated</TableHeader>
                     <TableHeader>Reorder</TableHeader>
                     <TableHeader>Actions</TableHeader>
@@ -613,6 +715,28 @@ const ModuleSectionsPage = ({
                           {section.description ||
                             'No description provided'}
                         </span>
+                      </TableCell>
+
+                      <TableCell>
+                        {section.pdf ? (
+                          <span className="program-sections__pdf">
+                            <DocumentPdf size={16} aria-hidden="true" />
+                            <span>
+                              <span className="program-sections__pdf-name">
+                                {section.pdf.fileName}
+                              </span>
+                              {section.pdf.fileSize ? (
+                                <span className="program-sections__pdf-size">
+                                  {formatSize(section.pdf.fileSize)}
+                                </span>
+                              ) : null}
+                            </span>
+                          </span>
+                        ) : (
+                          <Tag type="red" size="sm">
+                            No PDF
+                          </Tag>
+                        )}
                       </TableCell>
 
                       <TableCell>
@@ -661,6 +785,45 @@ const ModuleSectionsPage = ({
                             kind="ghost"
                             size="sm"
                             hasIconOnly
+                            renderIcon={Upload}
+                            iconDescription={
+                              pdfBusyId === section.id
+                                ? 'Uploading the PDF...'
+                                : section.pdf
+                                  ? `Replace the PDF for ${section.title}`
+                                  : `Upload a PDF for ${section.title}`
+                            }
+                            disabled={
+                              isSaving ||
+                              !isModuleEditable ||
+                              Boolean(pdfBusyId)
+                            }
+                            onClick={() => choosePdf(section)}
+                          />
+
+                          {section.pdf && (
+                            <Button
+                              kind="ghost"
+                              size="sm"
+                              hasIconOnly
+                              renderIcon={Close}
+                              iconDescription={`Remove the PDF from ${section.title}`}
+                              disabled={
+                                isSaving ||
+                                !isModuleEditable ||
+                                Boolean(pdfBusyId)
+                              }
+                              onClick={() => {
+                                setActionError(null)
+                                setSectionPdfToRemove(section)
+                              }}
+                            />
+                          )}
+
+                          <Button
+                            kind="ghost"
+                            size="sm"
+                            hasIconOnly
                             renderIcon={Edit}
                             iconDescription="Edit section"
                             disabled={
@@ -690,7 +853,7 @@ const ModuleSectionsPage = ({
 
                   {moduleSections.length === 0 && (
                     <TableRow>
-                      <TableCell colSpan={6}>
+                      <TableCell colSpan={7}>
                         <div className="program-sections__empty">
                           <Document size={30} />
 
@@ -770,6 +933,40 @@ const ModuleSectionsPage = ({
         {actionError && (
           <p role="alert">{actionError}</p>
         )}
+      </Modal>
+
+      <input
+        ref={pdfInputRef}
+        type="file"
+        accept="application/pdf,.pdf"
+        hidden
+        aria-hidden="true"
+        tabIndex={-1}
+        onChange={(event) =>
+          void handlePdfChosen(event.target.files?.[0])
+        }
+      />
+
+      <Modal
+        open={Boolean(sectionPdfToRemove)}
+        danger
+        modalHeading="Remove section PDF"
+        primaryButtonText={pdfBusyId ? 'Removing...' : 'Remove PDF'}
+        secondaryButtonText="Cancel"
+        primaryButtonDisabled={Boolean(pdfBusyId)}
+        onRequestClose={() => {
+          if (!pdfBusyId) setSectionPdfToRemove(null)
+        }}
+        onRequestSubmit={() => void handleRemovePdf()}
+      >
+        <p>
+          Remove <strong>{sectionPdfToRemove?.pdf?.fileName}</strong> from{' '}
+          <strong>{sectionPdfToRemove?.title}</strong>?
+        </p>
+
+        <p>
+          The module cannot be published until this section has a PDF again.
+        </p>
       </Modal>
 
       <Modal
