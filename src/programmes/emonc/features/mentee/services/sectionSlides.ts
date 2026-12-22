@@ -23,3 +23,10 @@ export function sectionSlides(
   const perSection = slides.some((material) => /^section\s+\d+\s*:/i.test(material.title))
   return !perSection && slides.length === 1 ? slides[0] : null
 }
+
+// The section a material belongs to, from a title like "Section 2: ... - slides"
+// (the PDF import and the modules seed name section slides this way).
+export function materialSectionNumber(material: Pick<MenteeMaterial, 'title'>): number | null {
+  const match = material.title.trim().match(/^section\s+(\d+)\s*:/i)
+  return match ? Number(match[1]) : null
+}
