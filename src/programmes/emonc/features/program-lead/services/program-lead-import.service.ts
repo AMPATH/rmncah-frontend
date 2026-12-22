@@ -1,30 +1,35 @@
 import { backendRequest } from '../../../../../app/auth/services/authApi.ts'
 
-import { createProgramLeadModuleSection } from './program-lead-module-sections.service.ts'
+import {
+  createProgramLeadModuleSection,
+  SECTION_PDF_MAX_BYTES,
+  SECTION_PDF_MAX_MB,
+  uploadProgramLeadSectionPdf,
+} from './program-lead-module-sections.service.ts'
 import { createProgramLeadLearningMaterial } from './program-lead-learning-materials.service.ts'
 
-// Creates a draft module, its sections and its materials from what the
-// Program Lead confirmed in the PowerPoint import.
+// Creates a draft module, its sections (each with its own PDF) and its videos
+// from what the Program Lead confirmed in the PDF import.
 
-// The largest slide file the backend accepts: 5 MB unless the backend's
-// LEARNING_MATERIAL_MAX_MB is raised, with VITE_EMONC_MAX_UPLOAD_MB set to match.
-export const MAX_UPLOAD_MB = Number(import.meta.env.VITE_EMONC_MAX_UPLOAD_MB ?? 5) || 5
-export const MAX_UPLOAD_BYTES = MAX_UPLOAD_MB * 1024 * 1024
+// The largest PDF the backend accepts for one section.
+export const MAX_UPLOAD_MB = SECTION_PDF_MAX_MB
+export const MAX_UPLOAD_BYTES = SECTION_PDF_MAX_BYTES
 
 export interface ImportPlan {
   title: string
   description: string
   durationMinutes: number | null
+  // With no sections, the module gets one section named after it.
   sections: string[]
-  // One file for the module, or one per section.
-  slides: { file: File; title: string }[]
+  // One PDF per section, in the same order.
+  sectionPdfs: File[]
   videos: { title: string; url: string; minutes: number }[]
 }
 
 export interface ImportResult {
   moduleId: string
   sections: number
-  materials: number
+  videos: number
 }
 
 // Reports each step so the page can show progress.
@@ -72,26 +77,22 @@ async function addContent(
   setStep: (step: string) => void,
 ): Promise<ImportResult> {
   const sections = plan.sections.length > 0 ? plan.sections : [plan.title.trim()]
+  if (plan.sectionPdfs.length !== sections.length) {
+    throw new Error('Each section needs its own PDF.')
+  }
+
   for (const [index, title] of sections.entries()) {
+    setStep(`adding the section "${title}"`)
     onProgress(`Adding section ${index + 1} of ${sections.length}...`)
-    await createProgramLeadModuleSection({ trainingModuleId: moduleId, title, displayOrder: index + 1 })
+    const sectionId = await createProgramLeadModuleSection({ trainingModuleId: moduleId, title, displayOrder: index + 1 })
+    if (!sectionId) throw new Error('The section was created, but its ID was not returned.')
+
+    setStep(`uploading the PDF for "${title}"`)
+    onProgress(`Uploading the PDF for section ${index + 1} of ${sections.length}...`)
+    await uploadProgramLeadSectionPdf(sectionId, plan.sectionPdfs[index])
   }
 
-  let materials = 0
-  for (const [index, slides] of plan.slides.entries()) {
-    setStep(`uploading "${slides.title}"`)
-    onProgress(plan.slides.length > 1 ? `Uploading slides ${index + 1} of ${plan.slides.length}...` : 'Uploading the slides...')
-    await createProgramLeadLearningMaterial({
-      trainingModuleId: moduleId,
-      title: slides.title,
-      description: 'Training slides.',
-      type: 'SLIDES',
-      file: slides.file,
-      displayOrder: materials + 1,
-    })
-    materials += 1
-  }
-
+  let videos = 0
   for (const [index, video] of plan.videos.entries()) {
     setStep(`adding the video "${video.title.trim()}"`)
     onProgress(`Adding video ${index + 1} of ${plan.videos.length}...`)
@@ -101,10 +102,10 @@ async function addContent(
       type: 'VIDEO',
       externalUrl: video.url,
       durationSeconds: Math.round(video.minutes * 60),
-      displayOrder: materials + 1,
+      displayOrder: videos + 1,
     })
-    materials += 1
+    videos += 1
   }
 
-  return { moduleId, sections: sections.length, materials }
+  return { moduleId, sections: sections.length, videos }
 }
