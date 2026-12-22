@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Link, useNavigate } from 'react-router';
+import { Link, useLocation, useNavigate } from 'react-router';
 import {
   Button,
   DataTableSkeleton,
@@ -54,6 +54,9 @@ const titles: Record<ModuleCode, { title: string; hint: string }> = {
 // Every account on the platform with its roles; with a programme, only the people who hold a role in it.
 function PlatformUsersPage({ module }: { module?: ModuleCode }) {
   const navigate = useNavigate();
+  const location = useLocation();
+  // A message passed on by the page that sent us here, such as after a delete.
+  const [notice, setNotice] = useState<string>((location.state as { notice?: string } | null)?.notice ?? '');
   const { data: rows, loading, error, reload } = useAsync(loadRows, []);
   const startFilters: PlatformUserFilters = { ...noFilters, module: module ?? '' };
   const [filters, setFilters] = useState<PlatformUserFilters>(startFilters);
@@ -82,6 +85,8 @@ function PlatformUsersPage({ module }: { module?: ModuleCode }) {
           Add user
         </Button>
       </div>
+
+      {notice && <InlineNotification kind="success" lowContrast title={notice} onClose={() => setNotice('')} />}
 
       {error && (
         <div>
