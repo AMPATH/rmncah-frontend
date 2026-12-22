@@ -4,6 +4,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { AuthContext, type AuthContextValue } from '../auth/context/AuthContext';
 import type { BackendRole, BackendUser, RoleAssignment } from './services/platformApi';
+import { AuthError } from '../auth/services/authApi';
 
 vi.mock('./services/platformApi', () => ({
   listUsers: vi.fn(),
@@ -16,6 +17,7 @@ vi.mock('./services/platformApi', () => ({
   createUser: vi.fn(),
   updateUser: vi.fn(),
   deactivateUser: vi.fn(),
+  deleteUserPermanently: vi.fn(),
   restoreUser: vi.fn(),
   resendInvitation: vi.fn(),
   revokeRole: vi.fn(),
@@ -266,6 +268,67 @@ describe('user page', () => {
     renderAt('/platform/users/me');
     expect(await screen.findByText("This is your own account, so you can't deactivate it here.")).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Deactivate account' })).toBeNull();
+  });
+});
+
+describe('deleting a user permanently', () => {
+  const deleter: AuthContextValue = {
+    ...auth,
+    state: { status: 'signedIn', user: { ...admin, sessionId: 's1', platformPermissions: ['platform.users.read', 'platform.users.delete_permanently'] } },
+  };
+
+  beforeEach(() => {
+    mocked.roleAssignmentsOf.mockResolvedValue([]);
+    mocked.listUsers.mockResolvedValue([admin]);
+    mocked.listRoleAssignments.mockResolvedValue([]);
+  });
+
+  it('asks first, deletes a deactivated account and goes back to the list', async () => {
+    mocked.getUser.mockResolvedValue({ ...reporter, status: 'DEACTIVATED' });
+    mocked.deleteUserPermanently.mockResolvedValue();
+    const router = renderAt('/platform/users/u1', deleter);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Delete account' }));
+    const dialog = screen.getByRole('dialog', { name: 'Delete Test Reporter 01 permanently?' });
+    expect(mocked.deleteUserPermanently).not.toHaveBeenCalled();
+
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Delete permanently' }));
+    await waitFor(() => expect(mocked.deleteUserPermanently).toHaveBeenCalledWith('u1'));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/platform/users'));
+    expect(await screen.findByText('Test Reporter 01 was deleted permanently.')).toBeTruthy();
+  });
+
+  it('offers it for a pending account too', async () => {
+    mocked.getUser.mockResolvedValue({ ...reporter, status: 'PENDING' });
+    renderAt('/platform/users/u1', deleter);
+    expect(await screen.findByRole('button', { name: 'Delete account' })).toBeTruthy();
+  });
+
+  it('asks to deactivate an active account first', async () => {
+    mocked.getUser.mockResolvedValue(reporter);
+    renderAt('/platform/users/u1', deleter);
+    expect(await screen.findByText('To delete this account permanently, deactivate it first.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Delete account' })).toBeNull();
+  });
+
+  it('shows why the backend refused and stays on the page', async () => {
+    mocked.getUser.mockResolvedValue({ ...reporter, status: 'DEACTIVATED' });
+    mocked.deleteUserPermanently.mockRejectedValue(
+      new AuthError(409, 'The account cannot be permanently deleted because protected records still reference it.'),
+    );
+    const router = renderAt('/platform/users/u1', deleter);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Delete account' }));
+    fireEvent.click(within(screen.getByRole('dialog', { name: 'Delete Test Reporter 01 permanently?' })).getByRole('button', { name: 'Delete permanently' }));
+    expect(await screen.findByText(/protected records still reference it/)).toBeTruthy();
+    expect(router.state.location.pathname).toBe('/platform/users/u1');
+  });
+
+  it('is not offered without the permission', async () => {
+    mocked.getUser.mockResolvedValue({ ...reporter, status: 'DEACTIVATED' });
+    renderAt('/platform/users/u1');
+    expect(await screen.findByRole('button', { name: 'Restore account' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Delete account' })).toBeNull();
   });
 });
 
