@@ -844,8 +844,9 @@ const TrainingModulesPage = ({
           <h2>Continue building your training content</h2>
 
           <p>
-            Modules are organized into sections and supported by learning
-            materials. Add these resources before publishing a module.
+            Modules are organized into sections, each with its own PDF, and
+            can add videos and other learning materials. Every section needs
+            its PDF before a module can be published.
           </p>
         </div>
 
@@ -1077,8 +1078,8 @@ const TrainingModulesPage = ({
 
           <div className="program-modules__form-note">
             New modules are created as drafts. A module can only be published
-            when it has at least one active section and one active learning
-            material.
+            when it has at least one section and every section has its own
+            PDF.
           </div>
 
           {actionError && (
