@@ -151,10 +151,13 @@ function mapMaterial(
     fileName: material.fileName ?? '',
     fileSize: formatFileSize(material.fileSize),
     externalUrl: type === 'Video' ? material.externalUrl ?? '' : '',
+    // Uploads are kept in file storage now, so fileUrl is empty: a file
+    // name means there is a file to download.
     canDownload:
       type !== 'Video' &&
-      typeof material.fileUrl === 'string' &&
-      material.fileUrl.trim().length > 0,
+      [material.fileUrl, material.fileName].some(
+        (value) => typeof value === 'string' && value.trim().length > 0,
+      ),
   }
 }
 
