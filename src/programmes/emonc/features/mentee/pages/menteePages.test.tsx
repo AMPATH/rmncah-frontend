@@ -18,6 +18,9 @@ vi.mock('../services/mentee.service.ts', async (importOriginal) => ({
   startQuiz: vi.fn(),
   submitQuiz: vi.fn(),
   downloadMaterialFile: vi.fn(),
+  // Sections have no PDF of their own unless a test gives one.
+  downloadSectionPdf: vi.fn(async () => null),
+  completeSectionContent: vi.fn(),
   downloadMyReport: vi.fn(),
   saveFile: vi.fn(),
 }))
@@ -113,6 +116,7 @@ globalThis.ResizeObserver ??= class {
 } as unknown as typeof ResizeObserver
 
 afterEach(() => {
+  window.localStorage.clear()
   cleanup()
   vi.clearAllMocks()
 })
@@ -373,6 +377,64 @@ describe('My learning', () => {
     expect(mocked.getMenteeModules).toHaveBeenCalledTimes(2)
   })
 
+  it('locks the materials of a locked section', async () => {
+    const slides = (id: string, title: string) => ({
+      ...learningModule.materials[0],
+      id,
+      title,
+      type: 'Slides' as const,
+      fileName: `${id}.pdf`,
+      watched: 0,
+      durationSeconds: null,
+    })
+    mocked.getMenteeModules.mockResolvedValue([
+      {
+        ...learningModule,
+        materials: [slides('material-2', 'Section 2: Management - slides'), slides('material-3', 'Section 3: Referral - slides')],
+      },
+    ])
+    render(<MyLearningPage title="My cohort" />)
+
+    const module = await screen.findByRole('region', { name: 'Postpartum haemorrhage' })
+    expect(await within(module).findByRole('button', { name: 'Open Section 2: Management - slides' })).toBeTruthy()
+    expect(within(module).queryByRole('button', { name: 'Open Section 3: Referral - slides' })).toBeNull()
+    // PDF slides show how much has been viewed instead of a Mark as done button.
+    expect(within(module).queryByRole('button', { name: 'Mark as done' })).toBeNull()
+    expect(within(module).getAllByText('0% viewed').length).toBeGreaterThan(0)
+    expect(within(module).getByText('Locked: finish the previous section first')).toBeTruthy()
+  })
+
+  it('counts the slides opened and marks the section done when every slide is seen', async () => {
+    const slides = (id: string, title: string) => ({
+      ...learningModule.materials[0],
+      id,
+      title,
+      type: 'Slides' as const,
+      fileName: `${id}.pdf`,
+      duration: null,
+      watched: 0,
+    })
+    mocked.getMenteeModules.mockResolvedValue([
+      { ...learningModule, materials: [slides('slides-1', 'Section 1: Recognition - slides')] },
+    ])
+    mocked.downloadMaterialFile.mockResolvedValue(new Blob(['pdf'], { type: 'application/pdf' }))
+    mocked.markMaterialDone.mockResolvedValue()
+    render(<MyLearningPage title="My cohort" />)
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Open section Recognition' }))
+    const dialog = await screen.findByRole('dialog')
+    expect(await within(dialog).findByText(/Viewed 1 of 3 slides \(33%\)/)).toBeTruthy()
+    expect(within(dialog).queryByRole('button', { name: 'Mark as done' })).toBeNull()
+
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Next' }))
+    expect(await within(dialog).findByText(/Viewed 2 of 3 slides/)).toBeTruthy()
+    expect(mocked.markMaterialDone).not.toHaveBeenCalled()
+
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Next' }))
+    await waitFor(() => expect(mocked.markMaterialDone).toHaveBeenCalledWith('progress-1', 'slides-1', null))
+    expect(mocked.markMaterialDone).toHaveBeenCalledTimes(1)
+  })
+
   it('plays a YouTube video inside the page and marks it done from there', async () => {
     const video = {
       ...learningModule.materials[0],
@@ -424,6 +486,36 @@ describe('My learning', () => {
     expect(await within(dialog).findByText('Slide 1 of 3')).toBeTruthy()
     expect(mocked.downloadMaterialFile).toHaveBeenCalledWith('slides-2')
     expect(screen.queryByRole('button', { name: 'Open section Referral' })).toBeNull()
+  })
+
+  it("opens a section's own PDF and marks the section read once every slide is seen", async () => {
+    mocked.getMenteeModules.mockResolvedValue([{ ...learningModule, materials: [] }])
+    mocked.downloadSectionPdf.mockResolvedValueOnce(new Blob(['pdf'], { type: 'application/pdf' }))
+    mocked.completeSectionContent.mockResolvedValue()
+    render(<MyLearningPage title="My cohort" />)
+
+    expect(await screen.findByText('No other materials')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Open section Management' }))
+    const dialog = await screen.findByRole('dialog')
+    expect(mocked.downloadSectionPdf).toHaveBeenCalledWith('section-2', 'progress-1')
+    expect(within(dialog).getByText('Management')).toBeTruthy()
+    expect(await within(dialog).findByText(/Viewed 1 of 3 slides \(33%\)/)).toBeTruthy()
+
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Next' }))
+    expect(await within(dialog).findByText(/Viewed 2 of 3 slides/)).toBeTruthy()
+    expect(mocked.completeSectionContent).not.toHaveBeenCalled()
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Next' }))
+    await waitFor(() => expect(mocked.completeSectionContent).toHaveBeenCalledWith('progress-1', 'section-2'))
+    expect(mocked.completeSectionContent).toHaveBeenCalledTimes(1)
+    expect(mocked.markMaterialDone).not.toHaveBeenCalled()
+    expect(mocked.downloadMaterialFile).not.toHaveBeenCalled()
+  })
+
+  it("shows how much of a section's PDF was viewed", async () => {
+    window.localStorage.setItem('emonc-slides-seen:progress-1:section:section-2', JSON.stringify({ pages: [1], total: 3 }))
+    mocked.getMenteeModules.mockResolvedValue([{ ...learningModule, materials: [] }])
+    render(<MyLearningPage title="My cohort" />)
+    expect(await screen.findByText('33% viewed')).toBeTruthy()
   })
 
   it('says when materials are still locked', async () => {
