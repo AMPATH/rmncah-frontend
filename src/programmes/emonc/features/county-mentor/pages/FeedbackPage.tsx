@@ -20,6 +20,7 @@ import {
 
 import { countyFeedbackApi } from '../services/county-feedback.api'
 import { countyChallengesApi } from '../services/county-challenges.api'
+import ChallengeActions from '../../../components/workflow/ChallengeActions'
 
 import type {
   CountyChallengePriority,
@@ -997,6 +998,19 @@ function FeedbackPage({ title }: FeedbackPageProps) {
             </div>
           </section>
         )}
+
+        <ChallengeActions
+          key={record.id}
+          challengeId={record.id}
+          assignmentId={null}
+          canAdd={!['RESOLVED', 'CLOSED', 'REJECTED'].includes(record.status)}
+          assignees={[
+            {
+              id: record.reportedById,
+              name: `${record.reportedBy.firstName} ${record.reportedBy.lastName} (reported it)`,
+            },
+          ]}
+        />
       </div>
     )
   }

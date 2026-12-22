@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from 'react'
 
 import {
   Button,
+  InlineNotification,
   Modal,
   Search,
   Select,
@@ -24,6 +25,8 @@ import {
   Document,
   DocumentMultiple_01,
   CheckmarkFilled,
+  DocumentImport,
+  TrashCan,
 } from '@carbon/icons-react'
 
 import {
@@ -39,6 +42,8 @@ import type {
   ProgramLeadTrainingModule,
   TrainingModulePayload,
 } from '../services/program-lead-training-modules.service.ts'
+
+import ImportPdfModal from '../components/import/ImportPdfModal'
 
 import '../styles/program-lead-modules.scss'
 
@@ -122,6 +127,11 @@ const TrainingModulesPage = ({
   const [isDetailsModalOpen, setIsDetailsModalOpen] = useState(false)
   const [isSaving, setIsSaving] = useState(false)
   const [isActing, setIsActing] = useState(false)
+  const [isImportOpen, setIsImportOpen] = useState(false)
+  const [deleteTarget, setDeleteTarget] =
+    useState<ProgramLeadTrainingModule | null>(null)
+  const [deleteError, setDeleteError] = useState<string | null>(null)
+  const [importMessage, setImportMessage] = useState<string | null>(null)
 
   const [actionError, setActionError] = useState<string | null>(null)
 
@@ -384,25 +394,61 @@ const TrainingModulesPage = ({
     }
   }
 
-  const handleDeleteModule = async (
-    module: ProgramLeadTrainingModule,
-  ) => {
-    if (module.status === 'Published' || isActing) return
+  // Ask before deleting; a published module is unpublished first.
+  const handleDeleteModule = (module: ProgramLeadTrainingModule) => {
+    if (isActing) return
 
-    const confirmed = window.confirm(
-      `Delete "${module.title}"? This action cannot be undone.`,
-    )
+    setIsDetailsModalOpen(false)
+    setDeleteError(null)
+    setDeleteTarget(module)
+  }
 
-    if (!confirmed) return
+  const confirmDeleteModule = async () => {
+    const module = deleteTarget
+    if (!module || isActing) return
 
     setIsActing(true)
-    setActionError(null)
+    setDeleteError(null)
+
+    let unpublished = false
 
     try {
+      if (module.status === 'Published') {
+        await unpublishProgramLeadTrainingModule(module.id)
+        unpublished = true
+      }
+
       await deleteProgramLeadTrainingModule(module.id)
 
-      setIsDetailsModalOpen(false)
+      setDeleteTarget(null)
       setSelectedModuleId(null)
+    } catch (error) {
+      const message = getErrorMessage(
+        error,
+        'The training module could not be deleted.',
+      )
+
+      // The backend refuses while cohorts still have the module. It does
+      // not always say so, and may answer with a plain server error.
+      const inUse = /cohort|foreign key|constraint|in use/i.test(message)
+      const serverError = /internal server error/i.test(message)
+
+      setDeleteError(
+        [
+          inUse
+            ? 'This module is given to one or more cohorts. Their mentors must remove it from those cohorts before it can be deleted.'
+            : serverError
+              ? 'The module could not be deleted. The most likely reason is that it is still given to one or more cohorts; their mentors must remove it from those cohorts first.'
+              : message,
+          unpublished
+            ? 'The module was unpublished but not deleted.'
+            : '',
+        ]
+          .filter(Boolean)
+          .join(' '),
+      )
+    } finally {
+      setIsActing(false)
 
       try {
         await refreshModules()
@@ -410,19 +456,10 @@ const TrainingModulesPage = ({
         setLoadError(
           getErrorMessage(
             refreshError,
-            'The module was deleted, but the list could not be refreshed.',
+            'The module list could not be refreshed.',
           ),
         )
       }
-    } catch (error) {
-      setActionError(
-        getErrorMessage(
-          error,
-          'The training module could not be deleted.',
-        ),
-      )
-    } finally {
-      setIsActing(false)
     }
   }
 
@@ -470,14 +507,80 @@ const TrainingModulesPage = ({
           </p>
         </div>
 
-        <Button
-          renderIcon={Add}
-          onClick={openCreateModal}
-          disabled={loading}
-        >
-          Create module
-        </Button>
+        <div className="program-modules__header-actions">
+          <Button
+            kind="tertiary"
+            renderIcon={DocumentImport}
+            onClick={() => setIsImportOpen(true)}
+            disabled={loading}
+          >
+            Import from PDF
+          </Button>
+
+          <Button
+            renderIcon={Add}
+            onClick={openCreateModal}
+            disabled={loading}
+          >
+            Create module
+          </Button>
+        </div>
       </div>
+
+      {importMessage && (
+        <InlineNotification
+          kind="success"
+          lowContrast
+          title="Import finished."
+          subtitle={importMessage}
+          onCloseButtonClick={() => setImportMessage(null)}
+        />
+      )}
+
+      <Modal
+        open={deleteTarget !== null}
+        danger
+        size="sm"
+        modalHeading={deleteTarget ? `Delete "${deleteTarget.title}"?` : ''}
+        primaryButtonText={isActing ? 'Deleting...' : 'Delete module'}
+        secondaryButtonText="Cancel"
+        primaryButtonDisabled={isActing}
+        onRequestSubmit={() => void confirmDeleteModule()}
+        onRequestClose={() => {
+          if (!isActing) setDeleteTarget(null)
+        }}
+      >
+        <p className="program-modules__delete-text">
+          The module, its sections, learning materials and quizzes will be
+          deleted. This cannot be undone.
+        </p>
+
+        {deleteTarget?.status === 'Published' && (
+          <p className="program-modules__delete-text">
+            This module is published. It will be unpublished first, so
+            mentors can no longer give it to cohorts.
+          </p>
+        )}
+
+        {deleteError && (
+          <InlineNotification
+            kind="error"
+            lowContrast
+            hideCloseButton
+            title="Not deleted."
+            subtitle={deleteError}
+          />
+        )}
+      </Modal>
+
+      <ImportPdfModal
+        open={isImportOpen}
+        onClose={() => setIsImportOpen(false)}
+        onImported={(message) => {
+          setImportMessage(message)
+          void refreshModules().catch(() => undefined)
+        }}
+      />
 
       {loadError && (
         <div className="program-modules__notice" role="alert">
@@ -682,6 +785,16 @@ const TrainingModulesPage = ({
                               onClick={() => openEditModal(module)}
                             />
                           )}
+
+                          <Button
+                            kind="ghost"
+                            size="sm"
+                            renderIcon={TrashCan}
+                            iconDescription={`Delete ${module.title}`}
+                            hasIconOnly
+                            disabled={isActing}
+                            onClick={() => handleDeleteModule(module)}
+                          />
                         </div>
                       </TableCell>
                     </TableRow>
@@ -861,7 +974,7 @@ const TrainingModulesPage = ({
                     onClick={() => handleDeleteModule(selectedModule)}
                     disabled={isActing}
                   >
-                    Delete draft
+                    Delete module
                   </Button>
 
                   <Button
@@ -872,13 +985,23 @@ const TrainingModulesPage = ({
                   </Button>
                 </>
               ) : (
-                <Button
-                  kind="tertiary"
-                  onClick={() => handlePublishToggle(selectedModule)}
-                  disabled={isActing}
-                >
-                  {isActing ? 'Unpublishing...' : 'Unpublish module'}
-                </Button>
+                <>
+                  <Button
+                    kind="danger--tertiary"
+                    onClick={() => handleDeleteModule(selectedModule)}
+                    disabled={isActing}
+                  >
+                    Delete module
+                  </Button>
+
+                  <Button
+                    kind="tertiary"
+                    onClick={() => handlePublishToggle(selectedModule)}
+                    disabled={isActing}
+                  >
+                    {isActing ? 'Unpublishing...' : 'Unpublish module'}
+                  </Button>
+                </>
               )}
             </div>
           </div>

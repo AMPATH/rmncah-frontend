@@ -1,0 +1,458 @@
+// Shared look for the EmONC workflow panels: cohort management, sessions,
+// transfer reviews, challenge actions, mentee history and report downloads.
+
+.wf {
+  display: grid;
+  gap: 20px;
+  margin-top: 24px;
+
+  > .wf-block {
+    margin-bottom: 0;
+  }
+}
+
+.wf-block {
+  margin-bottom: 24px;
+  padding: 20px;
+  border: 1px solid #e4e8e5;
+  border-radius: 5px;
+  background: #ffffff;
+}
+
+.wf-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+  margin-bottom: 14px;
+
+  h3,
+  h4 {
+    margin: 0 0 4px;
+    color: #161616;
+    font-size: 16px;
+    font-weight: 600;
+  }
+
+  p {
+    margin: 0;
+    color: #525252;
+    font-size: 13px;
+    line-height: 1.5;
+  }
+}
+
+.wf-count {
+  min-width: 28px;
+  padding: 2px 8px;
+  border-radius: 12px;
+  background: #edf5ff;
+  color: #0043ce;
+  font-size: 12px;
+  font-weight: 600;
+  text-align: center;
+}
+
+.wf-badge {
+  padding: 3px 10px;
+  border-radius: 12px;
+  background: #f4f4f4;
+  color: #393939;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+
+  &--active,
+  &--approved,
+  &--completed {
+    background: #defbe6;
+    color: #0e6027;
+  }
+
+  &--draft,
+  &--pending,
+  &--submitted_for_review,
+  &--in_progress {
+    background: #fcf4d6;
+    color: #8e6a00;
+  }
+
+  &--cancelled,
+  &--rejected,
+  &--needs_revision,
+  &--removed {
+    background: #fff1f1;
+    color: #a2191f;
+  }
+
+  &--paused,
+  &--transferred {
+    background: #e8daff;
+    color: #6929c4;
+  }
+}
+
+.wf-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.wf-button {
+  min-height: 34px;
+  padding: 0 14px;
+  border: 1px solid #c6c6c6;
+  border-radius: 4px;
+  background: #ffffff;
+  color: #161616;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+
+  &:hover:not(:disabled) {
+    background: #f4f4f4;
+  }
+
+  &:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+
+  &--primary {
+    border-color: #0f62fe;
+    background: #0f62fe;
+    color: #ffffff;
+
+    &:hover:not(:disabled) {
+      background: #0353e9;
+    }
+  }
+
+  &--danger {
+    border-color: #ead8d5;
+    color: #9a4940;
+
+    &:hover:not(:disabled) {
+      background: #fff1f1;
+    }
+  }
+}
+
+.wf-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #0f62fe;
+  font-size: 13px;
+  cursor: pointer;
+
+  &:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+
+  &--danger {
+    color: #a2191f;
+  }
+}
+
+.wf-notice {
+  margin: 0;
+  padding: 10px 14px;
+  border-left: 3px solid #0f62fe;
+  border-radius: 2px;
+  background: #edf5ff;
+  font-size: 13px;
+
+  &--error {
+    border-color: #da1e28;
+    background: #fff1f1;
+    color: #a2191f;
+  }
+
+  &--success {
+    border-color: #24a148;
+    background: #defbe6;
+    color: #0e6027;
+  }
+}
+
+.wf-state,
+.wf-empty {
+  margin: 0;
+  color: #6f6f6f;
+  font-size: 13px;
+}
+
+.wf-give {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px;
+  margin-bottom: 16px;
+
+  label {
+    display: grid;
+    flex: 1 1 260px;
+    gap: 6px;
+    color: #393939;
+    font-size: 12px;
+    font-weight: 600;
+  }
+}
+
+.wf-give select,
+.wf-grid input,
+.wf-grid select,
+.wf-grid textarea,
+.wf-field input,
+.wf-field select,
+.wf-field textarea,
+.wf td select {
+  width: 100%;
+  min-height: 36px;
+  padding: 6px 10px;
+  border: 1px solid #c6c6c6;
+  border-radius: 4px;
+  background: #ffffff;
+  color: #161616;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.wf-modules,
+.wf-list {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.wf-module,
+.wf-item {
+  padding: 14px 16px;
+  border: 1px solid #e0e0e0;
+  border-radius: 4px;
+  background: #fafafa;
+}
+
+.wf-module-head,
+.wf-item-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 10px;
+
+  strong {
+    font-size: 14px;
+  }
+}
+
+.wf-item p {
+  margin: 4px 0 0;
+  color: #393939;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.wf-meta {
+  display: block;
+  color: #6f6f6f;
+  font-size: 12px;
+}
+
+.wf-sessions,
+.wf-table {
+  width: 100%;
+  border-collapse: collapse;
+  background: #ffffff;
+  font-size: 13px;
+
+  th {
+    padding: 8px 10px;
+    border-bottom: 1px solid #e0e0e0;
+    color: #525252;
+    font-size: 12px;
+    font-weight: 600;
+    text-align: left;
+  }
+
+  td {
+    padding: 8px 10px;
+    border-bottom: 1px solid #f0f0f0;
+    vertical-align: top;
+  }
+
+  td select {
+    width: auto;
+    min-width: 130px;
+  }
+}
+
+.wf-table-wrap {
+  overflow-x: auto;
+}
+
+.wf-row-actions {
+  text-align: right;
+  white-space: nowrap;
+
+  .wf-link + .wf-link {
+    margin-left: 12px;
+  }
+}
+
+.wf-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}
+
+.wf-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 9000;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 16px;
+  background: rgba(22, 22, 22, 0.5);
+}
+
+.wf-dialog {
+  width: min(620px, 100%);
+  max-height: calc(100vh - 32px);
+  overflow-y: auto;
+  padding: 24px;
+  border-radius: 6px;
+  background: #ffffff;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.25);
+
+  h3 {
+    margin: 0 0 12px;
+    font-size: 18px;
+    font-weight: 600;
+  }
+
+  > p {
+    margin: 0 0 12px;
+    color: #393939;
+    font-size: 14px;
+    line-height: 1.5;
+  }
+}
+
+.wf-dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 18px;
+}
+
+.wf-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 12px;
+
+  label {
+    display: grid;
+    gap: 6px;
+    color: #393939;
+    font-size: 12px;
+    font-weight: 600;
+  }
+}
+
+.wf-field {
+  display: grid;
+  gap: 6px;
+  margin-top: 12px;
+  color: #393939;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.wf-full {
+  grid-column: 1 / -1;
+}
+
+.wf-hint {
+  margin: 8px 0 0;
+  color: #6f6f6f;
+  font-size: 12px;
+}
+
+.wf-downloads {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+@media (max-width: 640px) {
+  .wf-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.wf-give input {
+  width: 100%;
+  min-height: 36px;
+  padding: 6px 10px;
+  border: 1px solid #c6c6c6;
+  border-radius: 4px;
+  font: inherit;
+  font-size: 13px;
+}
+
+.wf-tiles {
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  margin-bottom: 16px;
+}
+
+.wf-tile-value {
+  display: block;
+  margin-top: 6px;
+  font-size: 24px;
+  font-weight: 600;
+}
+
+.wf-columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 12px;
+}
+
+.county-mentor-details__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.county-reports__header-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 8px;
+}
+
+.county-reports > .wf-block {
+  margin-top: 32px;
+}
+
+.wf-item .wf-table {
+  margin-top: 8px;
+}
+
+.wf-block .wf-give label {
+  flex: 0 1 220px;
+}

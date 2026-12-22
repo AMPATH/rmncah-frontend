@@ -28,7 +28,16 @@ export function isPdf(material: ViewableMaterial): boolean {
   return material.hasFile && material.fileName.toLowerCase().endsWith('.pdf')
 }
 
-// True when the material can be shown inside the page: a PDF file or a YouTube video.
+// True when the material opens in the in-page window: any uploaded file
+// (PDFs are shown; other files get a download) or a YouTube video.
 export function canViewInPage(material: ViewableMaterial): boolean {
-  return isPdf(material) || (!material.hasFile && youtubeId(material.externalUrl) !== null)
+  return material.hasFile || youtubeId(material.externalUrl) !== null
+}
+
+// The kind of file for messages, e.g. "PowerPoint".
+export function fileKind(fileName: string): string {
+  const extension = fileName.toLowerCase().split('.').pop() ?? ''
+  if (['ppt', 'pptx', 'pptm'].includes(extension)) return 'PowerPoint'
+  if (['doc', 'docx'].includes(extension)) return 'Word'
+  return 'This'
 }

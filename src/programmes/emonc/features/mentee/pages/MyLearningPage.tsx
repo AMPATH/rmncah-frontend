@@ -3,6 +3,7 @@ import { Button, InlineNotification } from '@carbon/react'
 import { Checkmark, Document, Education, Locked, TaskComplete } from '@carbon/icons-react'
 
 import MaterialViewer from '../components/MaterialViewer'
+import { sectionSlides } from '../services/sectionSlides.ts'
 import { canViewInPage } from '../components/materialViewer.helpers.ts'
 import MenteeLoadState from '../components/MenteeLoadState'
 import { Empty, Kpi, OutOf, PageHeader, Progress, Status } from '../components/ui/MenteeUi'
@@ -34,6 +35,18 @@ function MyLearningPage({ title }: MyLearningPageProps) {
   const [busyMaterialId, setBusyMaterialId] = useState<string | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
   const [viewing, setViewing] = useState<{ module: MenteeModule; material: MenteeMaterial } | null>(null)
+  const [missingSlides, setMissingSlides] = useState<string | null>(null)
+
+  // Opens a section's slides in the page, one slide at a time.
+  function handleOpenSection(module: MenteeModule, section: MenteeModule['sections'][number], number: number) {
+    const slides = sectionSlides(module.materials, number, section.title)
+    if (slides) {
+      setMissingSlides(null)
+      setViewing({ module, material: slides })
+    } else {
+      setMissingSlides(section.id)
+    }
+  }
 
   async function handleMarkDone(module: MenteeModule, material: MenteeMaterial) {
     if (busyMaterialId || !module.progressId) return
@@ -41,7 +54,7 @@ function MyLearningPage({ title }: MyLearningPageProps) {
     setBusyMaterialId(material.id)
     setActionError(null)
     try {
-      await markMaterialDone(progressId, material.id)
+      await markMaterialDone(progressId, material.id, material.type === 'Video' ? material.durationSeconds : null)
       await reload()
       setViewing(null)
     } catch (err) {
@@ -162,7 +175,7 @@ function MyLearningPage({ title }: MyLearningPageProps) {
                   <p className="mws-kpi__sub">No sections yet.</p>
                 ) : (
                   <ol className="mws-steps">
-                    {module.sections.map((section) => (
+                    {module.sections.map((section, index) => (
                       <li
                         key={section.id}
                         className={
@@ -172,9 +185,27 @@ function MyLearningPage({ title }: MyLearningPageProps) {
                         <span className="mws-steps__mark" aria-hidden="true">
                           {section.completed ? <Checkmark size={14} /> : section.locked ? <Locked size={12} /> : null}
                         </span>
-                        {section.title}
-                        {section.completed && <span className="cds--visually-hidden"> (completed)</span>}
-                        {section.locked && <span className="cds--visually-hidden"> (locked)</span>}
+                        <span>
+                          {section.locked || module.materialsLocked || module.materialsUnavailable ? (
+                            section.title
+                          ) : (
+                            <button
+                              type="button"
+                              className="mws-steps__open"
+                              aria-label={`Open section ${section.title}`}
+                              onClick={() => handleOpenSection(module, section, index + 1)}
+                            >
+                              {section.title}
+                            </button>
+                          )}
+                          {section.completed && <span className="cds--visually-hidden"> (completed)</span>}
+                          {section.locked && <span className="cds--visually-hidden"> (locked)</span>}
+                          {missingSlides === section.id && (
+                            <span className="mws-steps__note" role="status">
+                              {' '}No slides for this section yet.
+                            </span>
+                          )}
+                        </span>
                       </li>
                     ))}
                   </ol>

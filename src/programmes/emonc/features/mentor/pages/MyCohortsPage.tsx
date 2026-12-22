@@ -8,6 +8,7 @@ import CohortSummary from '../components/cohorts/CohortSummary'
 import CohortFilters from '../components/cohorts/CohortFilters'
 import CohortTable from '../components/cohorts/CohortTable'
 import CohortMentees from '../components/cohorts/CohortMentees'
+import CohortManage from '../components/cohorts/CohortManage'
 
 import {
   createCohort,
@@ -484,6 +485,14 @@ function MyCohortsPage({ title }: MyCohortsPageProps) {
               <strong>{formatDate(selectedCohort.endDate)}</strong>
             </div>
           </div>
+
+          <CohortManage
+            key={`manage-${selectedCohort.id}`}
+            cohortId={String(selectedCohort.id)}
+            cohortStatus={selectedCohort.status}
+            assignmentId={findMentorAssignmentId(user)}
+            onChanged={() => void loadCohorts()}
+          />
 
           <CohortMentees
             key={selectedCohort.id}

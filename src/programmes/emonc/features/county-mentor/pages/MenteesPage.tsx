@@ -17,6 +17,8 @@ import {
 import { useAuth } from '../../../../../app/auth/hooks/useAuth'
 
 import CreateMentorMenteeModal from '../components/accounts/CreateMentorMenteeModal'
+import TransferRequests from '../../../components/workflow/TransferRequests'
+import MenteeHistory from '../../../components/workflow/MenteeHistory'
 
 import {
   findCountyAssignmentId,
@@ -103,6 +105,7 @@ function MenteesPage({ title }: MenteesPageProps) {
 
   const [reloadKey, setReloadKey] = useState(0)
   const [isCreateOpen, setIsCreateOpen] = useState(false)
+  const [showHistory, setShowHistory] = useState(false)
 
   const [search, setSearch] = useState('')
   const [facility, setFacility] = useState('All')
@@ -282,6 +285,8 @@ function MenteesPage({ title }: MenteesPageProps) {
               Add mentee
             </Button>
           </header>
+
+          <TransferRequests assignmentId={countyAssignmentId} />
 
           {loadError && (
             <InlineNotification
@@ -513,6 +518,13 @@ function MenteesPage({ title }: MenteesPageProps) {
 
               <h1>{selectedMentee.fullName}</h1>
               <p>{selectedMentee.email}</p>
+              <Button
+                kind="tertiary"
+                size="sm"
+                onClick={() => setShowHistory(true)}
+              >
+                Cohort history
+              </Button>
             </div>
 
             <div className="county-mentee-details__tags">
@@ -744,6 +756,14 @@ function MenteesPage({ title }: MenteesPageProps) {
             )}
           </div>
         </section>
+      )}
+
+      {selectedMentee && showHistory && (
+        <MenteeHistory
+          menteeId={selectedMentee.id}
+          menteeName={selectedMentee.fullName}
+          onClose={() => setShowHistory(false)}
+        />
       )}
 
       <CreateMentorMenteeModal

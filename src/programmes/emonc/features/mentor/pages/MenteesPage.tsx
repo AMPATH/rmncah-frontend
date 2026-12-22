@@ -16,6 +16,8 @@ import {
 
 import type { MentorAssignedMentee } from '../types/mentor.types'
 
+import MenteeHistory from '../../../components/workflow/MenteeHistory'
+
 import '../styles/mentor-mentees.scss'
 
 interface MenteesPageProps {
@@ -146,6 +148,7 @@ function MenteesPage({ title }: MenteesPageProps) {
   const [search, setSearch] = useState('')
   const [cohort, setCohort] = useState('All cohorts')
   const [facility, setFacility] = useState('All facilities')
+  const [historyOpen, setHistoryOpen] = useState(false)
   const [selectedMentee, setSelectedMentee] =
     useState<MentorAssignedMentee | null>(null)
 
@@ -313,7 +316,23 @@ function MenteesPage({ title }: MenteesPageProps) {
               <h2>{selectedMentee.name}</h2>
               <p>{selectedMentee.email}</p>
             </div>
+
+            <Button
+              kind="tertiary"
+              size="sm"
+              onClick={() => setHistoryOpen(true)}
+            >
+              Cohort history
+            </Button>
           </div>
+
+          {historyOpen && (
+            <MenteeHistory
+              menteeId={selectedMentee.id}
+              menteeName={selectedMentee.name}
+              onClose={() => setHistoryOpen(false)}
+            />
+          )}
 
           <div className="mentee-details__grid">
             <article>

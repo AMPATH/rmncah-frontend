@@ -44,6 +44,9 @@ import type {
   CountyFacilitiesResponse,
 } from '../services/county-facilities.api'
 
+import ReportDownloads from '../../../components/workflow/ReportDownloads'
+import FeedbackChallengesReport from '../../../components/workflow/FeedbackChallengesReport'
+
 import '../styles/county-mentor-reports.scss'
 
 interface ReportsPageProps {
@@ -343,14 +346,25 @@ function CountyReportsPage({ title }: ReportsPageProps) {
         </div>
 
         {countyAssignmentId && hasReportPermission && (
-          <Button
-            kind="tertiary"
-            size="sm"
-            onClick={() => setReloadKey((value) => value + 1)}
-            disabled={hasPendingReports}
-          >
-            Refresh reports
-          </Button>
+          <div className="county-reports__header-actions">
+            <ReportDownloads
+              assignmentId={countyAssignmentId}
+              fileName="emonc-county-report"
+              paths={{
+                pdf: '/emonc/reports/county/pdf',
+                xlsx: '/emonc/reports/county/export',
+              }}
+            />
+
+            <Button
+              kind="tertiary"
+              size="sm"
+              onClick={() => setReloadKey((value) => value + 1)}
+              disabled={hasPendingReports}
+            >
+              Refresh reports
+            </Button>
+          </div>
         )}
       </header>
 
@@ -700,6 +714,10 @@ function CountyReportsPage({ title }: ReportsPageProps) {
             )}
           </section>
         </>
+      )}
+
+      {countyAssignmentId && hasReportPermission && (
+        <FeedbackChallengesReport assignmentId={countyAssignmentId} />
       )}
     </main>
   )
