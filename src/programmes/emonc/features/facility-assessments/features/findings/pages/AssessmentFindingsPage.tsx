@@ -27,11 +27,6 @@ import type {
 import '../styles/findings.scss'
 
 import FacilityTrainingNeedsPage from '../../training-needs/pages/FacilityTrainingNeedsPage'
-import {
-  createTrainingNeedDraft,
-  type TrainingNeedDraft,
-} from '../../training-needs/data/training-needs.types'
-
 type AnswersBySection = Record<string, Record<string, unknown>>
 
 interface AssessmentFindingsPageProps {
@@ -147,21 +142,6 @@ export default function AssessmentFindingsPage({
     AssessmentRecommendation[]
   >([])
 
-  const [trainingNeedDraftOverrides, setTrainingNeedDraftOverrides] =
-    useState<Record<string, TrainingNeedDraft>>({})
-
-  const trainingNeedDrafts = useMemo(
-    () =>
-      Object.fromEntries(
-        recommendations.map((recommendation) => [
-          recommendation.id,
-          trainingNeedDraftOverrides[recommendation.id] ??
-            createTrainingNeedDraft(recommendation),
-        ]),
-      ),
-    [recommendations, trainingNeedDraftOverrides],
-  )
-
   const [selectedFindingId, setSelectedFindingId] = useState<string | null>(
     null,
   )
@@ -206,7 +186,6 @@ export default function AssessmentFindingsPage({
         setFindings([])
         setRecommendations([])
         setSelectedFindingId(null)
-        setTrainingNeedDraftOverrides({})
         setEditingFinding(false)
         setRecommendationFormOpen(false)
         setError('')
@@ -242,7 +221,6 @@ export default function AssessmentFindingsPage({
         setFindings([])
         setRecommendations([])
         setSelectedFindingId(null)
-        setTrainingNeedDraftOverrides({})
         setEditingFinding(false)
         setRecommendationFormOpen(false)
 
@@ -1181,22 +1159,16 @@ export default function AssessmentFindingsPage({
         </section>
       ) : null}
 
-      <div hidden={loading || activeTab !== 'training-needs' || Boolean(error)}>
+      {!loading && !error && activeTab === 'training-needs' ? (
         <FacilityTrainingNeedsPage
           facilityId={assessment.facilityId}
           facilityName={facility?.name ?? 'Facility'}
           assessmentId={assessment.id}
+          organizationAssignmentId={organizationAssignmentId}
           recommendations={recommendations}
           findings={findings}
-          drafts={trainingNeedDrafts}
-          onDraftChange={(recommendationId, draft) =>
-            setTrainingNeedDraftOverrides((current) => ({
-              ...current,
-              [recommendationId]: draft,
-            }))
-          }
         />
-      </div>
+      ) : null}
     </main>
   )
 }
