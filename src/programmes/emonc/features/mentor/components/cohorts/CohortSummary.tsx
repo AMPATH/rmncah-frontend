@@ -11,10 +11,14 @@ function CohortSummary({ cohorts }: CohortSummaryProps) {
     (cohort) => cohort.status === 'Active',
   ).length
 
-  const totalMentees = cohorts.reduce(
-    (total, cohort) => total + cohort.menteesCount,
-    0,
+  const activeMemberships = cohorts.every(
+    (cohort) => cohort.menteesCount !== null,
   )
+    ? cohorts.reduce(
+        (total, cohort) => total + (cohort.menteesCount ?? 0),
+        0,
+      )
+    : null
 
   const summaryItems = [
     {
@@ -26,8 +30,8 @@ function CohortSummary({ cohorts }: CohortSummaryProps) {
       value: activeCohorts,
     },
     {
-      label: 'Assigned mentees',
-      value: totalMentees,
+      label: 'Active cohort memberships',
+      value: activeMemberships ?? 'Unavailable',
     },
   ]
 

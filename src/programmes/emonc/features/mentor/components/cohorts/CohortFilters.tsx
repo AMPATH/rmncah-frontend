@@ -38,9 +38,11 @@ function CohortFilters({
           onChange={(event) => onStatusChange(event.target.value)}
         >
           <option value="All">All statuses</option>
+          <option value="Draft">Draft</option>
           <option value="Active">Active</option>
-          <option value="Completed">Completed</option>
           <option value="Paused">Paused</option>
+          <option value="Completed">Completed</option>
+          <option value="Cancelled">Cancelled</option>
         </select>
       </div>
     </div>

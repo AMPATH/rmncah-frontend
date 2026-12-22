@@ -119,10 +119,10 @@ async function getModuleCounts(moduleId: string): Promise<{
 }> {
   const [sectionsResult, materialsResult] = await Promise.allSettled([
     requestData<unknown>(
-      `/emonc/module-sections/module/${moduleId}`,
+      `/emonc/module-sections/module/${encodeURIComponent(moduleId)}`,
     ),
     requestData<unknown>(
-      `/emonc/learning-materials/module/${moduleId}`,
+      `/emonc/learning-materials/module/${encodeURIComponent(moduleId)}`,
     ),
   ])
 
@@ -143,14 +143,17 @@ async function getModuleCounts(moduleId: string): Promise<{
   return { sectionsCount, materialsCount }
 }
 
-export async function getProgramLeadTrainingModules(): Promise<
-  ProgramLeadTrainingModule[]
-> {
+export async function getProgramLeadTrainingModules(
+  options: { includeCounts?: boolean } = {},
+): Promise<ProgramLeadTrainingModule[]> {
+  const { includeCounts = true } = options
   const modules = await getAllModules()
 
   return Promise.all(
     modules.map(async (module) => {
-      const counts = await getModuleCounts(module.id)
+      const counts = includeCounts
+        ? await getModuleCounts(module.id)
+        : null
 
       return {
         id: module.id,
@@ -160,8 +163,8 @@ export async function getProgramLeadTrainingModules(): Promise<
         estimatedDurationMinutes:
           module.estimatedDurationMinutes ?? null,
         status: normalizeStatus(module.status),
-        sectionsCount: counts.sectionsCount,
-        materialsCount: counts.materialsCount,
+        sectionsCount: counts?.sectionsCount ?? null,
+        materialsCount: counts?.materialsCount ?? null,
         createdAt: module.createdAt,
         updatedAt: module.updatedAt,
         publishedAt: module.publishedAt ?? null,

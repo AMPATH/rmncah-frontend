@@ -4,7 +4,6 @@ export type UserRole =
   | 'county-mentor'
   | 'mentor'
   | 'mentee'
-  | 'admin'
 
 export interface RoleOption {
   id: UserRole
@@ -32,10 +31,5 @@ export const roles: RoleOption[] = [
     id: 'mentee',
     label: 'Mentee',
     shortLabel: 'ME',
-  },
-  {
-    id: 'admin',
-    label: 'System Administrator',
-    shortLabel: 'SA',
   },
 ]

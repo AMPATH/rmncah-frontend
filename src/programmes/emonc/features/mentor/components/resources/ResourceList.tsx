@@ -6,12 +6,14 @@ interface ResourceListProps {
   resources: MentorLearningResource[]
   onView: (resource: MentorLearningResource) => void
   hasResources?: boolean
+  isIncomplete?: boolean
 }
 
 export default function ResourceList({
   resources,
   onView,
   hasResources = false,
+  isIncomplete = false,
 }: ResourceListProps) {
   if (resources.length === 0) {
     return (
@@ -19,13 +21,17 @@ export default function ResourceList({
         <h3>
           {hasResources
             ? 'No matching learning materials'
-            : 'No learning materials available'}
+            : isIncomplete
+              ? 'Learning materials could not be fully checked'
+              : 'No learning materials available'}
         </h3>
 
         <p>
           {hasResources
             ? 'Try changing your search term or selected filters.'
-            : 'There are currently no active learning materials assigned to your training modules.'}
+            : isIncomplete
+              ? 'Some assigned modules could not be checked. Retry loading resources to confirm whether additional materials are available.'
+              : 'There are currently no active learning materials assigned to your training modules.'}
         </p>
       </div>
     )

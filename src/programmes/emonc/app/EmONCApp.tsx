@@ -31,9 +31,6 @@ import LearningMaterialsPage from '../features/program-lead/pages/LearningMateri
 import AssessmentQuestionsPage from '../features/program-lead/pages/AssessmentQuestionsPage'
 import ProgramLeadReportsPage from '../features/program-lead/pages/ReportsPage'
 import ModuleLibraryPage from '../features/program-lead/pages/ModuleLibraryPage'
-import ProgramLeadMentorsPage from '../features/program-lead/pages/MentorsPage'
-import ProgramLeadMenteesPage from '../features/program-lead/pages/MenteesPage'
-import ProgramLeadCohortsPage from '../features/program-lead/pages/CohortsPage'
 
 // Mentor pages
 import MentorOverviewPage from '../features/mentor/pages/OverviewPage'
@@ -55,15 +52,6 @@ import MenteeFeedbackPage from '../features/mentee/pages/FeedbackPage'
 import MenteeChallengesPage from '../features/mentee/pages/ChallengesPage'
 import MenteeReportPage from '../features/mentee/pages/ReportPage'
 import NotificationsBell from '../features/mentee/components/notifications/NotificationsBell'
-
-// System Administrator pages
-import AdminOverviewPage from '../features/system-admin/pages/OverviewPage'
-import AdminUserManagementPage from '../features/system-admin/pages/UserManagementPage'
-import AdminRolePermissionsPage from '../features/system-admin/pages/RolePermissionsPage'
-import AdminSystemConfigurationPage from '../features/system-admin/pages/SystemConfigurationPage'
-import AdminModuleManagementPage from '../features/system-admin/pages/ModuleManagementPage'
-import AdminAuditLogsPage from '../features/system-admin/pages/AuditLogsPage'
-import AdminReportsPage from '../features/system-admin/pages/ReportsPage'
 
 import './App.scss'
 
@@ -264,27 +252,6 @@ function App() {
 
     if (
       activeRole === 'program-lead' &&
-      activePath === '/program-lead/mentors'
-    ) {
-      return <ProgramLeadMentorsPage title={pageTitle} />
-    }
-
-    if (
-      activeRole === 'program-lead' &&
-      activePath === '/program-lead/mentees'
-    ) {
-      return <ProgramLeadMenteesPage title={pageTitle} />
-    }
-
-    if (
-      activeRole === 'program-lead' &&
-      activePath === '/program-lead/cohorts'
-    ) {
-      return <ProgramLeadCohortsPage title={pageTitle} />
-    }
-
-    if (
-      activeRole === 'program-lead' &&
       activePath === '/program-lead/training-modules'
     ) {
       return (
@@ -459,57 +426,6 @@ function App() {
       activePath === '/mentee/report'
     ) {
       return <MenteeReportPage title={pageTitle} />
-    }
-
-    // System Administrator pages remain in the renderer.
-    // SYSTEM_ADMIN is intentionally not mapped to an EmONC role.
-    if (
-      activeRole === 'admin' &&
-      activePath === '/admin/overview'
-    ) {
-      return <AdminOverviewPage title={pageTitle} />
-    }
-
-    if (
-      activeRole === 'admin' &&
-      activePath === '/admin/users'
-    ) {
-      return <AdminUserManagementPage title={pageTitle} />
-    }
-
-    if (
-      activeRole === 'admin' &&
-      activePath === '/admin/roles'
-    ) {
-      return <AdminRolePermissionsPage title={pageTitle} />
-    }
-
-    if (
-      activeRole === 'admin' &&
-      activePath === '/admin/configuration'
-    ) {
-      return <AdminSystemConfigurationPage title={pageTitle} />
-    }
-
-    if (
-      activeRole === 'admin' &&
-      activePath === '/admin/modules'
-    ) {
-      return <AdminModuleManagementPage title={pageTitle} />
-    }
-
-    if (
-      activeRole === 'admin' &&
-      activePath === '/admin/audit-logs'
-    ) {
-      return <AdminAuditLogsPage title={pageTitle} />
-    }
-
-    if (
-      activeRole === 'admin' &&
-      activePath === '/admin/reports'
-    ) {
-      return <AdminReportsPage title={pageTitle} />
     }
 
     return (

@@ -20,5 +20,5 @@ export function getEmoncRoles(user: AuthUser | null): UserRole[] {
 
   return roles
     .map((role) => role.id)
-    .filter((role) => role !== 'admin' && assignedRoles.has(role))
+    .filter((role) => assignedRoles.has(role))
 }

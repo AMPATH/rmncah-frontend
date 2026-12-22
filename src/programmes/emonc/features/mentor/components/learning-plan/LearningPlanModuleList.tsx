@@ -1,4 +1,3 @@
-
 import type { MentorApiLearningPlanModule } from '../../types/mentor.types.ts'
 
 interface LearningPlanModuleListProps {
@@ -19,7 +18,7 @@ function LearningPlanModuleList({
 
       {!available ? (
         <p className="learning-plan-sessions__empty">
-          Assigned modules could not be retrieved from the backend.
+          Assigned module information is incomplete or unavailable from the backend.
         </p>
       ) : modules.length === 0 ? (
         <p className="learning-plan-sessions__empty">
@@ -36,7 +35,10 @@ function LearningPlanModuleList({
             </div>
 
             <p className="learning-plan-module__competency">
-              Curriculum sections: <strong>{module.sectionsCount}</strong>
+              Curriculum sections:{' '}
+              <strong>
+                {module.sectionsCount ?? 'Unavailable'}
+              </strong>
             </p>
           </article>
         ))

@@ -1,4 +1,3 @@
-
 import { Tag } from '@carbon/react'
 
 import type { MentorApiLearningPlanSession } from '../../types/mentor.types.ts'
@@ -38,7 +37,7 @@ function LearningPlanSessions({
 
       {!available ? (
         <p className="learning-plan-sessions__empty">
-          Training sessions could not be retrieved from the backend.
+          Training session information is incomplete or unavailable from the backend.
         </p>
       ) : sessions.length === 0 ? (
         <p className="learning-plan-sessions__empty">

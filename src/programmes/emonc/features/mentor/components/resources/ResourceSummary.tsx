@@ -2,36 +2,43 @@ import type { MentorLearningResource } from '../../types/mentor.types'
 
 interface ResourceSummaryProps {
   resources: MentorLearningResource[]
+  isIncomplete?: boolean
 }
 
 export default function ResourceSummary({
   resources,
+  isIncomplete = false,
 }: ResourceSummaryProps) {
   const items = [
     {
-      label: 'Total resources',
+      label: isIncomplete ? 'Resources loaded' : 'Total resources',
       value: resources.length,
-      description: 'Published learning materials',
+      description: isIncomplete
+        ? 'Retrieved materials; results are incomplete'
+        : 'Published learning materials',
     },
     {
-      label: 'E-books',
+      label: isIncomplete ? 'E-books loaded' : 'E-books',
       value: resources.filter((item) => item.type === 'E-book').length,
       description: 'Digital reference materials',
     },
     {
-      label: 'Slides',
+      label: isIncomplete ? 'Slides loaded' : 'Slides',
       value: resources.filter((item) => item.type === 'Slides').length,
       description: 'Presentation materials',
     },
     {
-      label: 'Videos',
+      label: isIncomplete ? 'Videos loaded' : 'Videos',
       value: resources.filter((item) => item.type === 'Video').length,
       description: 'Video learning materials',
     },
   ]
 
   return (
-    <section className="resource-summary" aria-label="Resource summary">
+    <section
+      className="resource-summary"
+      aria-label={isIncomplete ? "Partial resource summary" : "Resource summary"}
+    >
       {items.map((item) => (
         <article className="resource-summary__card" key={item.label}>
           <span>{item.label}</span>

@@ -1,8 +1,14 @@
-import { backendRequest } from '../../../../../app/auth/services/authApi.ts'
+
+import {
+  backendRequest,
+} from '../../../../../app/auth/services/authApi.ts'
 
 import {
   getProgramLeadTrainingModules,
-  type ProgramLeadTrainingModule,
+} from './program-lead-training-modules.service'
+
+import type {
+  ProgramLeadTrainingModule,
 } from './program-lead-training-modules.service'
 
 export interface ProgramLeadModuleSection {
@@ -48,6 +54,7 @@ async function requestData<T>(
   init?: RequestInit,
 ): Promise<T> {
   const response = await backendRequest<T>(path, init)
+
   return response.data
 }
 
@@ -84,22 +91,37 @@ function normalizeSection(
   }
 }
 
+/**
+ * Retrieves sections belonging to one training module.
+ */
 export async function getProgramLeadModuleSections(
   trainingModuleId: string,
 ): Promise<ProgramLeadModuleSection[]> {
+  if (!trainingModuleId.trim()) {
+    throw new Error(
+      'A training module ID is required to load module sections.',
+    )
+  }
+
   const response = await requestData<
-    ApiListResponse<ApiModuleSection[]> | ApiModuleSection[]
-  >(`/emonc/module-sections/module/${trainingModuleId}`)
+    ApiListResponse<ApiModuleSection[]> |
+    ApiModuleSection[]
+  >(
+    `/emonc/module-sections/module/${encodeURIComponent(trainingModuleId)}`,
+  )
 
   return unwrapList<ApiModuleSection>(response).map(
     normalizeSection,
   )
 }
 
-export async function getProgramLeadModuleSectionsData(): Promise<
-  ProgramLeadModuleSectionsData
-> {
-  const modules = await getProgramLeadTrainingModules()
+/**
+ * Retrieves sections for all Program Lead training modules.
+ */
+export async function getProgramLeadModuleSectionsData(): Promise<ProgramLeadModuleSectionsData> {
+  const modules = await getProgramLeadTrainingModules({
+    includeCounts: false,
+  })
 
   const sectionGroups = await Promise.all(
     modules.map((module) =>
@@ -125,13 +147,19 @@ export async function createProgramLeadModuleSection(
 export async function updateProgramLeadModuleSection(
   id: string,
   payload: Partial<
-    Pick<ModuleSectionPayload, 'title' | 'description' | 'displayOrder'>
+    Pick<
+      ModuleSectionPayload,
+      'title' | 'description' | 'displayOrder'
+    >
   >,
 ): Promise<void> {
-  await requestData(`/emonc/module-sections/${id}`, {
-    method: 'PATCH',
-    body: JSON.stringify(payload),
-  })
+  await requestData(
+    `/emonc/module-sections/${encodeURIComponent(id)}`,
+    {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    },
+  )
 }
 
 export async function reorderProgramLeadModuleSections(
@@ -149,7 +177,10 @@ export async function reorderProgramLeadModuleSections(
 export async function deleteProgramLeadModuleSection(
   id: string,
 ): Promise<void> {
-  await backendRequest(`/emonc/module-sections/${id}`, {
-    method: 'DELETE',
-  })
+  await backendRequest(
+    `/emonc/module-sections/${encodeURIComponent(id)}`,
+    {
+      method: 'DELETE',
+    },
+  )
 }

@@ -10,10 +10,9 @@ Built with React, TypeScript and Vite, using the IBM Carbon Design System.
 | Part | Data from | Port |
 | --- | --- | --- |
 | This app (Vite dev server) | — | 5173 |
-| MPDSR, sign-in, platform administration | [rmncah-backend](https://github.com/AMPATH/rmncah-backend) (NestJS + MySQL) | 3000 |
-| EmONC and site assessments | Local JSON server (`emoncdb.json`, `site-assessments.json`) | 3001 |
+| MPDSR, sign-in, platform administration, and EmONC | [rmncah-backend](https://github.com/AMPATH/rmncah-backend) (NestJS + MySQL) | 3000 |
 
-MPDSR has no demo data: it needs the backend running.
+The backend is the source of truth for application data. MPDSR has no demo data and needs the backend running.
 
 ## Set up
 
@@ -28,13 +27,12 @@ MPDSR has no demo data: it needs the backend running.
 npm run dev
 ```
 
-This starts the app on <http://localhost:5173> and the EmONC JSON server on port 3001 together.
-To run them separately: `npm run dev:web` (app only) and `npm run api` (JSON server only).
+This starts the Vite development server at <http://localhost:5173>.
 
 In development, Vite forwards the app's API calls:
 
-- `/api` and `/backend` → the backend on port 3000
-- `/emonc-api` and `/assessment-api` → the JSON server on port 3001
+- `/api` → the backend on port 3000
+- `/backend` → the backend on port 3000, with the `/backend` prefix rewritten to `/api`
 
 ## Check your work
 

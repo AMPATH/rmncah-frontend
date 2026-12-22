@@ -1,5 +1,9 @@
 
-import { useMemo, useState } from 'react'
+import {
+  useEffect,
+  useMemo,
+  useState,
+} from 'react'
 
 import {
   Button,
@@ -20,14 +24,18 @@ import {
   ArrowRight,
 } from '@carbon/icons-react'
 
-import type {
-  TrainingModule,
-  TrainingModuleStatus,
-  TrainingSection,
-  LearningMaterial,
-} from '../../../data/models'
+import {
+  getProgramLeadModuleLibrary,
+} from '../services/program-lead-module-library.service'
 
-import { useCurriculum } from '../../../data/providers/CurriculumContext'
+import type {
+  ModuleLibraryModule,
+  ModuleLibraryStatus,
+} from '../services/program-lead-module-library.service'
+
+import type {
+  LearningMaterialType,
+} from '../services/program-lead-learning-materials.service'
 
 import '../styles/program-lead-library.scss'
 
@@ -36,20 +44,15 @@ interface ModuleLibraryPageProps {
   onNavigate: (path: string) => void
 }
 
-type LibraryFilter = 'all' | 'Completed' | 'Draft' | 'Incomplete content'
-
-interface LibraryModule extends Omit<TrainingModule, 'status'> {
-  status: 'Completed' | 'Draft' | 'Incomplete content'
-  sections: TrainingSection[]
-  materials: LearningMaterial[]
-  isReady: boolean
-}
+type LibraryFilter =
+  | 'all'
+  | ModuleLibraryStatus
 
 const getStatusTagType = (
-  status: TrainingModuleStatus | LibraryModule['status'],
+  status: ModuleLibraryStatus,
 ) => {
   switch (status) {
-    case 'Completed':
+    case 'Ready':
       return 'green' as const
 
     case 'Incomplete content':
@@ -60,109 +63,114 @@ const getStatusTagType = (
   }
 }
 
+const getMaterialTypeLabel = (
+  type: LearningMaterialType,
+): string => {
+  switch (type) {
+    case 'EBOOK':
+      return 'E-book'
+
+    case 'SLIDES':
+      return 'Slides'
+
+    case 'VIDEO':
+      return 'Video'
+
+    default:
+      return type
+  }
+}
+
 const ModuleLibraryPage = ({
   title,
   onNavigate,
 }: ModuleLibraryPageProps) => {
-  const {
-    modules,
-    sections,
-    materials,
-    loading,
-    error,
-  } = useCurriculum()
+  const [modules, setModules] = useState<ModuleLibraryModule[]>([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+  const [retryKey, setRetryKey] = useState(0)
 
   const [searchTerm, setSearchTerm] = useState('')
   const [statusFilter, setStatusFilter] =
     useState<LibraryFilter>('all')
 
   const [selectedModule, setSelectedModule] =
-    useState<LibraryModule | null>(null)
+    useState<ModuleLibraryModule | null>(null)
 
-  // Keep modules in their official curriculum sequence.
-  const orderedModules = useMemo(
-    () =>
-      [...modules].sort(
-        (a, b) => (a.sequence ?? 0) - (b.sequence ?? 0),
-      ),
-    [modules],
-  )
+  useEffect(() => {
+    let cancelled = false
 
-  // Build the library from the shared curriculum records.
-  const moduleContent = useMemo<LibraryModule[]>(
-    () =>
-      orderedModules.map((module) => {
-        const moduleSections = sections
-          .filter((section) => section.moduleId === module.id)
-          .sort((a, b) => a.sequence - b.sequence)
+    async function loadModuleLibrary() {
+      try {
+        setLoading(true)
+        setError(null)
 
-        const moduleMaterials = materials.filter(
-          (material) => material.moduleId === module.id,
-        )
+        const data = await getProgramLeadModuleLibrary()
 
-        // Match the readiness rules used by Training Modules.
-        let status: LibraryModule['status']
-
-        if (module.status === 'Draft') {
-          status = 'Draft'
-        } else if (module.status === 'Incomplete content') {
-          status = 'Incomplete content'
-        } else if (
-          moduleSections.length > 0 &&
-          moduleMaterials.length > 0
-        ) {
-          status = 'Completed'
-        } else {
-          status = 'Incomplete content'
+        if (!cancelled) {
+          setModules(data)
         }
+      } catch (err) {
+        if (!cancelled) {
+          const message =
+            err instanceof Error
+              ? err.message
+              : 'Unable to load the training module library.'
 
-        return {
-          ...module,
-          sections: moduleSections,
-          materials: moduleMaterials,
-          status,
-          isReady: status === 'Completed',
+          setError(message)
+          setModules([])
         }
-      }),
-    [orderedModules, sections, materials],
-  )
+      } finally {
+        if (!cancelled) {
+          setLoading(false)
+        }
+      }
+    }
 
-  // Search and filter the shared curriculum modules.
+    void loadModuleLibrary()
+
+    return () => {
+      cancelled = true
+    }
+  }, [retryKey])
+
   const filteredModules = useMemo(() => {
     const normalizedSearch = searchTerm.trim().toLowerCase()
 
-    return moduleContent.filter((module) => {
+    return modules.filter((module) => {
       const matchesSearch =
         normalizedSearch.length === 0 ||
         module.title.toLowerCase().includes(normalizedSearch) ||
-        module.category.toLowerCase().includes(normalizedSearch) ||
+        module.description.toLowerCase().includes(normalizedSearch) ||
         module.id.toLowerCase().includes(normalizedSearch)
 
       const matchesStatus =
-        statusFilter === 'all' || module.status === statusFilter
+        statusFilter === 'all' ||
+        module.status === statusFilter
 
       return matchesSearch && matchesStatus
     })
-  }, [moduleContent, searchTerm, statusFilter])
+  }, [modules, searchTerm, statusFilter])
 
-  // Calculate statistics from the same records displayed in the library.
   const statistics = useMemo(
     () => ({
-      total: moduleContent.length,
-      completed: moduleContent.filter(
-        (module) => module.status === 'Completed',
+      total: modules.length,
+      ready: modules.filter(
+        (module) => module.status === 'Ready',
       ).length,
-      drafts: moduleContent.filter(
+      drafts: modules.filter(
         (module) => module.status === 'Draft',
       ).length,
-      incomplete: moduleContent.filter(
+      incomplete: modules.filter(
         (module) => module.status === 'Incomplete content',
       ).length,
     }),
-    [moduleContent],
+    [modules],
   )
 
-  const handleOpenDetails = (module: LibraryModule) => {
+  const handleOpenDetails = (
+    module: ModuleLibraryModule,
+  ) => {
     setSelectedModule(module)
   }
 
@@ -199,12 +207,6 @@ const ModuleLibraryPage = ({
         </Button>
       </header>
 
-      {error && (
-        <p role="alert">
-          Unable to load curriculum data: {error}
-        </p>
-      )}
-
       <section className="program-module-library__statistics">
         <div className="program-module-library__stat-card">
           <div className="program-module-library__stat-icon">
@@ -223,17 +225,17 @@ const ModuleLibraryPage = ({
         </div>
 
         <div className="program-module-library__stat-card">
-          <div className="program-module-library__stat-icon program-module-library__stat-icon--completed">
+          <div className="program-module-library__stat-icon program-module-library__stat-icon--ready">
             <CheckmarkFilled size={20} />
           </div>
 
           <div>
             <span className="program-module-library__stat-label">
-              Completed
+              Ready
             </span>
 
             <strong className="program-module-library__stat-value">
-              {loading ? '—' : statistics.completed}
+              {loading ? '—' : statistics.ready}
             </strong>
           </div>
         </div>
@@ -283,7 +285,9 @@ const ModuleLibraryPage = ({
           </div>
 
           <Tag type="blue">
-            {loading ? 'Loading...' : `${filteredModules.length} modules`}
+            {loading
+              ? 'Loading...'
+              : `${filteredModules.length} modules`}
           </Tag>
         </div>
 
@@ -292,9 +296,11 @@ const ModuleLibraryPage = ({
             <Search
               size="lg"
               labelText="Search modules"
-              placeholder="Search by module name, category or ID"
+              placeholder="Search by module name, description or ID"
               value={searchTerm}
-              onChange={(event) => setSearchTerm(event.target.value)}
+              onChange={(event) =>
+                setSearchTerm(event.target.value)
+              }
             />
           </div>
 
@@ -304,11 +310,13 @@ const ModuleLibraryPage = ({
               labelText="Content readiness"
               value={statusFilter}
               onChange={(event) =>
-                setStatusFilter(event.target.value as LibraryFilter)
+                setStatusFilter(
+                  event.target.value as LibraryFilter,
+                )
               }
             >
               <SelectItem value="all" text="All statuses" />
-              <SelectItem value="Completed" text="Completed" />
+              <SelectItem value="Ready" text="Ready" />
               <SelectItem value="Draft" text="Draft" />
               <SelectItem
                 value="Incomplete content"
@@ -329,15 +337,39 @@ const ModuleLibraryPage = ({
               database.
             </p>
           </div>
+        ) : error ? (
+          <div className="program-module-library__empty">
+            <WarningAlt size={32} />
+
+            <h3>Unable to load module library</h3>
+
+            <p role="alert">
+              {error}
+            </p>
+
+            <Button
+              kind="secondary"
+              onClick={() =>
+                setRetryKey((current) => current + 1)
+              }
+            >
+              Retry
+            </Button>
+          </div>
         ) : filteredModules.length === 0 ? (
           <div className="program-module-library__empty">
             <Catalog size={32} />
 
-            <h3>No modules found</h3>
+            <h3>
+              {modules.length === 0
+                ? 'No training modules available'
+                : 'No modules found'}
+            </h3>
 
             <p>
-              Try another search term or change the content readiness
-              filter.
+              {modules.length === 0
+                ? 'There are currently no training modules available from the EmONC database.'
+                : 'Try another search term or change the content readiness filter.'}
             </p>
           </div>
         ) : (
@@ -365,7 +397,7 @@ const ModuleLibraryPage = ({
                   <h3>{module.title}</h3>
 
                   <p className="program-module-library__category">
-                    {module.category}
+                    {module.description || 'No description provided.'}
                   </p>
 
                   <p className="program-module-library__card-description">
@@ -419,12 +451,15 @@ const ModuleLibraryPage = ({
               </div>
 
               <div>
-                <span>Category</span>
-                <strong>{selectedModule.category}</strong>
+                <span>Description</span>
+                <strong>
+                  {selectedModule.description || 'Not provided'}
+                </strong>
               </div>
 
               <div>
                 <span>Content readiness</span>
+
                 <Tag type={getStatusTagType(selectedModule.status)}>
                   {selectedModule.status}
                 </Tag>
@@ -487,30 +522,38 @@ const ModuleLibraryPage = ({
                 </p>
               ) : (
                 <div className="program-module-library__material-list">
-                  {selectedModule.materials.map((material) => (
-                    <div
-                      className="program-module-library__material-item"
-                      key={material.id}
-                    >
-                      <div className="program-module-library__material-icon">
-                        {material.type === 'Video' ? (
-                          <Video size={20} />
-                        ) : (
-                          <Document size={20} />
-                        )}
-                      </div>
+                  {selectedModule.materials.map((material) => {
+                    const materialTypeLabel =
+                      getMaterialTypeLabel(material.type)
 
-                      <div>
-                        <strong>{material.title}</strong>
-                        <span>
-                          {material.type} ·{' '}
-                          {material.fileName || 'External resource'}
-                        </span>
-                      </div>
+                    return (
+                      <div
+                        className="program-module-library__material-item"
+                        key={material.id}
+                      >
+                        <div className="program-module-library__material-icon">
+                          {material.type === 'VIDEO' ? (
+                            <Video size={20} />
+                          ) : (
+                            <Document size={20} />
+                          )}
+                        </div>
 
-                      <Tag type="gray">{material.type}</Tag>
-                    </div>
-                  ))}
+                        <div>
+                          <strong>{material.title}</strong>
+
+                          <span>
+                            {materialTypeLabel} ·{' '}
+                            {material.fileName || 'External resource'}
+                          </span>
+                        </div>
+
+                        <Tag type="gray">
+                          {materialTypeLabel}
+                        </Tag>
+                      </div>
+                    )
+                  })}
                 </div>
               )}
             </div>

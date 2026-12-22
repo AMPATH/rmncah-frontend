@@ -74,8 +74,15 @@ interface MenteeAccumulator {
   cohorts: Map<string, ApiCohort>
 }
 
-async function requestData<T>(path: string): Promise<T> {
-  const response = await backendRequest<T>(path)
+async function requestData<T>(
+  path: string,
+  assignmentId: string,
+): Promise<T> {
+  const response = await backendRequest<T>(path, {
+    headers: {
+      'x-organization-assignment-id': assignmentId,
+    },
+  })
   return response.data
 }
 
@@ -192,12 +199,12 @@ function createMenteeAccumulator(
   }
 }
 
-export async function getMentorMenteeProgress(): Promise<
-  MentorMenteeProgress[]
-> {
+export async function getMentorMenteeProgress(
+  assignmentId: string,
+): Promise<MentorMenteeProgress[]> {
   const [cohorts, progressResponse] = await Promise.all([
-    requestData<ApiCohort[]>('/emonc/cohorts/mine'),
-    requestData<ApiProgress[]>('/emonc/progress/mentor'),
+    requestData<ApiCohort[]>('/emonc/cohorts/mine', assignmentId),
+    requestData<ApiProgress[]>('/emonc/progress/mentor', assignmentId),
   ])
 
   if (!Array.isArray(cohorts) || !Array.isArray(progressResponse)) {
@@ -209,7 +216,8 @@ export async function getMentorMenteeProgress(): Promise<
   const cohortRosters = await Promise.all(
     cohorts.map(async (cohort) => {
       const memberships = await requestData<ApiCohortMentee[]>(
-        `/emonc/cohorts/${cohort.id}/mentees`,
+        `/emonc/cohorts/${encodeURIComponent(cohort.id)}/mentees`,
+        assignmentId,
       )
 
       if (!Array.isArray(memberships)) {

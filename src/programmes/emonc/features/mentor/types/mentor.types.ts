@@ -5,18 +5,18 @@
 export interface MentorCohort {
   id: string
   name: string
-  facility: string
-  menteesCount: number
-  completedCount: number
-  inProgressCount: number
-  needsSupportCount: number
-  progress: number
-  status: 'Active' | 'Completed' | 'Paused'
-  startDate: string
-  endDate: string
-  trainingModules: string[]
+  facility: string | null
+  menteesCount: number | null
+  completedCount: number | null
+  inProgressCount: number | null
+  needsSupportCount: number | null
+  progress: number | null
+  status: string
+  startDate: string | null
+  endDate: string | null
+  trainingModules: string[] | null
   nextSession: string | null
-  description: string
+  description: string | null
 }
 
 /**
@@ -49,75 +49,6 @@ export interface MenteeSummaryItem {
 }
 
 /**
- * Mentor Learning Plans — legacy/demo data contract.
- *
- * Retained for compatibility with existing EmONC seed data.
- * Do not use these types for backend API response mapping.
- */
-export type LearningPlanStatus =
-  | 'Not Started'
-  | 'In Progress'
-  | 'Completed'
-  | 'Needs Attention'
-  | 'Paused'
-
-export type LearningModuleStatus =
-  | 'Not Started'
-  | 'In Progress'
-  | 'Completed'
-  | 'Needs Support'
-
-export type LearningSessionType =
-  | 'Theory'
-  | 'Practical'
-  | 'Assessment'
-  | 'Coaching'
-
-export interface LearningPlanModule {
-  id: string
-  title: string
-  description: string
-  sectionsCount: number
-  completedSections: number
-  status: LearningModuleStatus
-  competencyRequired: boolean
-  competencyAchieved: boolean
-}
-
-export interface LearningPlanSession {
-  id: string
-  title: string
-  moduleTitle: string
-  sessionType: LearningSessionType
-  scheduledDate: string
-  startTime: string
-  endTime: string
-  location: string
-  status: 'Scheduled' | 'Completed' | 'Rescheduled' | 'Cancelled'
-}
-
-export interface MentorLearningPlan {
-  id: string
-  title: string
-  cohortId: string
-  cohortName: string
-  facility: string
-  startDate: string
-  endDate: string
-  status: LearningPlanStatus
-  modules: LearningPlanModule[]
-  sessions: LearningPlanSession[]
-  description: string
-}
-
-export interface LearningPlanSummary {
-  totalPlans: number
-  activePlans: number
-  completedPlans: number
-  modulesRequiringSupport: number
-}
-
-/**
  * Mentor Learning Plans — backend API contract.
  *
  * Represents actual cohort assignments, curriculum modules and sections,
@@ -128,8 +59,8 @@ export interface LearningPlanSummary {
  * as required fields and must not be fabricated by the frontend.
  */
 export type MentorApiLearningPlanStatus =
-  | 'Not Started'
-  | 'In Progress'
+  | 'Draft'
+  | 'Active'
   | 'Paused'
   | 'Completed'
   | 'Cancelled'
@@ -155,8 +86,8 @@ export type MentorApiLearningSessionStatus =
 export interface MentorApiLearningPlanModule {
   id: string
   title: string
-  description: string
-  sectionsCount: number
+  description: string | null
+  sectionsCount: number | null
 }
 
 export interface MentorApiLearningPlanSession {
@@ -176,13 +107,13 @@ export interface MentorApiLearningPlan {
   title: string
   cohortId: string
   cohortName: string
-  facility: string
-  startDate: string
-  endDate: string
-  status: MentorApiLearningPlanStatus
+  facility: string | null
+  startDate: string | null
+  endDate: string | null
+  status: MentorApiLearningPlanStatus | null
   modules: MentorApiLearningPlanModule[]
   sessions: MentorApiLearningPlanSession[]
-  description: string
+  description: string | null
 
   /**
    * Calculated from actual mentee progress records.
@@ -198,7 +129,7 @@ export interface MentorApiLearningPlan {
   /**
    * Number of progress records used in the progress calculation.
    */
-  progressRecordsCount?: number
+  progressRecordsCount?: number | null
 
   /**
    * Whether the corresponding backend data was retrieved successfully.
