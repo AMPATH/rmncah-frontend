@@ -412,6 +412,18 @@ $mentee-blue-soft: #eff6ff;
     gap: 8px;
   }
 
+  .mws-row-locked {
+    display: inline-flex;
+    align-items: center;
+    color: var(--cds-text-secondary, #525252);
+  }
+
+  .mws-row-progress {
+    color: var(--cds-text-secondary, #525252);
+    font-size: 0.875rem;
+    white-space: nowrap;
+  }
+
   /* Status labels */
 
   .mws-status {
@@ -1253,6 +1265,19 @@ $mentee-blue-soft: #eff6ff;
   &:hover {
     text-decoration: underline;
   }
+}
+
+.emonc-app .mws-steps__percent {
+  display: block;
+  margin-top: 2px;
+  color: #64748b;
+  font-size: 12px;
+}
+
+.emonc-app .mws-viewer__progress {
+  margin: 12px 0 0;
+  color: #475569;
+  font-size: 14px;
 }
 
 .emonc-app .mws-steps__note {
