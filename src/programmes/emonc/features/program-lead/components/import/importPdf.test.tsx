@@ -47,9 +47,9 @@ afterEach(() => {
 })
 
 describe('ImportPdfModal', () => {
-  it('fills the form from the PDF and creates the module with its slides cut per section', async () => {
+  it('fills the form from the PDF and creates the module with one PDF per section', async () => {
     vi.mocked(readPdfPages).mockResolvedValue(pages)
-    vi.mocked(importService.importModule).mockResolvedValue({ moduleId: 'module-1', sections: 2, materials: 3 })
+    vi.mocked(importService.importModule).mockResolvedValue({ moduleId: 'module-1', sections: 2, videos: 1 })
     const onImported = vi.fn()
     render(<ImportPdfModal open onClose={() => {}} onImported={onImported} />)
 
@@ -73,22 +73,19 @@ describe('ImportPdfModal', () => {
     expect(plan.title).toBe('Module 4: Management of cord prolapse')
     expect(plan.durationMinutes).toBe(10)
     expect(plan.sections).toEqual(['Risk factors for cord prolapse', 'Videos'])
-    expect(plan.slides.map((item) => item.title)).toEqual([
-      'Section 1: Risk factors for cord prolapse - slides',
-      'Section 2: Videos - slides',
-    ])
+    expect(plan.sectionPdfs).toHaveLength(2)
     expect(
-      await Promise.all(plan.slides.map(async (item) => (await PDFDocument.load(await item.file.arrayBuffer())).getPageCount())),
+      await Promise.all(plan.sectionPdfs.map(async (file) => (await PDFDocument.load(await file.arrayBuffer())).getPageCount())),
     ).toEqual([3, 1])
     expect(plan.videos).toEqual([{ title: 'Knee-chest position', url: 'https://www.youtube.com/watch?v=XlkKBk4ZCNM', minutes: 4 }])
     await waitFor(() =>
-      expect(onImported).toHaveBeenCalledWith('"Module 4: Management of cord prolapse" was created as a draft with 2 sections and 3 materials.'),
+      expect(onImported).toHaveBeenCalledWith('"Module 4: Management of cord prolapse" was created as a draft with 2 sections, each with its PDF and 1 video.'),
     )
   })
 
-  it('uploads the whole PDF when no section is ticked', async () => {
+  it('gives the module one section with the whole PDF when no section is ticked', async () => {
     vi.mocked(readPdfPages).mockResolvedValue(pages)
-    vi.mocked(importService.importModule).mockResolvedValue({ moduleId: 'module-2', sections: 1, materials: 1 })
+    vi.mocked(importService.importModule).mockResolvedValue({ moduleId: 'module-2', sections: 1, videos: 0 })
     render(<ImportPdfModal open onClose={() => {}} onImported={() => {}} />)
 
     fireEvent.change(screen.getByLabelText('Slides PDF'), { target: { files: [await buildPdf(4)] } })
@@ -98,9 +95,7 @@ describe('ImportPdfModal', () => {
     await waitFor(() => expect(importService.importModule).toHaveBeenCalled())
     const [plan] = vi.mocked(importService.importModule).mock.calls[0]
     expect(plan.sections).toEqual([])
-    expect(plan.slides.map((item) => [item.title, item.file.name])).toEqual([
-      ['Module 4: Management of cord prolapse - slides', 'Module 4 cord prolapse.pdf'],
-    ])
+    expect(plan.sectionPdfs.map((file) => file.name)).toEqual(['Module 4 cord prolapse.pdf'])
     expect(plan.videos).toEqual([])
   })
 
