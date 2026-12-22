@@ -28,6 +28,7 @@ import {
   getUnreadCount,
   markAllNotificationsRead,
   markNotificationRead,
+  notificationKindOf,
 } from './notifications.service.ts'
 import {
   getSupportRequests,
@@ -151,6 +152,12 @@ describe('support tasks', () => {
 })
 
 describe('notifications', () => {
+  it('groups mentor change notifications with cohort news', () => {
+    expect(notificationKindOf('TRANSFER_REQUEST_SUBMITTED')).toBe('cohort')
+    expect(notificationKindOf('TRANSFER_REQUEST_REVIEWED')).toBe('cohort')
+    expect(notificationKindOf('MENTEE_TRANSFERRED')).toBe('cohort')
+  })
+
   it('reads the list and the unread count', async () => {
     backendRequest.mockResolvedValueOnce({
       data: {
