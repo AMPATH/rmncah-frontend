@@ -215,6 +215,13 @@ export async function deactivateUser(id: string) {
   await backendRequest<void>(`/users/${id}`, { method: 'DELETE' });
 }
 
+// Removes the account for good. The backend only allows it for a deactivated
+// account, or a pending one whose invitation was never accepted, and refuses
+// while protected records still point to the user.
+export async function deleteUserPermanently(id: string) {
+  await backendRequest<void>(`/users/${id}/permanent`, { method: 'DELETE' });
+}
+
 export async function restoreUser(id: string) {
   await backendRequest<void>(`/users/${id}/restore`, { method: 'PATCH' });
 }
