@@ -29,7 +29,7 @@ import {
   markAllNotificationsRead,
   markNotificationRead,
   notificationKindOf,
-} from './notifications.service.ts'
+} from '../../notifications/services/notifications.service.ts'
 import {
   getSupportRequests,
   getSupportTasks,
