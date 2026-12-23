@@ -1,5 +1,6 @@
 
 import { backendRequest } from '../../../../../app/auth/services/authApi.ts'
+import { capPercentages } from '../../../services/percent.ts'
 
 export interface CountyFacilityRecord {
   facility: {
@@ -53,6 +54,6 @@ export const countyFacilitiesApi = {
       )
     }
 
-    return response.data
+    return capPercentages(response.data)
   },
 }

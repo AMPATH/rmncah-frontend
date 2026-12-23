@@ -1,5 +1,6 @@
 
 import { useCallback, useEffect, useState } from 'react'
+import { ComboBox } from '@carbon/react'
 
 import { useAuth } from '../../../../../../app/auth/hooks/useAuth'
 
@@ -19,6 +20,8 @@ import {
   type CohortMemberStatus,
 } from '../../services/mentor-cohort-manage.service.ts'
 import MenteeHistory from '../../../../components/workflow/MenteeHistory'
+import { getMenteeHistory } from '../../../../services/workflow.service.ts'
+import { addableMentees } from '../../services/cohortAvailability.ts'
 
 interface CohortMenteesProps {
   cohortId: string
@@ -54,6 +57,7 @@ function CohortMentees({
   const [paused, setPaused] = useState<CohortMemberStatus[]>([])
   const [pausingId, setPausingId] = useState<string | null>(null)
   const [historyFor, setHistoryFor] = useState<{ id: string; name: string } | null>(null)
+  const [chosenId, setChosenId] = useState('')
 
   // Paused members are not in the mentee list, so they come from the cohort.
   const loadPaused = useCallback(async () => {
@@ -125,7 +129,7 @@ function CohortMentees({
       try {
         const [memberList, eligibleList] = await Promise.all([
           getCohortMentees(cohortId, assignmentId),
-          getEligibleMentees(assignmentId),
+          getEligibleMentees(assignmentId).then((list) => addableMentees(list, getMenteeHistory)),
         ])
 
         if (cancelled) return
@@ -163,7 +167,7 @@ function CohortMentees({
     try {
       const [memberList, eligibleList] = await Promise.all([
         getCohortMentees(cohortId, assignmentId),
-        getEligibleMentees(assignmentId),
+        getEligibleMentees(assignmentId).then((list) => addableMentees(list, getMenteeHistory)),
       ])
 
       setMembers(memberList)
@@ -218,6 +222,7 @@ function CohortMentees({
       )
 
       setMessage('Mentee successfully added to this cohort.')
+      setChosenId('')
 
       await load()
       onAdded()
@@ -477,14 +482,14 @@ function CohortMentees({
       )}
 
       {/* Available mentees */}
-      <section className="cohort-mentees__section">
+      <section className="cohort-mentees__section cohort-mentees__section--picker">
         <div className="cohort-mentees__section-heading">
           <div>
             <h4>Available mentees</h4>
 
             <p>
-              Eligible mentees who have not yet been added
-              to this cohort.
+              Mentees who are not in another active or
+              paused cohort, so they can join this one.
             </p>
           </div>
 
@@ -503,45 +508,35 @@ function CohortMentees({
             <strong>No available mentees</strong>
 
             <p>
-              There are currently no eligible mentees available
-              to add.
+              Every active mentee is already in an active or
+              paused cohort.
             </p>
           </div>
         ) : (
-          <ul className="cohort-mentees__list">
-            {available.map((mentee) => {
-              const isSaving = savingId === mentee.id
+          <div className="cohort-mentees__picker">
+            <ComboBox<Mentee>
+              id={`add-mentee-${cohortId}`}
+              titleText="Choose a mentee"
+              placeholder="Type a name or choose from the list"
+              items={available}
+              itemToString={(mentee) => (mentee ? `${mentee.firstName} ${mentee.lastName} (${mentee.email})` : '')}
+              selectedItem={available.find((mentee) => mentee.id === chosenId) ?? null}
+              shouldFilterItem={({ item, inputValue }) =>
+                `${item.firstName} ${item.lastName} ${item.email}`.toLowerCase().includes((inputValue ?? '').toLowerCase())
+              }
+              disabled={!canAdd || !assignmentId || savingId !== null || removingId !== null}
+              onChange={({ selectedItem }) => setChosenId(selectedItem?.id ?? '')}
+            />
 
-              return (
-                <li
-                  className="cohort-mentees__person"
-                  key={mentee.id}
-                >
-                  <div className="cohort-mentees__person-info">
-                    <strong>
-                      {mentee.firstName} {mentee.lastName}
-                    </strong>
-
-                    <span>{mentee.email}</span>
-                  </div>
-
-                  <button
-                    type="button"
-                    className="cohort-mentees__add-button"
-                    disabled={
-                      !canAdd ||
-                      !assignmentId ||
-                      savingId !== null ||
-                      removingId !== null
-                    }
-                    onClick={() => void handleAdd(mentee.id)}
-                  >
-                    {isSaving ? 'Adding...' : '+ Add'}
-                  </button>
-                </li>
-              )
-            })}
-          </ul>
+            <button
+              type="button"
+              className="cohort-mentees__add-button"
+              disabled={!canAdd || !assignmentId || !chosenId || savingId !== null || removingId !== null}
+              onClick={() => void handleAdd(chosenId)}
+            >
+              {savingId !== null ? 'Adding...' : 'Add mentee'}
+            </button>
+          </div>
         )}
       </section>
 

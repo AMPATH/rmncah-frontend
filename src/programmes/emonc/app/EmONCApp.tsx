@@ -467,9 +467,9 @@ function App() {
             onMenuClick={handleMobileMenuToggle}
             mobileMenuOpen={isMobileMenuOpen}
             notifications={
-              activeRole === 'mentee' ? (
-                <NotificationsBell />
-              ) : undefined
+              // Every role gets its own in-app notifications (for example
+              // mentor change requests for mentors and county mentors).
+              activeRole ? <NotificationsBell /> : undefined
             }
           />
 

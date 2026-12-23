@@ -31,7 +31,7 @@ export function notificationKindOf(type: string): NotificationKind {
   if (type.startsWith('MODULE_')) return 'module'
   if (type.startsWith('FEEDBACK_')) return 'feedback'
   if (type.startsWith('SUPPORT_REQUEST_')) return 'support'
-  if (type.includes('COHORT')) return 'cohort'
+  if (type.includes('COHORT') || type.startsWith('TRANSFER_') || type === 'MENTEE_TRANSFERRED') return 'cohort'
   return 'other'
 }
 

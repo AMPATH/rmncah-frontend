@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import type { MenteeMaterial } from './mentee.service.ts'
-import { sectionSlides } from './sectionSlides.ts'
+import { materialSectionNumber, sectionSlides } from './sectionSlides.ts'
 
 function material(id: string, title: string, type: MenteeMaterial['type'] = 'Slides', hasFile = true): MenteeMaterial {
   return { id, title, description: '', type, hasFile, fileName: `${id}.pdf`, externalUrl: null, duration: null, isRequired: true, completed: false, watched: 0 }
@@ -20,6 +20,11 @@ describe('sectionSlides', () => {
 
   it('opens the one module slides file for any section of an older module', () => {
     expect(sectionSlides([material('m', 'Postpartum haemorrhage - slides')], 2, 'Uterine inversion')?.id).toBe('m')
+  })
+
+  it('reads the section number from a material title', () => {
+    expect(materialSectionNumber(material('a', 'Section 3: Referral - slides'))).toBe(3)
+    expect(materialSectionNumber(material('b', 'PPH video'))).toBeNull()
   })
 
   it('finds nothing when a split module has no slides for the section', () => {

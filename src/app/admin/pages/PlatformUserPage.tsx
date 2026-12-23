@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useLocation, useParams } from 'react-router';
+import { useLocation, useNavigate, useParams } from 'react-router';
 import {
   Button,
   InlineNotification,
@@ -12,6 +12,7 @@ import {
 import {
   assignRole,
   deactivateUser,
+  deleteUserPermanently,
   getUser,
   listRoles,
   orgAssignmentsOf,
@@ -54,18 +55,21 @@ function when(iso: string | null) {
 function PlatformUserPage() {
   const { id = '' } = useParams();
   const location = useLocation();
+  const navigate = useNavigate();
   const { state: auth } = useAuth();
   const me = auth.status === 'signedIn' ? auth.user : null;
   const myId = me?.id ?? '';
   // Individual permissions show to admins who may read them; giving and revoking needs manage.
   const canReadPermissions = hasPlatformPermission(me, 'platform.permissions.read') || hasPlatformPermission(me, 'platform.permissions.manage');
   const canManagePermissions = hasPlatformPermission(me, 'platform.permissions.manage');
+  const canDeletePermanently = hasPlatformPermission(me, 'platform.users.delete_permanently');
   const { data, loading, error, reload } = useAsync(() => load(id), { user: null, roles: [], held: [] });
 
   const [notice, setNotice] = useState<string>((location.state as { notice?: string } | null)?.notice ?? '');
   const [actionError, setActionError] = useState('');
   const [busy, setBusy] = useState('');
   const [confirmDeactivate, setConfirmDeactivate] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const [removing, setRemoving] = useState<HeldRole | null>(null);
 
   const [editing, setEditing] = useState(false);
@@ -109,6 +113,21 @@ function PlatformUserPage() {
   if (!user) return null;
 
   const isMe = user.id === myId;
+  // The backend deletes only deactivated or pending accounts, never your own.
+  const canDelete = canDeletePermanently && !isMe && (user.status === 'DEACTIVATED' || user.status === 'PENDING');
+
+  async function deletePermanently(target: BackendUser) {
+    setBusy('delete');
+    setActionError('');
+    setNotice('');
+    try {
+      await deleteUserPermanently(target.id);
+      navigate('/platform/users', { replace: true, state: { notice: `${fullName(target)} was deleted permanently.` } });
+    } catch (err) {
+      setActionError(messageOf(err));
+      setBusy('');
+    }
+  }
 
   return (
     <section className="platform-user">
@@ -192,6 +211,9 @@ function PlatformUserPage() {
         )}
         {user.status === 'DEACTIVATED' && <p className="platform__hint">This account can't sign in. Restoring it lets them sign in again.</p>}
         {isMe && <p className="platform__hint">This is your own account, so you can't deactivate it here.</p>}
+        {canDeletePermanently && !isMe && user.status === 'ACTIVE' && (
+          <p className="platform__hint">To delete this account permanently, deactivate it first.</p>
+        )}
         <div className="platform-form__actions platform-form__actions--start">
           {user.status === 'PENDING' && (
             <Button
@@ -213,6 +235,11 @@ function PlatformUserPage() {
                 Deactivate account
               </Button>
             )
+          )}
+          {canDelete && (
+            <Button kind="danger" size="md" disabled={busy === 'delete'} onClick={() => setConfirmDelete(true)}>
+              Delete account
+            </Button>
           )}
         </div>
       </div>
@@ -349,6 +376,24 @@ function PlatformUserPage() {
         }}
       >
         <p>They will be signed out everywhere and can't sign in until the account is restored. Their records stay.</p>
+      </Modal>
+
+      <Modal
+        open={confirmDelete}
+        danger
+        modalHeading={`Delete ${fullName(user)} permanently?`}
+        primaryButtonText="Delete permanently"
+        secondaryButtonText="Cancel"
+        onRequestClose={() => setConfirmDelete(false)}
+        onRequestSubmit={() => {
+          setConfirmDelete(false);
+          void deletePermanently(user);
+        }}
+      >
+        <p>
+          The account is removed for good and can't be restored. This only works when no records still depend on {fullName(user)}; if
+          some do, keep the account deactivated instead.
+        </p>
       </Modal>
     </section>
   );

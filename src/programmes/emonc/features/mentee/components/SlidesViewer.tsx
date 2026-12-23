@@ -8,16 +8,23 @@ import type { OpenedPdf } from '../services/pdfPages.ts'
 interface SlidesViewerProps {
   file: Blob
   title: string
+  // Called each time a slide has been drawn, with its number and the total.
+  onPageShown?: (page: number, count: number) => void
 }
 
 // Shows a PDF one slide at a time, with Previous and Next, inside the page.
-function SlidesViewer({ file, title }: SlidesViewerProps) {
+function SlidesViewer({ file, title, onPageShown }: SlidesViewerProps) {
   const frameRef = useRef<HTMLDivElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const [pdf, setPdf] = useState<OpenedPdf | null>(null)
   const [page, setPage] = useState(1)
   const [error, setError] = useState('')
   const [drawing, setDrawing] = useState(false)
+  const onPageShownRef = useRef(onPageShown)
+
+  useEffect(() => {
+    onPageShownRef.current = onPageShown
+  })
 
   useEffect(() => {
     let cancelled = false
@@ -48,6 +55,9 @@ function SlidesViewer({ file, title }: SlidesViewerProps) {
       .then(() => {
         if (!cancelled) setDrawing(true)
         return pdf.renderPage(page, canvas, width)
+      })
+      .then(() => {
+        if (!cancelled) onPageShownRef.current?.(page, pdf.pageCount)
       })
       .catch((err: unknown) => {
         if (!cancelled) setError(err instanceof Error ? err.message : 'This slide could not be shown.')

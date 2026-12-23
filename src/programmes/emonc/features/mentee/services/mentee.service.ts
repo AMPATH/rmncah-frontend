@@ -5,6 +5,7 @@ import {
   refreshAccessToken,
 } from '../../../../../app/auth/services/authApi.ts'
 import { getAccessToken } from '../../../../../app/auth/services/authSession.ts'
+import { clampPercent } from '../../../services/percent.ts'
 
 // Everything the mentee pages read from and send to the backend. Each page
 // gets plain view data, so the components never see the backend's shapes.
@@ -506,7 +507,7 @@ export function toOverview(dashboard: ApiDashboard): MenteeOverview {
     sectionsCount: item.totalSections,
     completedSections: item.completedSections,
     status: moduleStatusOf(item.status),
-    progress: Math.round(Number(item.progressPercentage) || 0),
+    progress: Math.round(clampPercent(item.progressPercentage)),
   }))
 
   return {
@@ -549,13 +550,15 @@ export function toMaterial(item: ApiSectionMaterial): MenteeMaterial {
     title: item.title,
     description: item.description ?? '',
     type: materialTypeOf(item.type),
-    hasFile: Boolean(item.fileUrl),
+    // Uploads are kept in file storage now, so fileUrl is empty: a file name
+    // means there is a file to download.
+    hasFile: Boolean(item.fileUrl) || (item.type !== 'VIDEO' && Boolean(item.fileName)),
     fileName: item.fileName ?? '',
     externalUrl: item.externalUrl,
     duration: formatDuration(item.durationSeconds),
     isRequired: item.isRequired,
     completed: item.progress?.status === 'COMPLETED',
-    watched: Math.round(Number(item.progress?.watchedPercentage) || 0),
+    watched: Math.round(clampPercent(item.progress?.watchedPercentage)),
     durationSeconds: item.durationSeconds,
   }
 }
@@ -587,7 +590,7 @@ export function toModule(
     cohortId: cohort?.id ?? '',
     cohortName: cohort?.name ?? '',
     status: moduleStatusOf(item.status),
-    progress: Math.round(Number(item.progressPercentage) || 0),
+    progress: Math.round(clampPercent(item.progressPercentage)),
     sections,
     completedSections: sections.filter((section) => section.completed).length,
     materials: [...(materials ?? [])].sort((a, b) => a.displayOrder - b.displayOrder).map(toMaterial),
@@ -871,6 +874,28 @@ export async function requestFile(path: string, extraHeaders?: Record<string, st
     throw new AuthError(response.status, message)
   }
   return response.blob()
+}
+
+// A section's own PDF, or null when the section has none (its slides are
+// then a "Section N:" learning material).
+export async function downloadSectionPdf(sectionId: string, progressId: string): Promise<Blob | null> {
+  try {
+    return await requestFile(
+      `/emonc/module-sections/${encodeURIComponent(sectionId)}/pdf/download?progressId=${encodeURIComponent(progressId)}`,
+    )
+  } catch (err) {
+    if (err instanceof AuthError && err.status === 404) return null
+    throw err
+  }
+}
+
+// Records that the mentee read the whole section PDF. The section is done
+// then, or once its quiz is passed.
+export async function completeSectionContent(progressId: string, sectionId: string): Promise<void> {
+  await requestData(
+    `/emonc/progress/${encodeURIComponent(progressId)}/sections/${encodeURIComponent(sectionId)}/content-complete`,
+    { method: 'PATCH' },
+  )
 }
 
 export function downloadMaterialFile(materialId: string): Promise<Blob> {

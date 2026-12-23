@@ -1,4 +1,5 @@
 import { requestData, cohortsOf, moduleStatusOf, type MenteeCohort, type ModuleStatus } from './mentee.service.ts'
+import { clampPercent } from '../../../services/percent.ts'
 
 // The mentee's full training record: GET /emonc/reports/mentee/me.
 
@@ -104,7 +105,7 @@ export function toReport(report: ApiReport): MenteeReport {
     name: report.mentee.fullName,
     generatedAt: report.generatedAt ?? null,
     summary: {
-      progress: Math.round(Number(report.summary.averageProgressPercentage) || 0),
+      progress: Math.round(clampPercent(report.summary.averageProgressPercentage)),
       totalModules: report.summary.totalModules,
       completedModules: report.summary.completedModules,
       inProgressModules: report.summary.inProgressModules,
@@ -116,7 +117,7 @@ export function toReport(report: ApiReport): MenteeReport {
       id: item.module!.id,
       title: item.module!.title,
       cohortName: item.cohort?.name ?? '',
-      progress: Math.round(Number(item.progressPercentage) || 0),
+      progress: Math.round(clampPercent(item.progressPercentage)),
       status: moduleStatusOf(item.status),
       sectionsDone: done(item.sections),
       sectionsTotal: item.sections.length,

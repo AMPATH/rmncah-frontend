@@ -3,15 +3,18 @@ import { Button, InlineNotification } from '@carbon/react'
 import { Checkmark, Document, Education, Locked, TaskComplete } from '@carbon/icons-react'
 
 import MaterialViewer from '../components/MaterialViewer'
-import { sectionSlides } from '../services/sectionSlides.ts'
-import { canViewInPage } from '../components/materialViewer.helpers.ts'
+import { materialSectionNumber, sectionSlides } from '../services/sectionSlides.ts'
+import { canViewInPage, isPdf } from '../components/materialViewer.helpers.ts'
+import { slidesProgressKey, slidesViewed } from '../services/slideProgress.ts'
 import MenteeLoadState from '../components/MenteeLoadState'
 import { Empty, Kpi, OutOf, PageHeader, Progress, Status } from '../components/ui/MenteeUi'
 import { materialIcon, moduleTone } from '../components/ui/menteeFormat'
 
 import { useMenteeData } from '../hooks/useMenteeData'
 import {
+  completeSectionContent,
   downloadMaterialFile,
+  downloadSectionPdf,
   getMenteeModules,
   markMaterialDone,
   type MenteeMaterial,
@@ -21,6 +24,34 @@ import { openFile } from '../services/openFile.ts'
 
 interface MyLearningPageProps {
   title: string
+}
+
+type MenteeSection = MenteeModule['sections'][number]
+
+function sectionBusyId(section: MenteeSection): string {
+  return `section:${section.id}`
+}
+
+// Where the pages seen of a section's PDF are counted.
+function sectionPdfKey(progressId: string, section: MenteeSection): string {
+  return slidesProgressKey(progressId, `section:${section.id}`)
+}
+
+// A section's PDF, shown in the material viewer.
+function sectionAsMaterial(section: MenteeSection): MenteeMaterial {
+  return {
+    id: `section:${section.id}`,
+    title: section.title,
+    description: '',
+    type: 'Slides',
+    hasFile: true,
+    fileName: 'section.pdf',
+    externalUrl: null,
+    duration: null,
+    isRequired: true,
+    completed: section.completed,
+    watched: 0,
+  }
 }
 
 // "1 h 30 min", "45 min"
@@ -34,21 +65,80 @@ function MyLearningPage({ title }: MyLearningPageProps) {
   const { data: modules, loading, error, reload } = useMenteeData(getMenteeModules)
   const [busyMaterialId, setBusyMaterialId] = useState<string | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
-  const [viewing, setViewing] = useState<{ module: MenteeModule; material: MenteeMaterial } | null>(null)
+  // A section's own PDF comes with the section it belongs to.
+  const [viewing, setViewing] = useState<{
+    module: MenteeModule
+    material: MenteeMaterial
+    section?: { section: MenteeSection; pdf: Blob }
+  } | null>(null)
   const [missingSlides, setMissingSlides] = useState<string | null>(null)
 
-  // Opens a section's slides in the page, one slide at a time.
-  function handleOpenSection(module: MenteeModule, section: MenteeModule['sections'][number], number: number) {
-    const slides = sectionSlides(module.materials, number, section.title)
+  // Opens a section in the page, one slide at a time: its own PDF, or else
+  // its "Section N:" slides material.
+  async function handleOpenSection(module: MenteeModule, section: MenteeSection, number: number) {
+    if (busyMaterialId) return
+    setActionError(null)
+    setMissingSlides(null)
+
+    if (module.progressId) {
+      setBusyMaterialId(sectionBusyId(section))
+      try {
+        const pdf = await downloadSectionPdf(section.id, module.progressId)
+        if (pdf) {
+          setViewing({ module, material: sectionAsMaterial(section), section: { section, pdf } })
+          return
+        }
+      } catch (err) {
+        setActionError(err instanceof Error ? err.message : 'This section could not be opened.')
+        return
+      } finally {
+        setBusyMaterialId(null)
+      }
+    }
+
+    const slides = module.materialsLocked || module.materialsUnavailable ? null : sectionSlides(module.materials, number, section.title)
     if (slides) {
-      setMissingSlides(null)
       setViewing({ module, material: slides })
     } else {
       setMissingSlides(section.id)
     }
   }
 
-  async function handleMarkDone(module: MenteeModule, material: MenteeMaterial) {
+  // Marks a section read once every page of its PDF has been opened.
+  async function handleSectionRead(module: MenteeModule, section: MenteeSection) {
+    if (!module.progressId) return
+    setBusyMaterialId(sectionBusyId(section))
+    setActionError(null)
+    try {
+      await completeSectionContent(module.progressId, section.id)
+      await reload()
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'This section could not be marked as read.')
+    } finally {
+      setBusyMaterialId(null)
+    }
+  }
+
+  // How much of a section's own PDF the mentee has opened, or null if it
+  // has not been opened in this browser.
+  function sectionViewedPercent(module: MenteeModule, section: MenteeSection): number | null {
+    if (!module.progressId) return null
+    const viewed = slidesViewed(sectionPdfKey(module.progressId, section))
+    return viewed.total > 0 ? viewed.percent : null
+  }
+
+  // PDF slides are done once every slide has been opened, not by a button.
+  function tracksPages(module: MenteeModule, material: MenteeMaterial): boolean {
+    return Boolean(module.progressId) && !material.completed && isPdf(material)
+  }
+
+  // How much of a material's slides the mentee has opened, 0 to 100.
+  function viewedPercent(module: MenteeModule, material: MenteeMaterial): number {
+    if (material.completed) return 100
+    return module.progressId ? slidesViewed(slidesProgressKey(module.progressId, material.id)).percent : 0
+  }
+
+  async function handleMarkDone(module: MenteeModule, material: MenteeMaterial, closeViewer = true) {
     if (busyMaterialId || !module.progressId) return
     const progressId = module.progressId
     setBusyMaterialId(material.id)
@@ -56,7 +146,7 @@ function MyLearningPage({ title }: MyLearningPageProps) {
     try {
       await markMaterialDone(progressId, material.id, material.type === 'Video' ? material.durationSeconds : null)
       await reload()
-      setViewing(null)
+      if (closeViewer) setViewing(null)
     } catch (err) {
       setActionError(err instanceof Error ? err.message : 'This material could not be marked as done.')
     } finally {
@@ -186,18 +276,30 @@ function MyLearningPage({ title }: MyLearningPageProps) {
                           {section.completed ? <Checkmark size={14} /> : section.locked ? <Locked size={12} /> : null}
                         </span>
                         <span>
-                          {section.locked || module.materialsLocked || module.materialsUnavailable ? (
+                          {section.locked || (!module.progressId && (module.materialsLocked || module.materialsUnavailable)) ? (
                             section.title
                           ) : (
                             <button
                               type="button"
                               className="mws-steps__open"
                               aria-label={`Open section ${section.title}`}
-                              onClick={() => handleOpenSection(module, section, index + 1)}
+                              disabled={busyMaterialId === sectionBusyId(section)}
+                              onClick={() => void handleOpenSection(module, section, index + 1)}
                             >
                               {section.title}
                             </button>
                           )}
+                          {busyMaterialId === sectionBusyId(section) && (
+                            <span className="mws-steps__percent" role="status">Opening...</span>
+                          )}
+                          {!section.completed && !section.locked && busyMaterialId !== sectionBusyId(section) && (() => {
+                            const ownPdf = sectionViewedPercent(module, section)
+                            if (ownPdf !== null) return <span className="mws-steps__percent">{ownPdf}% viewed</span>
+                            const slides = sectionSlides(module.materials, index + 1, section.title)
+                            return slides && isPdf(slides) ? (
+                              <span className="mws-steps__percent">{viewedPercent(module, slides)}% viewed</span>
+                            ) : null
+                          })()}
                           {section.completed && <span className="cds--visually-hidden"> (completed)</span>}
                           {section.locked && <span className="cds--visually-hidden"> (locked)</span>}
                           {missingSlides === section.id && (
@@ -228,8 +330,8 @@ function MyLearningPage({ title }: MyLearningPageProps) {
                     <p>The materials for this module could not be loaded.</p>
                   </Empty>
                 ) : module.materials.length === 0 ? (
-                  <Empty title="No materials yet">
-                    <p>No materials have been added to this module yet.</p>
+                  <Empty title="No other materials">
+                    <p>Open each section in the list to read its slides.</p>
                   </Empty>
                 ) : (
                   <div className="mws-table-wrap">
@@ -244,7 +346,10 @@ function MyLearningPage({ title }: MyLearningPageProps) {
                       </thead>
                       <tbody>
                         {module.materials.map((material) => {
-                          const canOpen = material.hasFile || Boolean(material.externalUrl)
+                          // A section's materials stay locked until the previous sections are done.
+                          const sectionNumber = materialSectionNumber(material)
+                          const locked = sectionNumber !== null && Boolean(module.sections[sectionNumber - 1]?.locked)
+                          const canOpen = !locked && (material.hasFile || Boolean(material.externalUrl))
                           const busy = busyMaterialId === material.id
                           return (
                             <tr key={material.id}>
@@ -268,6 +373,13 @@ function MyLearningPage({ title }: MyLearningPageProps) {
                                 <span className="mws-row-actions">
                                   {material.completed ? (
                                     <Status tone="green">Done</Status>
+                                  ) : locked ? (
+                                    <span className="mws-row-locked" title="Finish the previous section first">
+                                      <Locked size={16} aria-hidden="true" />
+                                      <span className="cds--visually-hidden">Locked: finish the previous section first</span>
+                                    </span>
+                                  ) : tracksPages(module, material) ? (
+                                    <span className="mws-row-progress">{viewedPercent(module, material)}% viewed</span>
                                   ) : !module.progressId ? null : (
                                     <Button kind="ghost" size="sm" disabled={busy} onClick={() => void handleMarkDone(module, material)}>
                                       {busy ? 'Saving...' : 'Mark as done'}
@@ -299,17 +411,43 @@ function MyLearningPage({ title }: MyLearningPageProps) {
         ))
       )}
 
-      <MaterialViewer
-        key={viewing?.material.id ?? 'none'}
-        material={viewing?.material ?? null}
-        onClose={() => setViewing(null)}
-        markingDone={viewing ? busyMaterialId === viewing.material.id : false}
-        onMarkDone={
-          viewing && viewing.module.progressId && !viewing.material.completed
-            ? () => handleMarkDone(viewing.module, viewing.material)
-            : undefined
-        }
-      />
+      {viewing?.section ? (
+        <MaterialViewer
+          key={viewing.material.id}
+          material={viewing.material}
+          onClose={() => setViewing(null)}
+          loadFile={() => Promise.resolve(viewing.section!.pdf)}
+          markingDone={busyMaterialId === sectionBusyId(viewing.section.section)}
+          trackPages={
+            viewing.module.progressId && !viewing.section.section.completed
+              ? {
+                  key: sectionPdfKey(viewing.module.progressId, viewing.section.section),
+                  onAllSeen: () => handleSectionRead(viewing.module, viewing.section!.section),
+                }
+              : undefined
+          }
+        />
+      ) : (
+        <MaterialViewer
+          key={viewing?.material.id ?? 'none'}
+          material={viewing?.material ?? null}
+          onClose={() => setViewing(null)}
+          markingDone={viewing ? busyMaterialId === viewing.material.id : false}
+          onMarkDone={
+            viewing && viewing.module.progressId && !viewing.material.completed
+              ? () => handleMarkDone(viewing.module, viewing.material)
+              : undefined
+          }
+          trackPages={
+            viewing && viewing.module.progressId && tracksPages(viewing.module, viewing.material)
+              ? {
+                  key: slidesProgressKey(viewing.module.progressId, viewing.material.id),
+                  onAllSeen: () => handleMarkDone(viewing.module, viewing.material, false),
+                }
+              : undefined
+          }
+        />
+      )}
     </div>
   )
 }

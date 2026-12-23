@@ -1,4 +1,5 @@
 import { backendRequest } from '../../../../../app/auth/services/authApi.ts'
+import { capPercentages } from '../../../services/percent.ts'
 
 export interface CountyCohortSummary {
   totalCohorts: number
@@ -59,6 +60,6 @@ export const countyCohortsApi = {
       )
     }
 
-    return data
+    return capPercentages(data)
   },
 }

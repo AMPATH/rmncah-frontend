@@ -6,6 +6,7 @@ import {
 } from '../../../../../app/auth/services/authApi.ts'
 
 import { getAccessToken } from '../../../../../app/auth/services/authSession.ts'
+import { capPercentages } from '../../../services/percent.ts'
 
 const BACKEND_URL = import.meta.env.VITE_BACKEND_URL ?? '/backend'
 
@@ -294,12 +295,12 @@ async function requestData<T>(
     },
   })
 
-  return response.data
+  return capPercentages(response.data)
 }
 
 async function requestProgramData<T>(path: string): Promise<T> {
   const response = await backendRequest<T>(path)
-  return response.data
+  return capPercentages(response.data)
 }
 
 function buildDateQuery(filters: ReportDateFilters = {}): string {

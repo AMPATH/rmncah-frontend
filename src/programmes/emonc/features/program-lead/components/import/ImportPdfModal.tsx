@@ -139,6 +139,7 @@ function ImportPdfModal({ open, onClose, onImported }: ImportPdfModalProps) {
       if (!video.title.trim()) return 'Every video needs a title.'
       if (!(Number(video.minutes) > 0)) return `Enter the length in minutes for "${video.title || video.url}".`
     }
+    if (chosen.length > 0 && !cutting) return split?.problem || 'The PDF could not be cut at the ticked sections.'
     if (pdfFile && !cutting && pdfFile.size > MAX_UPLOAD_BYTES) {
       return `The PDF is ${megabytes(pdfFile.size)}, over the ${MAX_UPLOAD_MB} MB limit. Tick the sections to cut it into smaller parts.`
     }
@@ -156,7 +157,9 @@ function ImportPdfModal({ open, onClose, onImported }: ImportPdfModalProps) {
     setSaveError('')
     try {
       const moduleTitle = title.trim()
-      let slides: { file: File; title: string }[]
+      // One PDF per section: the cut parts, or the whole PDF for a module
+      // with a single section.
+      let sectionPdfs: File[]
       if (cutting && split) {
         setProgress('Cutting the PDF into sections...')
         const parts = await splitPdf(pdfFile, split.ranges, pdfFile.name)
@@ -166,9 +169,9 @@ function ImportPdfModal({ open, onClose, onImported }: ImportPdfModalProps) {
             `The slides for "${split.ranges[tooBig].title}" are ${megabytes(parts[tooBig].size)}, over the ${MAX_UPLOAD_MB} MB limit. Tick another section inside it to make it smaller.`,
           )
         }
-        slides = parts.map((file, index) => ({ file, title: `Section ${index + 1}: ${split.ranges[index].title} - slides` }))
+        sectionPdfs = parts
       } else {
-        slides = [{ file: pdfFile, title: `${moduleTitle} - slides` }]
+        sectionPdfs = [pdfFile]
       }
 
       const result = await importModule(
@@ -176,19 +179,22 @@ function ImportPdfModal({ open, onClose, onImported }: ImportPdfModalProps) {
           title,
           description,
           durationMinutes: duration ? Number(duration) : null,
-          sections: chosen.map((slide) => slide.title),
-          slides,
+          sections: cutting && split ? split.ranges.map((range) => range.title) : [],
+          sectionPdfs,
           videos: videos.filter((row) => row.include).map((row) => ({ title: row.title, url: row.url, minutes: Number(row.minutes) })),
         },
         setProgress,
       )
-      onImported(`"${moduleTitle}" was created as a draft with ${result.sections} sections and ${result.materials} materials.`)
+      const videoText = result.videos ? ` and ${result.videos} video${result.videos === 1 ? '' : 's'}` : ''
+      onImported(
+        `"${moduleTitle}" was created as a draft with ${result.sections} section${result.sections === 1 ? '' : 's'}, each with its PDF${videoText}.`,
+      )
       reset()
       onClose()
     } catch (error) {
       if (error instanceof PartialImportError) {
         onImported(error.message)
-        setSaveError(`${error.message} Finish it from the Module sections and Learning materials pages.`)
+        setSaveError(`${error.message} Finish it from the Module sections page: every section needs its PDF before publishing.`)
       } else {
         setSaveError(error instanceof Error ? error.message : 'The module could not be created.')
       }

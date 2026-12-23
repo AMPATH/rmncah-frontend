@@ -782,6 +782,15 @@
     border: 1px solid #e4e8e5;
     border-radius: 5px;
     background: #ffffff;
+
+    // The mentee dropdown opens below its box, so this section must not cut it off.
+    &--picker {
+      overflow: visible;
+
+      .cohort-mentees__section-heading {
+        border-radius: 5px 5px 0 0;
+      }
+    }
   }
 
   &__section-heading {
@@ -929,6 +938,24 @@
       background: #f3f5f3;
       color: #929b95;
       cursor: not-allowed;
+    }
+  }
+
+  &__picker {
+    display: flex;
+    align-items: flex-end;
+    gap: 12px;
+    padding: 14px 18px 18px;
+
+    .cds--list-box__wrapper {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .cohort-mentees__add-button {
+      height: 40px;
+      padding: 0 16px;
+      font-size: 13px;
     }
   }
 
