@@ -1,6 +1,6 @@
 import { Chat, Education, Help, Notification, UserMultiple } from '@carbon/icons-react'
 
-import type { NotificationKind } from '../../services/notifications.service.ts'
+import type { NotificationKind } from '../services/notifications.service.ts'
 
 // A small round icon showing what a notification is about.
 function NotificationIcon({ kind }: { kind: NotificationKind }) {
