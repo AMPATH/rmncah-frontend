@@ -1,9 +1,7 @@
-
 import { useEffect, useRef, useState } from 'react'
 
 import {
   User,
-  Settings,
   Logout,
   Close,
 } from '@carbon/icons-react'
@@ -97,34 +95,6 @@ function ProfileMenu() {
                 <span>{user?.email ?? ''}</span>
               </div>
             </div>
-
-            <div className="emonc-profile-menu__divider" />
-
-            <div className="emonc-profile-menu__divider" />
-
-            <button
-              type="button"
-              className="emonc-profile-menu__item"
-              role="menuitem"
-              disabled
-              title="Profile page is not available yet"
-            >
-              <User size={18} />
-              <span>My Profile</span>
-              <small>Coming soon</small>
-            </button>
-
-            <button
-              type="button"
-              className="emonc-profile-menu__item"
-              role="menuitem"
-              disabled
-              title="Settings page is not available yet"
-            >
-              <Settings size={18} />
-              <span>Account Settings</span>
-              <small>Coming soon</small>
-            </button>
 
             <div className="emonc-profile-menu__divider" />
 
