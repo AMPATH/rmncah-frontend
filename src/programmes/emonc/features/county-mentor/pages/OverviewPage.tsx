@@ -8,6 +8,8 @@ import { countyProgressApi } from '../services/county-progress.api'
 import { countyOverviewApi } from '../services/county-overview.api'
 import { countyMentorsApi } from '../services/county-mentors.api'
 import { countyMenteesApi } from '../services/county-mentees.api'
+import { countyCohortsApi } from '../services/county-cohorts.api'
+import type { CountyCohortSummaryResponse } from '../services/county-cohorts.api'
 
 import type {
   CountyMentorProgressSummary,
@@ -174,11 +176,15 @@ function OverviewPage({ onNavigate }: OverviewPageProps) {
   const [feedback, setFeedback] =
     useState<CountyFeedbackRecord[] | null>(null)
 
+  const [cohortSummary, setCohortSummary] =
+    useState<CountyCohortSummaryResponse | null>(null)
+
   const [progressError, setProgressError] = useState(false)
   const [mentorsError, setMentorsError] = useState(false)
   const [menteesError, setMenteesError] = useState(false)
   const [challengesError, setChallengesError] = useState(false)
   const [feedbackError, setFeedbackError] = useState(false)
+  const [cohortsError, setCohortsError] = useState(false)
 
   const [loading, setLoading] = useState(true)
   const [refreshKey, setRefreshKey] = useState(0)
@@ -196,12 +202,14 @@ function OverviewPage({ onNavigate }: OverviewPageProps) {
         setMentees(null)
         setChallenges(null)
         setFeedback(null)
+        setCohortSummary(null)
 
         setProgressError(true)
         setMentorsError(true)
         setMenteesError(true)
         setChallengesError(true)
         setFeedbackError(true)
+        setCohortsError(true)
 
         setLoading(false)
         return
@@ -213,6 +221,7 @@ function OverviewPage({ onNavigate }: OverviewPageProps) {
         countyOverviewApi.getFeedback(),
         countyMentorsApi.getMentors(countyAssignmentId),
         countyMenteesApi.getMentees(countyAssignmentId),
+        countyCohortsApi.getSummary(countyAssignmentId),
       ] as const)
 
       if (cancelled) {
@@ -225,6 +234,7 @@ function OverviewPage({ onNavigate }: OverviewPageProps) {
         feedbackResult,
         mentorsResult,
         menteesResult,
+        cohortsResult,
       ] = results
 
       if (progressResult.status === 'fulfilled') {
@@ -265,6 +275,14 @@ function OverviewPage({ onNavigate }: OverviewPageProps) {
       } else {
         setMentees(null)
         setMenteesError(true)
+      }
+
+      if (cohortsResult.status === 'fulfilled') {
+        setCohortSummary(cohortsResult.value)
+        setCohortsError(false)
+      } else {
+        setCohortSummary(null)
+        setCohortsError(true)
       }
 
       setLoading(false)
@@ -551,27 +569,31 @@ function OverviewPage({ onNavigate }: OverviewPageProps) {
             </span>
           </article>
 
-          <article className="county-overview__metric county-overview__metric--unavailable">
+          <article className="county-overview__metric">
             <div className="county-overview__metric-heading">
               <span>Cohorts</span>
               <span className="county-overview__metric-label">
-                AVAILABILITY
+                REGISTERED
               </span>
             </div>
 
-            <strong>—</strong>
+            <strong>
+              {loading || cohortsError || cohortSummary === null
+                ? '—'
+                : cohortSummary.summary.totalCohorts.toLocaleString()}
+            </strong>
 
             <span className="county-overview__metric-caption">
-              Not yet available
-            </span>
-
-            <span className="county-overview__metric-state">
-              Endpoint not connected
+              {loading
+                ? 'Loading county cohort records'
+                : cohortsError || cohortSummary === null
+                  ? 'Data unavailable'
+                  : 'Cohorts represented in this county'}
             </span>
           </article>
         </div>
 
-        {(progressError || mentorsError || menteesError) && (
+        {(progressError || mentorsError || menteesError || cohortsError) && (
           <div className="county-overview__error" role="alert">
             <span>
               Some county figures are unavailable. Check county report
