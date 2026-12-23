@@ -51,7 +51,9 @@ import MenteeResourcesPage from '../features/mentee/pages/ResourcesPage'
 import MenteeFeedbackPage from '../features/mentee/pages/FeedbackPage'
 import MenteeChallengesPage from '../features/mentee/pages/ChallengesPage'
 import MenteeReportPage from '../features/mentee/pages/ReportPage'
-import NotificationsBell from '../features/mentee/components/notifications/NotificationsBell'
+
+// Shared EmONC notifications
+import NotificationsBell from '../features/notifications/components/NotificationsBell'
 
 import './App.scss'
 
@@ -91,6 +93,7 @@ function App() {
   const rawPath = location.pathname.startsWith(EMONC_PREFIX)
     ? location.pathname.slice(EMONC_PREFIX.length) || DEFAULT_PATH
     : DEFAULT_PATH
+
   const requestedPath = RENAMED_PATHS[rawPath] ?? rawPath
 
   // Determine which role owns the requested route.
@@ -467,9 +470,7 @@ function App() {
             onMenuClick={handleMobileMenuToggle}
             mobileMenuOpen={isMobileMenuOpen}
             notifications={
-              // Every role gets its own in-app notifications (for example
-              // mentor change requests for mentors and county mentors).
-              activeRole ? <NotificationsBell /> : undefined
+              <NotificationsBell onNavigate={handleNavigate} />
             }
           />
 
