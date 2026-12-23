@@ -50,8 +50,8 @@ vi.mock('../services/transfer.service.ts', async (importOriginal) => ({
   requestMentorTransfer: vi.fn(),
 }))
 
-vi.mock('../services/notifications.service.ts', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../services/notifications.service.ts')>()),
+vi.mock('../../notifications/services/notifications.service.ts', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../notifications/services/notifications.service.ts')>()),
   getNotifications: vi.fn(),
   getUnreadCount: vi.fn(),
   markNotificationRead: vi.fn(),
@@ -81,7 +81,7 @@ vi.mock('../../../../../app/auth/hooks/useAuth', () => ({
 
 import * as service from '../services/mentee.service.ts'
 import * as support from '../services/support.service.ts'
-import * as notes from '../services/notifications.service.ts'
+import * as notes from '../../notifications/services/notifications.service.ts'
 import * as transfers from '../services/transfer.service.ts'
 import * as reports from '../services/report.service.ts'
 import type {
@@ -100,7 +100,7 @@ import FeedbackPage from './FeedbackPage'
 import ResourcesPage from './ResourcesPage'
 import ChallengesPage from './ChallengesPage'
 import ReportPage from './ReportPage'
-import NotificationsBell from '../components/notifications/NotificationsBell'
+import NotificationsBell from '../../notifications/components/NotificationsBell'
 
 const mocked = vi.mocked(service)
 const supportMock = vi.mocked(support)
