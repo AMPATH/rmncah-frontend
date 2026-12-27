@@ -248,36 +248,12 @@
       max-width: 520px;
       margin-top: 20px;
 
-      > div:first-child {
-        display: flex;
-        justify-content: space-between;
-        gap: 12px;
+      > span:first-child {
+        display: block;
         margin-bottom: 9px;
         color: #525252;
         font-size: 12px;
       }
-    }
-
-    &__progress-track {
-      height: 7px;
-      overflow: hidden;
-      background: #e8e8e8;
-      border-radius: 4px;
-
-      span {
-        display: block;
-        height: 100%;
-        background: #0e6251;
-        border-radius: inherit;
-        transition: width 180ms ease;
-      }
-    }
-
-    &__progress-unavailable {
-      margin: 0;
-      color: #6f6f6f;
-      font-size: 12px;
-      line-height: 1.5;
     }
 
     &__footer {
@@ -295,11 +271,9 @@
     }
 
     &__details {
-      display: grid;
-      grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
-      gap: 32px;
-      padding: 26px 24px;
-      background: #f4f4f4;
+      min-width: 0;
+      padding: 12px 24px 24px;
+      background: #ffffff;
       border-top: 1px solid #e0e0e0;
     }
   }
@@ -365,10 +339,9 @@
       gap: 12px;
       margin-top: 14px;
 
-      .cds--progress-bar {
+      .mentee-progress-value {
         flex: 1;
-        min-width: 0;
-        margin: 0;
+        max-width: 420px;
       }
 
       > span {
@@ -463,52 +436,26 @@
     }
   }
 
+  .learning-plan-mentees {
+    padding-top: 0;
+  }
+
+  .learning-plan-loading {
+    display: grid;
+    gap: 16px;
+
+    .cds--skeleton__placeholder {
+      width: 100%;
+      height: 120px;
+    }
+  }
+
   .learning-plan-state {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    justify-content: space-between;
-    gap: 18px;
+    gap: 16px;
     margin-bottom: 22px;
-    padding: 18px 20px;
-    background: #ffffff;
-    border: 1px solid #e0e0e0;
-
-    strong {
-      display: block;
-      margin-bottom: 5px;
-      color: #262626;
-      font-size: 14px;
-      font-weight: 600;
-    }
-
-    p {
-      margin: 0;
-      color: #525252;
-      font-size: 13px;
-      line-height: 1.6;
-    }
-
-    ul {
-      margin: 10px 0 0;
-      padding-left: 20px;
-      color: #525252;
-      font-size: 13px;
-    }
-
-    li {
-      margin-top: 5px;
-      line-height: 1.5;
-    }
-
-    &--error {
-      border-left: 4px solid #da1e28;
-    }
-
-    &--warning {
-      display: block;
-      border-left: 4px solid #b28600;
-      background: #fff9e6;
-    }
   }
 
   @media (max-width: 1200px) {
@@ -518,11 +465,6 @@
       &__search {
         grid-column: 1 / -1;
       }
-    }
-
-    .learning-plan-card__details {
-      grid-template-columns: 1fr;
-      gap: 28px;
     }
   }
 
@@ -638,8 +580,7 @@
       }
 
       &__details {
-        gap: 24px;
-        padding: 19px 17px;
+        padding: 8px 12px 16px;
       }
     }
 
@@ -672,19 +613,11 @@
     .learning-plan-empty {
       padding: 36px 18px;
     }
-
-    .learning-plan-state {
-      align-items: flex-start;
-      flex-direction: column;
-      gap: 12px;
-      padding: 16px;
-    }
   }
 
   @media (prefers-reduced-motion: reduce) {
     .learning-plan-summary__item,
-    .learning-plan-card,
-    .learning-plan-card__progress-track span {
+    .learning-plan-card {
       transition: none;
     }
   }
