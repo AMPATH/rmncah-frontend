@@ -75,7 +75,8 @@ export interface UpdateRecommendationPayload {
   title?: string
   description?: string
   priority?: RecommendationPriority
-  targetDate?: string
+  // Null removes the date.
+  targetDate?: string | null
 }
 
 export interface FindingSummary {
