@@ -333,6 +333,12 @@ function FacilityDetails({ facility }: { facility?: MentorAssignedFacility }) {
           <span>Facility name</span>
           <strong>{facility.name}</strong>
         </div>
+        {facility.mflCode && (
+          <div className="assessment-profile-details__item">
+            <span>MFL code</span>
+            <strong>{facility.mflCode}</strong>
+          </div>
+        )}
       </div>
     </section>
   );
@@ -886,14 +892,33 @@ function QuestionCard({
   readOnly: boolean;
   minDate?: string;
 }) {
+  // Number, text and date fields already show their own help text.
+  const helpText = ["NUMBER", "TEXT", "DATE", "TIME"].includes(
+    getResponseType(question),
+  )
+    ? undefined
+    : readText(getQuestionConfig(question).helpText);
+
   return (
-    <article className="assessment-question">
+    <article
+      className="assessment-question"
+      id={`question-${question.id}`}
+      tabIndex={-1}
+    >
       <div className="assessment-question__heading">
         <span className="assessment-question__source-number">{index + 1}.</span>
 
         <div>
-          <p>{question.question}</p>
+          <p>
+            {question.question}
+            {!question.isRequired && (
+              <span className="assessment-question__optional"> (optional)</span>
+            )}
+          </p>
           {question.isRequired && <small>Required</small>}
+          {helpText && (
+            <p className="assessment-question__instruction">{helpText}</p>
+          )}
         </div>
       </div>
 
