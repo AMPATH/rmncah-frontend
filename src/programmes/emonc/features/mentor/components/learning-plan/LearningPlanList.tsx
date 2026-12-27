@@ -39,7 +39,7 @@ function LearningPlanList({
           <p>Monitor training progress and scheduled learning activities.</p>
         </div>
 
-        <span>{plans.length} plans</span>
+        <span>{plans.length} {plans.length === 1 ? 'plan' : 'plans'}</span>
       </div>
 
       <div className="learning-plan-list__items">
