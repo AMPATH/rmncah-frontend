@@ -1,3 +1,5 @@
+import { Tile } from '@carbon/react'
+
 import type { MentorApiLearningPlan } from '../../types/mentor.types.ts'
 
 interface LearningPlanSummaryProps {
@@ -40,10 +42,10 @@ function LearningPlanSummary({ plans }: LearningPlanSummaryProps) {
       aria-label="Learning plan summary"
     >
       {summaryItems.map((item) => (
-        <article className="learning-plan-summary__item" key={item.id}>
+        <Tile className="learning-plan-summary__item" key={item.id}>
           <span>{item.label}</span>
           <strong>{item.value ?? 'Unavailable'}</strong>
-        </article>
+        </Tile>
       ))}
     </section>
   )
