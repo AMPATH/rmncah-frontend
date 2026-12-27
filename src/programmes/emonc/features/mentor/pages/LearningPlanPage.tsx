@@ -1,6 +1,7 @@
 
 import { useEffect, useMemo, useState } from 'react'
-import { Button } from '@carbon/react'
+import { useSearchParams } from 'react-router'
+import { Button, InlineNotification, SkeletonPlaceholder } from '@carbon/react'
 
 import { useAuth } from '../../../../../app/auth/hooks/useAuth'
 
@@ -32,7 +33,11 @@ function LearningPlanPage({ title }: LearningPlanPageProps) {
   const [searchTerm, setSearchTerm] = useState('')
   const [selectedCohort, setSelectedCohort] = useState('All cohorts')
   const [selectedStatus, setSelectedStatus] = useState('All statuses')
-  const [expandedPlanId, setExpandedPlanId] = useState<string | null>(null)
+  // The overview page links here with the cohort to open.
+  const [searchParams] = useSearchParams()
+  const [expandedPlanId, setExpandedPlanId] = useState<string | null>(
+    searchParams.get('cohort'),
+  )
 
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -137,27 +142,29 @@ function LearningPlanPage({ title }: LearningPlanPageProps) {
       </header>
 
       {isLoading && (
-        <div className="learning-plan-state" role="status">
-          Loading cohort learning plans…
+        <div
+          className="learning-plan-loading"
+          role="status"
+          aria-label="Loading cohort learning plans"
+        >
+          <SkeletonPlaceholder />
+          <SkeletonPlaceholder />
+          <SkeletonPlaceholder />
         </div>
       )}
 
       {!isLoading && displayError && (
-        <div
-          className="learning-plan-state learning-plan-state--error"
-          role="alert"
-        >
-          <div>
-            <strong>Unable to load learning plans</strong>
-            <p>{displayError}</p>
-          </div>
+        <div className="learning-plan-state">
+          <InlineNotification
+            kind="error"
+            lowContrast
+            hideCloseButton
+            title="Learning plans could not be loaded."
+            subtitle={displayError}
+          />
 
           {assignmentId && (
-            <Button
-              kind="secondary"
-              size="sm"
-              onClick={handleRetry}
-            >
+            <Button kind="tertiary" size="sm" onClick={handleRetry}>
               Try again
             </Button>
           )}
@@ -167,16 +174,17 @@ function LearningPlanPage({ title }: LearningPlanPageProps) {
       {!isLoading && !displayError && (
         <>
           {warnings.length > 0 && (
-            <div
-              className="learning-plan-state learning-plan-state--warning"
-              role="status"
-            >
-              <strong>Some information is unavailable</strong>
-              <ul>
-                {warnings.map((warning) => (
-                  <li key={warning}>{warning}</li>
-                ))}
-              </ul>
+            <div className="learning-plan-state">
+              <InlineNotification
+                kind="warning"
+                lowContrast
+                hideCloseButton
+                title="Some information is unavailable."
+                subtitle={warnings.join(' ')}
+              />
+              <Button kind="tertiary" size="sm" onClick={handleRetry}>
+                Try again
+              </Button>
             </div>
           )}
 
