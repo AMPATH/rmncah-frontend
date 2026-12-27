@@ -45,26 +45,6 @@
       }
     }
 
-    &__topbar-actions {
-      display: flex;
-      min-width: 0;
-      align-items: center;
-      justify-content: flex-end;
-      flex-wrap: wrap;
-      gap: 12px;
-
-      > span {
-        color: #525252;
-        font-size: 13px;
-        white-space: nowrap;
-      }
-
-      button,
-      .cds--btn {
-        flex: 0 0 auto;
-      }
-    }
-
     &__header {
       align-items: flex-start;
 
@@ -508,6 +488,39 @@
     }
 
     // Submission validation feedback
+    &__submitted {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 20px 24px;
+      background: #ffffff;
+      border: 1px solid #e0e0e0;
+      border-left: 4px solid #198038;
+
+      h2 {
+        margin: 0 0 6px;
+        color: #161616;
+        font-size: 16px;
+        font-weight: 600;
+      }
+
+      p {
+        margin: 0;
+        color: #525252;
+        font-size: 14px;
+      }
+    }
+
+    &__save-problem {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
     &__submission-errors {
       display: flex;
       flex-direction: column;
@@ -571,6 +584,18 @@
       background: #fff1d6;
       border-radius: 4px;
     }
+  }
+
+  .assessment-question .assessment-question__optional {
+    color: #6f6f6f;
+    font-weight: 400;
+  }
+
+  .assessment-question .assessment-question__instruction {
+    margin: 6px 0 0;
+    color: #525252;
+    font-size: 13px;
+    font-weight: 400;
   }
 
   // Assessment questionnaire
@@ -1301,10 +1326,6 @@
       &__topbar {
         align-items: flex-start;
       }
-
-      &__topbar-actions {
-        justify-content: flex-start;
-      }
     }
 
     .assessment-question {
@@ -1362,10 +1383,6 @@
 
       &__topbar {
         gap: 10px;
-      }
-
-      &__topbar-actions {
-        width: 100%;
       }
     }
 
