@@ -29,6 +29,7 @@ export interface BackendFacility {
 export interface MentorAssignedFacility {
   id: string;
   name: string;
+  mflCode?: string | null;
   organizationAssignmentId: string;
 }
 
