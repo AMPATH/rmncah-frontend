@@ -1,7 +1,9 @@
-import { Button, Tag } from '@carbon/react'
+import { Button, Tab, TabList, TabPanel, TabPanels, Tabs, Tag } from '@carbon/react'
 
 import type { MentorApiLearningPlan } from '../../types/mentor.types.ts'
 
+import { ProgressCell } from '../progress/ProgressCell'
+import LearningPlanMentees from './LearningPlanMentees'
 import LearningPlanModuleList from './LearningPlanModuleList'
 import LearningPlanSessions from './LearningPlanSessions'
 
@@ -45,8 +47,6 @@ function LearningPlanCard({
   expanded,
   onToggle,
 }: LearningPlanCardProps) {
-  const progress = plan.averageMenteeProgress
-
   return (
     <article className="learning-plan-card">
       <div className="learning-plan-card__main">
@@ -84,40 +84,12 @@ function LearningPlanCard({
         </div>
 
         <div className="learning-plan-card__progress">
-          <div>
-            <span>Average mentee learning progress</span>
-
-            <strong>
-              {progress === null || progress === undefined
-                ? 'Unavailable'
-                : `${progress}%`}
-            </strong>
-          </div>
-
-          {progress !== null &&
-          progress !== undefined &&
-          Number.isFinite(progress) &&
-          progress >= 0 &&
-          progress <= 100 ? (
-            <div
-              className="learning-plan-card__progress-track"
-              role="progressbar"
-              aria-valuenow={progress}
-              aria-valuemin={0}
-              aria-valuemax={100}
-              aria-label={`${plan.title} average mentee learning progress`}
-            >
-              <span
-                style={{
-                  width: `${progress}%`,
-                }}
-              />
-            </div>
-          ) : (
-            <p className="learning-plan-card__progress-unavailable">
-              No valid progress figure is currently available from the backend.
-            </p>
-          )}
+          <span>Average progress of active mentees</span>
+          <ProgressCell
+            value={plan.averageMenteeProgress}
+            label={`Average progress of active mentees in ${plan.cohortName}`}
+            emptyText={plan.mentees ? 'No progress recorded yet' : 'Unavailable'}
+          />
         </div>
 
         <div className="learning-plan-card__footer">
@@ -144,15 +116,34 @@ function LearningPlanCard({
 
       {expanded && (
         <div className="learning-plan-card__details">
-          <LearningPlanModuleList
-            modules={plan.modules}
-            available={plan.modulesAvailable === true}
-          />
-
-          <LearningPlanSessions
-            sessions={plan.sessions}
-            available={plan.sessionsAvailable === true}
-          />
+          <Tabs>
+            <TabList aria-label={`Details of ${plan.cohortName}`}>
+              <Tab>Mentees</Tab>
+              <Tab>Modules</Tab>
+              <Tab>Sessions</Tab>
+            </TabList>
+            <TabPanels>
+              <TabPanel>
+                <LearningPlanMentees
+                  cohortName={plan.cohortName}
+                  mentees={plan.mentees}
+                  activeMentees={plan.menteesCount ?? null}
+                />
+              </TabPanel>
+              <TabPanel>
+                <LearningPlanModuleList
+                  modules={plan.modules}
+                  available={plan.modulesAvailable === true}
+                />
+              </TabPanel>
+              <TabPanel>
+                <LearningPlanSessions
+                  sessions={plan.sessions}
+                  available={plan.sessionsAvailable === true}
+                />
+              </TabPanel>
+            </TabPanels>
+          </Tabs>
         </div>
       )}
     </article>
