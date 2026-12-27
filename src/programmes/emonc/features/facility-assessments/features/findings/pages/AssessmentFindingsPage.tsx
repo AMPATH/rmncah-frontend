@@ -1,6 +1,7 @@
 
-import { useEffect, useMemo, useState } from 'react'
-import { Button } from '@carbon/react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { Button, InlineNotification, Modal, Tag } from '@carbon/react'
+import { Add, Checkmark, Edit } from '@carbon/icons-react'
 
 import type {
   BackendAssessmentSection,
@@ -8,12 +9,21 @@ import type {
   BackendFacilityAssessment,
 } from '../../../data/assessment-backend.types'
 
+import { describeAnswer, findGaps } from '../../../data/assessment-gaps'
+import type { AnswersBySection, AssessmentGap } from '../../../data/assessment-gaps'
+
+import AddFindingModal from '../components/AddFindingModal'
+import type { FindingDraft } from '../components/AddFindingModal'
+import IdentifiedGaps from '../components/IdentifiedGaps'
+
 import {
+  createAssessmentFinding,
   createAssessmentRecommendation,
   getAssessmentFindings,
   getAssessmentRecommendations,
   markAssessmentFindingAddressed,
   updateAssessmentFinding,
+  updateAssessmentRecommendation,
   updateAssessmentRecommendationStatus,
 } from '../data/findings.client'
 
@@ -27,7 +37,13 @@ import type {
 import '../styles/findings.scss'
 
 import FacilityTrainingNeedsPage from '../../training-needs/pages/FacilityTrainingNeedsPage'
-type AnswersBySection = Record<string, Record<string, unknown>>
+
+const EMPTY_FINDING: FindingDraft = {
+  sectionId: '',
+  questionId: '',
+  title: '',
+  description: '',
+}
 
 interface AssessmentFindingsPageProps {
   assessment: BackendFacilityAssessment
@@ -35,6 +51,8 @@ interface AssessmentFindingsPageProps {
   sections: BackendAssessmentSection[]
   answersBySection: AnswersBySection
   organizationAssignmentId: string
+  // True when the mentor arrives here by submitting the assessment.
+  justSubmitted?: boolean
   onBack: () => void
 }
 
@@ -64,32 +82,6 @@ function formatDate(value?: string | null): string {
     month: 'short',
     year: 'numeric',
   }).format(date)
-}
-
-function getAnswerText(answer: unknown): string {
-  if (answer === null || answer === undefined || answer === '') {
-    return 'No saved response was recorded for this item.'
-  }
-
-  if (typeof answer === 'boolean') {
-    return answer ? 'Yes' : 'No'
-  }
-
-  if (typeof answer === 'string' || typeof answer === 'number') {
-    return String(answer)
-  }
-
-  if (Array.isArray(answer)) {
-    return answer.map(getAnswerText).join(', ')
-  }
-
-  if (typeof answer === 'object') {
-    return Object.entries(answer as Record<string, unknown>)
-      .map(([key, value]) => `${key}: ${getAnswerText(value)}`)
-      .join('\n')
-  }
-
-  return String(answer)
 }
 
 function getSectionTitle(
@@ -131,9 +123,16 @@ export default function AssessmentFindingsPage({
   sections,
   answersBySection,
   organizationAssignmentId,
+  justSubmitted = false,
   onBack,
 }: AssessmentFindingsPageProps) {
   const today = getLocalDateKey()
+  const pageRef = useRef<HTMLElement>(null)
+
+  // The submit button is at the end of a long form, so start at the top.
+  useEffect(() => {
+    pageRef.current?.scrollIntoView?.({ block: 'start' })
+  }, [])
 
   const [activeTab, setActiveTab] = useState<WorkspaceTab>('findings')
 
@@ -159,6 +158,13 @@ export default function AssessmentFindingsPage({
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
+  // Only a failed load hides the page; a failed action keeps it in view.
+  const [loadFailed, setLoadFailed] = useState(false)
+
+  const [confirmingAddressed, setConfirmingAddressed] = useState(false)
+  const detailRef = useRef<HTMLElement>(null)
+
+  const [newFinding, setNewFinding] = useState<FindingDraft | null>(null)
 
   const [editingFinding, setEditingFinding] = useState(false)
   const [editTitle, setEditTitle] = useState('')
@@ -172,6 +178,9 @@ export default function AssessmentFindingsPage({
   >('MEDIUM')
   const [recommendationTargetDate, setRecommendationTargetDate] = useState('')
   const [recommendationFormOpen, setRecommendationFormOpen] = useState(false)
+  // The recommendation being edited; null when adding a new one.
+  const [editedRecommendation, setEditedRecommendation] =
+    useState<AssessmentRecommendation | null>(null)
 
   useEffect(() => {
     let cancelled = false
@@ -183,6 +192,9 @@ export default function AssessmentFindingsPage({
         if (cancelled) return
 
         setLoading(true)
+        setLoadFailed(false)
+        setNewFinding(null)
+        setEditedRecommendation(null)
         setFindings([])
         setRecommendations([])
         setSelectedFindingId(null)
@@ -223,6 +235,7 @@ export default function AssessmentFindingsPage({
         setSelectedFindingId(null)
         setEditingFinding(false)
         setRecommendationFormOpen(false)
+        setLoadFailed(true)
 
         setError(
           loadError instanceof Error
@@ -339,6 +352,51 @@ export default function AssessmentFindingsPage({
     })
   }, [filteredFindings, sections])
 
+  const gapSections = useMemo(
+    () =>
+      findGaps(
+        sections,
+        answersBySection,
+        new Set(
+          findings.flatMap((finding) => finding.questionId ?? []),
+        ),
+      ),
+    [sections, answersBySection, findings],
+  )
+
+  function beginAddGap(sectionId: string, gap: AssessmentGap) {
+    setNewFinding({
+      sectionId,
+      questionId: gap.questionId,
+      title: `${gap.code}: ${gap.question}`.slice(0, 255),
+      description: [gap.question, ...gap.details].join('\n'),
+    })
+  }
+
+  async function saveNewFinding(draft: FindingDraft) {
+    const created = await createAssessmentFinding(
+      {
+        facilityAssessmentId: assessment.id,
+        title: draft.title,
+        description: draft.description,
+        ...(draft.sectionId ? { sectionId: draft.sectionId } : {}),
+        ...(draft.questionId ? { questionId: draft.questionId } : {}),
+      },
+      organizationAssignmentId,
+    )
+
+    // The backend returns the new finding without its section and question.
+    const section = sections.find((item) => item.id === draft.sectionId)
+    const question = section?.questions.find(
+      (item) => item.id === draft.questionId,
+    )
+
+    setFindings((current) => [...current, { ...created, section, question }])
+    setSelectedFindingId(created.id)
+    setEditingFinding(false)
+    setNewFinding(null)
+  }
+
   function beginEditFinding(finding: AssessmentFinding) {
     setEditTitle(finding.title)
     setEditDescription(finding.description)
@@ -382,12 +440,7 @@ export default function AssessmentFindingsPage({
   async function addressFinding() {
     if (!selectedFinding || selectedFinding.status === 'ADDRESSED') return
 
-    const confirmed = window.confirm(
-      'Mark this finding as addressed? This records the finding status only; related recommendations remain separate.',
-    )
-
-    if (!confirmed) return
-
+    setConfirmingAddressed(false)
     setSaving(true)
     setError('')
 
@@ -415,15 +468,36 @@ export default function AssessmentFindingsPage({
     }
   }
 
-  async function createRecommendation() {
-    if (!selectedFinding) return
+  function openRecommendationForm(
+    recommendation: AssessmentRecommendation | null,
+  ) {
+    setEditedRecommendation(recommendation)
+    setRecommendationTitle(recommendation?.title ?? '')
+    setRecommendationDescription(recommendation?.description ?? '')
+    setRecommendationPriority(recommendation?.priority ?? 'MEDIUM')
+    setRecommendationTargetDate(recommendation?.targetDate?.slice(0, 10) ?? '')
+    setRecommendationFormOpen(true)
+    setError('')
+  }
 
-    if (!recommendationTitle.trim() || !recommendationDescription.trim()) {
-      setError('Enter a recommendation title and description.')
-      return
-    }
+  function closeRecommendationForm() {
+    setRecommendationFormOpen(false)
+    setEditedRecommendation(null)
+  }
 
-    if (recommendationTargetDate && recommendationTargetDate < today) {
+  async function saveRecommendation() {
+    if (!editedRecommendation && !selectedFinding) return
+
+    // A date that has since passed can stay, but a new one must be ahead.
+    const dateChanged =
+      recommendationTargetDate !==
+      (editedRecommendation?.targetDate?.slice(0, 10) ?? '')
+
+    if (
+      dateChanged &&
+      recommendationTargetDate &&
+      recommendationTargetDate < today
+    ) {
       setError('The recommendation target date cannot be in the past.')
       return
     }
@@ -431,31 +505,49 @@ export default function AssessmentFindingsPage({
     setSaving(true)
     setError('')
 
-    try {
-      const created = await createAssessmentRecommendation(
-        {
-          findingId: selectedFinding.id,
-          title: recommendationTitle.trim(),
-          description: recommendationDescription.trim(),
-          priority: recommendationPriority,
-          ...(recommendationTargetDate
-            ? { targetDate: recommendationTargetDate }
-            : {}),
-        },
-        organizationAssignmentId,
-      )
+    const details = {
+      title: recommendationTitle.trim(),
+      description: recommendationDescription.trim(),
+      priority: recommendationPriority,
+    }
 
-      setRecommendations((current) => [...current, created])
-      setRecommendationTitle('')
-      setRecommendationDescription('')
-      setRecommendationPriority('MEDIUM')
-      setRecommendationTargetDate('')
-      setRecommendationFormOpen(false)
-    } catch (createError) {
+    try {
+      if (editedRecommendation) {
+        const updated = await updateAssessmentRecommendation(
+          editedRecommendation.id,
+          {
+            ...details,
+            ...(dateChanged
+              ? { targetDate: recommendationTargetDate || null }
+              : {}),
+          },
+          organizationAssignmentId,
+        )
+
+        setRecommendations((current) =>
+          current.map((item) => (item.id === updated.id ? updated : item)),
+        )
+      } else if (selectedFinding) {
+        const created = await createAssessmentRecommendation(
+          {
+            findingId: selectedFinding.id,
+            ...details,
+            ...(recommendationTargetDate
+              ? { targetDate: recommendationTargetDate }
+              : {}),
+          },
+          organizationAssignmentId,
+        )
+
+        setRecommendations((current) => [...current, created])
+      }
+
+      closeRecommendationForm()
+    } catch (saveError) {
       setError(
-        createError instanceof Error
-          ? createError.message
-          : 'Unable to create the recommendation.',
+        saveError instanceof Error
+          ? saveError.message
+          : 'Unable to save the recommendation.',
       )
     } finally {
       setSaving(false)
@@ -503,12 +595,35 @@ export default function AssessmentFindingsPage({
     })
   }
 
+  function selectFinding(findingId: string) {
+    setSelectedFindingId(findingId)
+    setEditingFinding(false)
+
+    // On small screens the details are below the register, out of sight.
+    if (window.matchMedia?.('(max-width: 1100px)').matches) {
+      detailRef.current?.scrollIntoView({ block: 'start' })
+    }
+  }
+
+  const selectedQuestion = sections
+    .flatMap((section) => section.questions)
+    .find((question) => question.id === selectedFinding?.questionId)
+
+  const gapCount = gapSections.reduce(
+    (total, section) => total + section.gaps.length,
+    0,
+  )
+
   const selectedResponse =
     selectedFinding?.sectionId && selectedFinding.questionId
       ? answersBySection[selectedFinding.sectionId]?.[
           selectedFinding.questionId
         ]
       : undefined
+
+  const formFinding = editedRecommendation
+    ? findings.find((item) => item.id === editedRecommendation.findingId)
+    : selectedFinding
 
   const selectedRecommendations = selectedFinding
     ? recommendations.filter(
@@ -518,20 +633,26 @@ export default function AssessmentFindingsPage({
     : []
 
   return (
-    <main className="emonc-findings">
+    <main className="emonc-findings" ref={pageRef}>
       <div className="emonc-findings__topbar">
         <Button kind="ghost" onClick={onBack}>
           Back to assessment
         </Button>
 
-        <span className="emonc-findings__assessment-status">
-          {assessment.status === 'COMPLETED'
-            ? 'Completed'
-            : assessment.status === 'SUBMITTED'
-              ? 'Submitted'
-              : 'Draft'}
-        </span>
+        <Tag type="green">
+          {assessment.status === 'COMPLETED' ? 'Completed' : 'Submitted'}
+        </Tag>
       </div>
+
+      {justSubmitted && (
+        <InlineNotification
+          className="emonc-findings__submitted"
+          kind="success"
+          lowContrast
+          title="Assessment submitted."
+          subtitle="Next: review the gaps below and add the ones that matter as findings, then add recommendations and training needs."
+        />
+      )}
 
       <header className="emonc-findings__header">
         <div>
@@ -544,9 +665,7 @@ export default function AssessmentFindingsPage({
           <p>
             {facility?.name ?? 'Facility'}
             {' · '}
-            {formatDate(assessment.submittedAt ?? assessment.startedAt)}
-            {' · '}
-            Assessment {assessment.id}
+            Submitted {formatDate(assessment.submittedAt)}
           </p>
         </div>
 
@@ -564,6 +683,12 @@ export default function AssessmentFindingsPage({
         className="emonc-findings__summary"
         aria-label="Findings summary"
       >
+        <article>
+          <span>Gaps to review</span>
+          <strong>{loading || loadFailed ? '—' : gapCount}</strong>
+          <small>Not yet added as findings</small>
+        </article>
+
         <article>
           <span>Total findings</span>
           <strong>{findings.length}</strong>
@@ -628,364 +753,420 @@ export default function AssessmentFindingsPage({
         <div className="emonc-findings__empty">
           Loading findings...
         </div>
-      ) : error ? (
+      ) : loadFailed ? (
         <div className="emonc-findings__empty">
           <strong>Unable to display this assessment's findings.</strong>
           <p>Check the assignment and assessment access, then try again.</p>
         </div>
       ) : activeTab === 'findings' ? (
-        <div className="emonc-findings__layout">
-          <section className="emonc-findings__register">
-            <div className="emonc-findings__register-heading">
-              <div>
-                <h2>Findings register</h2>
-                <p>
-                  Review gaps identified during this facility assessment.
-                </p>
-              </div>
+        <>
+          <IdentifiedGaps
+            sections={gapSections}
+            onAddGap={beginAddGap}
+            onAddOther={() => setNewFinding(EMPTY_FINDING)}
+          />
 
-              <span>{filteredFindings.length} shown</span>
-            </div>
+          {newFinding && (
+            <AddFindingModal
+              initial={newFinding}
+              sections={sections}
+              onSave={saveNewFinding}
+              onClose={() => setNewFinding(null)}
+            />
+          )}
 
-            <div className="emonc-findings__filters">
-              <label className="emonc-findings__search">
-                <span>Search findings</span>
-                <input
-                  value={search}
-                  onChange={(event) => setSearch(event.target.value)}
-                  placeholder="Title, question code or description"
-                />
-              </label>
-
-              <label>
-                Status
-                <select
-                  value={statusFilter}
-                  onChange={(event) =>
-                    setStatusFilter(event.target.value as StatusFilter)
-                  }
-                >
-                  <option value="ALL">All statuses</option>
-                  <option value="OPEN">Open</option>
-                  <option value="ADDRESSED">Addressed</option>
-                </select>
-              </label>
-
-              <label>
-                Source
-                <select
-                  value={sourceFilter}
-                  onChange={(event) =>
-                    setSourceFilter(event.target.value as SourceFilter)
-                  }
-                >
-                  <option value="ALL">All sources</option>
-                  <option value="AUTOMATIC">Automatic</option>
-                  <option value="MANUAL">Manual</option>
-                </select>
-              </label>
-
-              <label>
-                Section
-                <select
-                  value={sectionFilter}
-                  onChange={(event) => setSectionFilter(event.target.value)}
-                >
-                  <option value="ALL">All sections</option>
-
-                  {sections.map((section) => (
-                    <option value={section.id} key={section.id}>
-                      {section.title}
-                    </option>
-                  ))}
-                </select>
-              </label>
-
-              <label>
-                Sort by
-                <select
-                  value={sortBy}
-                  onChange={(event) =>
-                    setSortBy(event.target.value as FindingSort)
-                  }
-                >
-                  <option value="updated">Recently updated</option>
-                  <option value="title">Title</option>
-                  <option value="section">Section</option>
-                </select>
-              </label>
-            </div>
-
-            {groupedFindings.length === 0 ? (
-              <div className="emonc-findings__empty">
-                <strong>No findings match these filters.</strong>
-                <p>Try changing the search or filter selections.</p>
-              </div>
-            ) : (
-              <div className="emonc-findings__groups">
-                {groupedFindings.map(([sectionId, group]) => {
-                  const section = sections.find(
-                    (item) => item.id === sectionId,
-                  )
-
-                  const collapsed = collapsedSections.has(sectionId)
-
-                  const heading =
-                    section?.title ??
-                    (sectionId === 'unlinked'
-                      ? 'Not linked to a questionnaire section'
-                      : 'Assessment section')
-
-                  return (
-                    <section
-                      className="emonc-findings__group"
-                      key={sectionId}
-                    >
-                      <button
-                        type="button"
-                        className="emonc-findings__group-heading"
-                        onClick={() => toggleSection(sectionId)}
-                        aria-expanded={!collapsed}
-                      >
-                        <span>
-                          <strong>{heading}</strong>
-                          {section?.code && <small>{section.code}</small>}
-                        </span>
-
-                        <span>
-                          {group.length}{' '}
-                          {group.length === 1 ? 'finding' : 'findings'}
-                          {' · '}
-                          {collapsed ? 'Expand' : 'Collapse'}
-                        </span>
-                      </button>
-
-                      {!collapsed && (
-                        <div className="emonc-findings__items">
-                          {group.map((finding) => (
-                            <button
-                              type="button"
-                              key={finding.id}
-                              className={`emonc-findings__item ${
-                                selectedFindingId === finding.id
-                                  ? 'is-selected'
-                                  : ''
-                              }`}
-                              onClick={() => {
-                                setSelectedFindingId(finding.id)
-                                setEditingFinding(false)
-                              }}
-                            >
-                              <span className="emonc-findings__item-main">
-                                <strong>
-                                  {finding.question?.code ?? finding.title}
-                                </strong>
-
-                                <small>
-                                  {finding.source === 'AUTOMATIC'
-                                    ? 'Automatic finding'
-                                    : 'Manually recorded'}
-                                  {' · '}
-                                  {finding.title}
-                                </small>
-
-                                <span>
-                                  {finding.question?.question?.trim() ||
-                                    finding.description}
-                                </span>
-                              </span>
-
-                              <span
-                                className={`emonc-findings__status emonc-findings__status--${finding.status.toLowerCase()}`}
-                              >
-                                {getStatusLabel(finding.status)}
-                              </span>
-                            </button>
-                          ))}
-                        </div>
-                      )}
-                    </section>
-                  )
-                })}
-              </div>
-            )}
-          </section>
-
-          <aside className="emonc-findings__detail">
-            {!selectedFinding ? (
-              <div className="emonc-findings__empty">
-                <strong>Select a finding</strong>
-                <p>
-                  Choose a finding from the register to review its details.
-                </p>
-              </div>
-            ) : (
-              <>
-                <div className="emonc-findings__detail-heading">
-                  <div>
-                    <span>FINDING DETAILS</span>
-                    <h2>{selectedFinding.title}</h2>
-                  </div>
-
-                  <span
-                    className={`emonc-findings__status emonc-findings__status--${selectedFinding.status.toLowerCase()}`}
-                  >
-                    {getStatusLabel(selectedFinding.status)}
-                  </span>
+          <div className="emonc-findings__layout">
+            <section className="emonc-findings__register">
+              <div className="emonc-findings__register-heading">
+                <div>
+                  <h2>Findings register</h2>
+                  <p>
+                    Findings recorded for this facility assessment.
+                  </p>
                 </div>
 
-                {editingFinding ? (
-                  <div className="emonc-findings__edit-form">
-                    <label>
-                      Finding title
-                      <input
-                        value={editTitle}
-                        onChange={(event) => setEditTitle(event.target.value)}
-                        maxLength={255}
-                      />
-                    </label>
+                <span>{filteredFindings.length} shown</span>
+              </div>
 
-                    <label>
-                      Description
-                      <textarea
-                        rows={5}
-                        value={editDescription}
-                        onChange={(event) =>
-                          setEditDescription(event.target.value)
-                        }
-                      />
-                    </label>
+              <div className="emonc-findings__filters">
+                <label className="emonc-findings__search">
+                  <span>Search findings</span>
+                  <input
+                    value={search}
+                    onChange={(event) => setSearch(event.target.value)}
+                    placeholder="Title, question code or description"
+                  />
+                </label>
 
-                    <div className="emonc-findings__actions">
-                      <Button
-                        kind="secondary"
-                        disabled={saving}
-                        onClick={() => setEditingFinding(false)}
+                <label>
+                  Status
+                  <select
+                    value={statusFilter}
+                    onChange={(event) =>
+                      setStatusFilter(event.target.value as StatusFilter)
+                    }
+                  >
+                    <option value="ALL">All statuses</option>
+                    <option value="OPEN">Open</option>
+                    <option value="ADDRESSED">Addressed</option>
+                  </select>
+                </label>
+
+                <label>
+                  Source
+                  <select
+                    value={sourceFilter}
+                    onChange={(event) =>
+                      setSourceFilter(event.target.value as SourceFilter)
+                    }
+                  >
+                    <option value="ALL">All sources</option>
+                    <option value="AUTOMATIC">System identified</option>
+                    <option value="MANUAL">Manual</option>
+                  </select>
+                </label>
+
+                <label>
+                  Section
+                  <select
+                    value={sectionFilter}
+                    onChange={(event) => setSectionFilter(event.target.value)}
+                  >
+                    <option value="ALL">All sections</option>
+
+                    {sections.map((section) => (
+                      <option value={section.id} key={section.id}>
+                        {section.title}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+
+                <label>
+                  Sort by
+                  <select
+                    value={sortBy}
+                    onChange={(event) =>
+                      setSortBy(event.target.value as FindingSort)
+                    }
+                  >
+                    <option value="updated">Recently updated</option>
+                    <option value="title">Title</option>
+                    <option value="section">Section</option>
+                  </select>
+                </label>
+              </div>
+
+              {groupedFindings.length === 0 ? (
+                <div className="emonc-findings__empty">
+                  <strong>
+                    {findings.length === 0
+                      ? 'No findings recorded yet.'
+                      : 'No findings match these filters.'}
+                  </strong>
+                  <p>
+                    {findings.length === 0
+                      ? 'Add findings from the gaps above, or add your own.'
+                      : 'Try changing the search or filter selections.'}
+                  </p>
+                </div>
+              ) : (
+                <div className="emonc-findings__groups">
+                  {groupedFindings.map(([sectionId, group]) => {
+                    const section = sections.find(
+                      (item) => item.id === sectionId,
+                    )
+
+                    const collapsed = collapsedSections.has(sectionId)
+
+                    const heading =
+                      section?.title ??
+                      (sectionId === 'unlinked'
+                        ? 'Not linked to a questionnaire section'
+                        : 'Assessment section')
+
+                    return (
+                      <section
+                        className="emonc-findings__group"
+                        key={sectionId}
                       >
-                        Cancel
-                      </Button>
+                        <button
+                          type="button"
+                          className="emonc-findings__group-heading"
+                          onClick={() => toggleSection(sectionId)}
+                          aria-expanded={!collapsed}
+                        >
+                          <span>
+                            <strong>{heading}</strong>
+                            {section?.code && <small>{section.code}</small>}
+                          </span>
 
-                      <Button
-                        disabled={
-                          saving ||
-                          !editTitle.trim() ||
-                          !editDescription.trim()
-                        }
-                        onClick={() => void saveFindingEdit()}
-                      >
-                        {saving ? 'Saving...' : 'Save changes'}
-                      </Button>
+                          <span>
+                            {group.length}{' '}
+                            {group.length === 1 ? 'finding' : 'findings'}
+                            {' · '}
+                            {collapsed ? 'Expand' : 'Collapse'}
+                          </span>
+                        </button>
+
+                        {!collapsed && (
+                          <div className="emonc-findings__items">
+                            {group.map((finding) => (
+                              <button
+                                type="button"
+                                key={finding.id}
+                                className={`emonc-findings__item ${
+                                  selectedFindingId === finding.id
+                                    ? 'is-selected'
+                                    : ''
+                                }`}
+                                onClick={() => {
+                                  selectFinding(finding.id)
+                                }}
+                              >
+                                <span className="emonc-findings__item-main">
+                                  <strong>
+                                    {finding.question?.code ?? finding.title}
+                                  </strong>
+
+                                  <small>
+                                    {finding.source === 'AUTOMATIC'
+                                      ? 'System identified'
+                                      : 'Manually recorded'}
+                                    {' · '}
+                                    {finding.title}
+                                  </small>
+
+                                  <span>
+                                    {finding.question?.question?.trim() ||
+                                      finding.description}
+                                  </span>
+                                </span>
+
+                                <span
+                                  className={`emonc-findings__status emonc-findings__status--${finding.status.toLowerCase()}`}
+                                >
+                                  {getStatusLabel(finding.status)}
+                                </span>
+                              </button>
+                            ))}
+                          </div>
+                        )}
+                      </section>
+                    )
+                  })}
+                </div>
+              )}
+            </section>
+
+            <aside className="emonc-findings__detail" ref={detailRef}>
+              {!selectedFinding ? (
+                <div className="emonc-findings__empty">
+                  <strong>Select a finding</strong>
+                  <p>
+                    Choose a finding from the register to review its details.
+                  </p>
+                </div>
+              ) : (
+                <>
+                  <div className="emonc-findings__detail-heading">
+                    <div>
+                      <span>FINDING DETAILS</span>
+                      <h2>{selectedFinding.title}</h2>
                     </div>
+
+                    <span
+                      className={`emonc-findings__status emonc-findings__status--${selectedFinding.status.toLowerCase()}`}
+                    >
+                      {getStatusLabel(selectedFinding.status)}
+                    </span>
                   </div>
-                ) : (
-                  <>
-                    <div className="emonc-findings__detail-block">
-                      <span>DESCRIPTION</span>
-                      <p>{selectedFinding.description}</p>
-                    </div>
 
-                    <div className="emonc-findings__detail-meta">
-                      <div>
-                        <span>Source</span>
-                        <strong>
-                          {selectedFinding.source === 'AUTOMATIC'
-                            ? 'Automatic'
-                            : 'Manual'}
-                        </strong>
-                      </div>
-
-                      <div>
-                        <span>Section</span>
-                        <strong>
-                          {getSectionTitle(selectedFinding, sections)}
-                        </strong>
-                      </div>
-
-                      <div>
-                        <span>Question</span>
-                        <strong>
-                          {selectedFinding.question?.code ?? 'Not linked'}
-                        </strong>
-                      </div>
-                    </div>
-
-                    <div className="emonc-findings__detail-block">
-                      <span>ORIGINAL QUESTION</span>
-                      <p>{getQuestionText(selectedFinding)}</p>
-                    </div>
-
-                    <div className="emonc-findings__response">
-                      <span>MENTOR'S SUBMITTED RESPONSE</span>
-                      <p>
-                        {selectedFinding.sectionId &&
-                        selectedFinding.questionId
-                          ? getAnswerText(selectedResponse)
-                          : 'Not linked to a questionnaire item.'}
-                      </p>
-                      <small>
-                        Read-only · Original assessment response
-                      </small>
-                    </div>
-
-                    <div className="emonc-findings__detail-block">
-                      <span>RECOMMENDATIONS</span>
-
-                      {selectedRecommendations.length === 0 ? (
-                        <p>
-                          No recommendations have been recorded for this
-                          finding.
-                        </p>
+                  {!editingFinding && (
+                    <div className="emonc-findings__main-actions">
+                      {selectedFinding.status === 'OPEN' ? (
+                        <>
+                          <Button
+                            size="md"
+                            renderIcon={Add}
+                            onClick={() => {
+                              setActiveTab('recommendations')
+                              openRecommendationForm(null)
+                            }}
+                          >
+                            Add recommendation
+                          </Button>
+                          <Button
+                            kind="tertiary"
+                            size="md"
+                            renderIcon={Checkmark}
+                            disabled={saving}
+                            onClick={() => setConfirmingAddressed(true)}
+                          >
+                            Mark addressed
+                          </Button>
+                        </>
                       ) : (
-                        <ul className="emonc-findings__recommendation-links">
-                          {selectedRecommendations.map((recommendation) => (
-                            <li key={recommendation.id}>
-                              {recommendation.title}
-                              <small>
-                                {getRecommendationStatusLabel(
-                                  recommendation.status,
-                                )}
-                              </small>
-                            </li>
-                          ))}
-                        </ul>
+                        <p>
+                          This finding is addressed, so no more recommendations
+                          can be added.
+                        </p>
                       )}
-
                       <Button
                         kind="ghost"
-                        size="sm"
-                        onClick={() => {
-                          setActiveTab('recommendations')
-                          setRecommendationFormOpen(true)
-                        }}
-                      >
-                        Add recommendation
-                      </Button>
-                    </div>
-
-                    <div className="emonc-findings__actions">
-                      <Button
-                        kind="secondary"
+                        size="md"
+                        renderIcon={Edit}
                         disabled={saving}
                         onClick={() => beginEditFinding(selectedFinding)}
                       >
                         Edit finding
                       </Button>
-
-                      {selectedFinding.status === 'OPEN' && (
-                        <Button
-                          disabled={saving}
-                          onClick={() => void addressFinding()}
-                        >
-                          Mark addressed
-                        </Button>
-                      )}
                     </div>
-                  </>
-                )}
-              </>
-            )}
-          </aside>
-        </div>
+                  )}
+
+                  {editingFinding ? (
+                    <div className="emonc-findings__edit-form">
+                      <label>
+                        Finding title
+                        <input
+                          value={editTitle}
+                          onChange={(event) => setEditTitle(event.target.value)}
+                          maxLength={255}
+                        />
+                      </label>
+
+                      <label>
+                        Description
+                        <textarea
+                          rows={5}
+                          value={editDescription}
+                          onChange={(event) =>
+                            setEditDescription(event.target.value)
+                          }
+                        />
+                      </label>
+
+                      <div className="emonc-findings__actions">
+                        <Button
+                          kind="secondary"
+                          disabled={saving}
+                          onClick={() => setEditingFinding(false)}
+                        >
+                          Cancel
+                        </Button>
+
+                        <Button
+                          disabled={
+                            saving ||
+                            !editTitle.trim() ||
+                            !editDescription.trim()
+                          }
+                          onClick={() => void saveFindingEdit()}
+                        >
+                          {saving ? 'Saving...' : 'Save changes'}
+                        </Button>
+                      </div>
+                    </div>
+                  ) : (
+                    <>
+                      <div className="emonc-findings__detail-block">
+                        <span>DESCRIPTION</span>
+                        <p>{selectedFinding.description}</p>
+                      </div>
+
+                      <div className="emonc-findings__detail-meta">
+                        <div>
+                          <span>Source</span>
+                          <strong>
+                            {selectedFinding.source === 'AUTOMATIC'
+                              ? 'System identified'
+                              : 'Manual'}
+                          </strong>
+                        </div>
+
+                        <div>
+                          <span>Section</span>
+                          <strong>
+                            {getSectionTitle(selectedFinding, sections)}
+                          </strong>
+                        </div>
+
+                        <div>
+                          <span>Question</span>
+                          <strong>
+                            {selectedFinding.question?.code ?? 'Not linked'}
+                          </strong>
+                        </div>
+                      </div>
+
+                      <div className="emonc-findings__detail-block">
+                        <span>ORIGINAL QUESTION</span>
+                        <p>{getQuestionText(selectedFinding)}</p>
+                      </div>
+
+                      <div className="emonc-findings__response">
+                        <span>MENTOR'S SUBMITTED RESPONSE</span>
+                        <p>
+                          {selectedFinding.sectionId &&
+                          selectedFinding.questionId
+                            ? describeAnswer(selectedQuestion, selectedResponse)
+                            : 'Not linked to a questionnaire item.'}
+                        </p>
+                        <small>
+                          Read-only · Original assessment response
+                        </small>
+                      </div>
+
+                      <div className="emonc-findings__detail-block">
+                        <span>RECOMMENDATIONS</span>
+
+                        {selectedRecommendations.length === 0 ? (
+                          <p>
+                            No recommendations have been recorded for this
+                            finding.
+                          </p>
+                        ) : (
+                          <ul className="emonc-findings__recommendation-links">
+                            {selectedRecommendations.map((recommendation) => (
+                              <li key={recommendation.id}>
+                                {recommendation.title}
+                                <small>
+                                  {getRecommendationStatusLabel(
+                                    recommendation.status,
+                                  )}
+                                </small>
+                              </li>
+                            ))}
+                          </ul>
+                        )}
+                      </div>
+                    </>
+                  )}
+                </>
+              )}
+            </aside>
+          </div>
+
+          {selectedFinding && (
+            <Modal
+              open={confirmingAddressed}
+              danger
+              modalHeading="Mark this finding as addressed?"
+              primaryButtonText="Mark addressed"
+              secondaryButtonText="Cancel"
+              onRequestSubmit={() => void addressFinding()}
+              onRequestClose={() => setConfirmingAddressed(false)}
+            >
+              <p>
+                Do this once the problem has been dealt with. It cannot be
+                undone, and no more recommendations can be added to this
+                finding.
+                {selectedRecommendations.length === 0 &&
+                  ' It does not have a recommendation yet.'}
+              </p>
+            </Modal>
+          )}
+        </>
       ) : activeTab === 'recommendations' ? (
         <section className="emonc-findings__recommendations">
           <div className="emonc-findings__register-heading">
@@ -998,26 +1179,31 @@ export default function AssessmentFindingsPage({
             </div>
 
             <Button
-              disabled={!selectedFinding}
+              renderIcon={recommendationFormOpen ? undefined : Add}
+              disabled={
+                !recommendationFormOpen && selectedFinding?.status !== 'OPEN'
+              }
               onClick={() =>
-                setRecommendationFormOpen((open) => !open)
+                recommendationFormOpen
+                  ? closeRecommendationForm()
+                  : openRecommendationForm(null)
               }
             >
               {recommendationFormOpen ? 'Close form' : 'Add recommendation'}
             </Button>
           </div>
 
-          {!selectedFinding && (
+          {selectedFinding?.status !== 'OPEN' && (
             <p className="emonc-findings__notice">
-              Select a finding in the Findings tab before adding a
+              Select an open finding in the Findings tab to add a
               recommendation.
             </p>
           )}
 
-          {recommendationFormOpen && selectedFinding && (
+          {recommendationFormOpen && formFinding && (
             <div className="emonc-findings__recommendation-form">
               <p>
-                Linked finding: <strong>{selectedFinding.title}</strong>
+                Linked finding: <strong>{formFinding.title}</strong>
               </p>
 
               <label>
@@ -1076,7 +1262,7 @@ export default function AssessmentFindingsPage({
                 <Button
                   kind="secondary"
                   disabled={saving}
-                  onClick={() => setRecommendationFormOpen(false)}
+                  onClick={closeRecommendationForm}
                 >
                   Cancel
                 </Button>
@@ -1087,7 +1273,7 @@ export default function AssessmentFindingsPage({
                     !recommendationTitle.trim() ||
                     !recommendationDescription.trim()
                   }
-                  onClick={() => void createRecommendation()}
+                  onClick={() => void saveRecommendation()}
                 >
                   {saving ? 'Saving...' : 'Save recommendation'}
                 </Button>
@@ -1132,6 +1318,16 @@ export default function AssessmentFindingsPage({
                           Target: {formatDate(recommendation.targetDate)}
                         </span>
                       </div>
+
+                      <Button
+                        kind="ghost"
+                        size="sm"
+                        disabled={saving}
+                        aria-label={`Edit recommendation: ${recommendation.title}`}
+                        onClick={() => openRecommendationForm(recommendation)}
+                      >
+                        Edit
+                      </Button>
                     </div>
 
                     <label>
@@ -1159,7 +1355,7 @@ export default function AssessmentFindingsPage({
         </section>
       ) : null}
 
-      {!loading && !error && activeTab === 'training-needs' ? (
+      {!loading && !loadFailed && activeTab === 'training-needs' ? (
         <FacilityTrainingNeedsPage
           facilityId={assessment.facilityId}
           facilityName={facility?.name ?? 'Facility'}
