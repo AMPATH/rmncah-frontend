@@ -1,4 +1,6 @@
 import { useState } from 'react'
+import { Button, InlineNotification } from '@carbon/react'
+import { Download } from '@carbon/icons-react'
 
 import { saveFile } from '../../features/mentee/services/mentee.service.ts'
 import { downloadReport } from '../../services/workflow.service.ts'
@@ -43,14 +45,19 @@ function ReportDownloads({ paths, fileName, assignmentId, label = 'Download' }: 
   return (
     <div className="wf-downloads">
       {formats.map((format) => (
-        <button key={format} type="button" className="wf-button" disabled={busy !== null} onClick={() => void handleDownload(format)}>
+        <Button
+          key={format}
+          kind="tertiary"
+          size="md"
+          renderIcon={Download}
+          disabled={busy !== null}
+          onClick={() => void handleDownload(format)}
+        >
           {busy === format ? 'Preparing...' : `${label} ${FORMAT_LABEL[format]}`}
-        </button>
+        </Button>
       ))}
       {error && (
-        <p className="wf-notice wf-notice--error" role="alert">
-          {error}
-        </p>
+        <InlineNotification kind="error" lowContrast hideCloseButton title="The report was not downloaded" subtitle={error} />
       )}
     </div>
   )
