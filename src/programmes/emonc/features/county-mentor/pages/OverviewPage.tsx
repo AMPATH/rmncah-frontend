@@ -8,7 +8,6 @@ import {
   ContainedListItem,
   DataTable,
   InlineNotification,
-  ProgressBar,
   SkeletonText,
   Table,
   TableBody,
@@ -30,18 +29,14 @@ import {
 } from '@carbon/icons-react'
 
 import { useAuth } from '../../../../../app/auth/hooks/useAuth'
-import { clampPercent } from '../../../services/percent'
 import { getCountyTransferRequests } from '../../../services/workflow.service'
-import { countyCohortsApi } from '../services/county-cohorts.api'
-import { countyMenteesApi } from '../services/county-mentees.api'
-import { countyMentorsApi, withInvitedMentors } from '../services/county-mentors.api'
-import type { CountyMentorRecord } from '../services/county-mentors.api'
+import { formatDate, formatLabel } from '../components/shared/labels'
+import { ProgressValue } from '../components/shared/PageParts'
+import { getCountyDirectory } from '../services/county-directory.api'
+import type { CountyMentor } from '../services/county-directory.api'
 import { countyOverviewApi } from '../services/county-overview.api'
 import type { CountyChallengeRecord, CountyFeedbackRecord } from '../services/county-overview.api'
-import { countyProgressApi } from '../services/county-progress.api'
-import { findCountyAssignmentId } from '../services/mentor-account.api'
-import { getAcceptedMentors } from '../services/pending-invitations.api'
-import type { CountyMentorProgressSummary } from '../types/county-progress.types'
+import { findCountyAssignmentId, findCountyId } from '../services/mentor-account.api'
 
 import '../styles/county-mentor-dashboard.scss'
 
@@ -53,6 +48,7 @@ interface OverviewPageProps {
 const paths = {
   mentors: '/county-mentor/mentors',
   mentees: '/county-mentor/mentees',
+  transfers: '/county-mentor/mentees?tab=transfers',
   cohorts: '/county-mentor/cohorts',
   feedback: '/county-mentor/feedback',
   reports: '/county-mentor/reports',
@@ -78,49 +74,21 @@ const statusTags: Record<string, TagType> = {
 }
 
 // Each request can fail on its own. A null value means that one could not be loaded.
-async function loadOverview(assignmentId: string, userId: string) {
+async function loadOverview(assignmentId: string, countyId: string, userId: string) {
   const orNull = <T,>(request: Promise<T>): Promise<T | null> => request.catch(() => null)
 
-  const [summary, mentorReport, invited, menteeReport, progress, transfers, feedback, challenges, actions] =
-    await Promise.all([
-      orNull(countyCohortsApi.getSummary(assignmentId)),
-      orNull(countyMentorsApi.getMentors(assignmentId)),
-      getAcceptedMentors(userId).catch(() => []),
-      orNull(countyMenteesApi.getMentees(assignmentId)),
-      orNull(countyProgressApi.getCountyProgress()),
-      orNull(getCountyTransferRequests(assignmentId)),
-      orNull(countyOverviewApi.getFeedback()),
-      orNull(countyOverviewApi.getChallenges()),
-      orNull(countyOverviewApi.getActionsToReview()),
-    ])
+  const [directory, transfers, feedback, challenges, actions] = await Promise.all([
+    orNull(getCountyDirectory(assignmentId, countyId, userId)),
+    orNull(getCountyTransferRequests(assignmentId)),
+    orNull(countyOverviewApi.getFeedback()),
+    orNull(countyOverviewApi.getChallenges()),
+    orNull(countyOverviewApi.getActionsToReview()),
+  ])
 
-  return {
-    summary: summary?.summary ?? null,
-    mentors: mentorReport ? withInvitedMentors(mentorReport.mentors, invited) : null,
-    // The report has one row per cohort, so a mentee in two cohorts is counted once here.
-    menteeCount: menteeReport ? new Set(menteeReport.mentees.map((mentee) => mentee.id)).size : null,
-    mentorProgress: progress ? (progress.mentorSummaries ?? []) : null,
-    transfers,
-    feedback,
-    challenges,
-    actions,
-    updatedAt: new Date(),
-  }
+  return { directory, transfers, feedback, challenges, actions, updatedAt: new Date() }
 }
 
 type OverviewData = Awaited<ReturnType<typeof loadOverview>>
-
-function formatLabel(value: string): string {
-  const words = value.toLowerCase().replaceAll('_', ' ')
-  return words.charAt(0).toUpperCase() + words.slice(1)
-}
-
-function formatDate(value: string): string {
-  const date = new Date(value)
-  return Number.isNaN(date.getTime())
-    ? 'Date not available'
-    : new Intl.DateTimeFormat('en-KE', { day: 'numeric', month: 'short', year: 'numeric' }).format(date)
-}
 
 // ---- Needs your action ----
 
@@ -139,7 +107,7 @@ function getActionItems(data: OverviewData): ActionItem[] {
       detail: 'Mentees asking to change mentor',
       total: data.transfers?.length ?? null,
       icon: UserFollow,
-      path: paths.mentees,
+      path: paths.transfers,
     },
     {
       label: 'Feedback to review',
@@ -208,32 +176,33 @@ function ActionList({ data, onNavigate }: { data: OverviewData; onNavigate: (pat
 // ---- Totals ----
 
 function TotalTiles({ data, onNavigate }: { data: OverviewData; onNavigate: (path: string) => void }) {
-  const { summary, mentors, menteeCount } = data
-  const withoutCohort = mentors?.filter((item) => item.totalCohorts === 0).length ?? 0
+  const { mentors, mentees, cohorts, progress } = data.directory ?? {}
+  const active = cohorts?.filter((cohort) => cohort.status === 'ACTIVE').length ?? 0
+  const withoutCohort = (total = 0) => `${total.toLocaleString()} with no cohort yet`
 
   const tiles = [
     {
       label: 'Mentors',
       value: mentors?.length.toLocaleString(),
-      detail: withoutCohort > 0 ? `${withoutCohort.toLocaleString()} with no cohort yet` : 'Working in this county',
+      detail: withoutCohort(mentors?.filter((mentor) => mentor.cohorts.length === 0).length),
       path: paths.mentors,
     },
     {
       label: 'Mentees',
-      value: menteeCount?.toLocaleString(),
-      detail: 'In county cohorts',
+      value: mentees?.length.toLocaleString(),
+      detail: withoutCohort(mentees?.filter((mentee) => !mentee.record).length),
       path: paths.mentees,
     },
     {
       label: 'Cohorts',
-      value: summary?.totalCohorts.toLocaleString(),
-      detail: summary ? `${summary.activeCohorts.toLocaleString()} active, ${summary.completedCohorts.toLocaleString()} completed` : '',
+      value: cohorts?.length.toLocaleString(),
+      detail: `${active.toLocaleString()} active`,
       path: paths.cohorts,
     },
     {
       label: 'Average progress',
-      value: summary ? `${Math.round(clampPercent(summary.averageProgressPercentage))}%` : undefined,
-      detail: 'Across county cohorts',
+      value: progress === null ? 'None' : progress === undefined ? undefined : `${progress}%`,
+      detail: progress === null ? 'Nothing recorded yet' : 'Across county cohorts',
       path: paths.reports,
     },
   ]
@@ -276,38 +245,25 @@ const NOT_RECORDED = 101
 
 // Lowest progress first, so the mentors who may need support are on top.
 // Mentors with nothing recorded get a number above 100, which keeps them last.
-function getMentorRows(mentors: CountyMentorRecord[], progress: CountyMentorProgressSummary[] | null) {
-  const averages = new Map(progress?.map((item) => [item.mentorId, item.averageProgress]))
-
+function getMentorRows(mentors: CountyMentor[]) {
   return mentors
-    .map((item) => {
-      const average = averages.get(item.mentor.id)
-      return {
-        id: item.mentor.id,
-        name: `${item.mentor.firstName} ${item.mentor.lastName}`.trim() || 'Unnamed mentor',
-        cohorts: item.totalCohorts,
-        mentees: item.totalMentees,
-        progress:
-          item.totalCohorts === 0 ? NO_COHORT : average === undefined ? NOT_RECORDED : Math.round(clampPercent(average)),
-      }
-    })
+    .map((mentor) => ({
+      id: mentor.id,
+      name: mentor.name,
+      cohorts: mentor.cohorts.length,
+      mentees: mentor.menteeCount,
+      progress: mentor.cohorts.length === 0 ? NO_COHORT : (mentor.progress ?? NOT_RECORDED),
+    }))
     .sort((a, b) => a.progress - b.progress || a.name.localeCompare(b.name))
 }
 
 function ProgressCell({ name, value }: { name: string; value: number }) {
-  if (value === NO_COHORT) return <Tag type="gray" size="sm">No cohort yet</Tag>
-  if (value === NOT_RECORDED) return <span className="county-home__muted">Not recorded</span>
-
-  return (
-    <span className="county-home__progress">
-      <ProgressBar label={`${name} average progress`} hideLabel size="small" value={value} max={100} />
-      <span>{value}%</span>
-    </span>
-  )
+  if (value === NO_COHORT) return <Tag type="blue" size="sm">No cohort yet</Tag>
+  return <ProgressValue name={name} value={value === NOT_RECORDED ? null : value} />
 }
 
 function MentorProgress({ data, onNavigate }: { data: OverviewData; onNavigate: (path: string) => void }) {
-  const mentors = data.mentors
+  const mentors = data.directory?.mentors ?? null
 
   return (
     <section className="county-home__panel">
@@ -326,7 +282,7 @@ function MentorProgress({ data, onNavigate }: { data: OverviewData; onNavigate: 
       ) : mentors.length === 0 ? (
         <p className="county-home__empty">No mentors yet. Invite the first one on the Mentors page.</p>
       ) : (
-        <DataTable rows={getMentorRows(mentors, data.mentorProgress)} headers={mentorHeaders} isSortable>
+        <DataTable rows={getMentorRows(mentors)} headers={mentorHeaders} isSortable>
           {({ rows, headers, getTableProps, getHeaderProps, getRowProps }) => (
             <TableContainer>
               <Table {...getTableProps()} aria-label="Mentor progress">
@@ -449,6 +405,7 @@ function OverviewPage({ title, onNavigate }: OverviewPageProps) {
   const user = state.status === 'signedIn' ? state.user : null
   const userId = user?.id ?? ''
   const assignmentId = findCountyAssignmentId(user)
+  const countyId = findCountyId(user)
   const placeName = user?.places
     ?.find((place) => place.organizationAssignmentId === assignmentId)
     ?.place?.name?.trim()
@@ -462,17 +419,17 @@ function OverviewPage({ title, onNavigate }: OverviewPageProps) {
   const refreshing = loaded?.key !== requestKey
 
   useEffect(() => {
-    if (!assignmentId) return
+    if (!assignmentId || !countyId) return
     let cancelled = false
 
-    void loadOverview(assignmentId, userId).then((result) => {
+    void loadOverview(assignmentId, countyId, userId).then((result) => {
       if (!cancelled) setLoaded({ key: requestKey, data: result })
     })
 
     return () => {
       cancelled = true
     }
-  }, [assignmentId, userId, requestKey])
+  }, [assignmentId, countyId, userId, requestKey])
 
   const someFailed = data !== null && Object.values(data).some((value) => value === null)
 
