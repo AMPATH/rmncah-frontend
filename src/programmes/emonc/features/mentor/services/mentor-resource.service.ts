@@ -12,6 +12,16 @@ import type { MentorLearningResource } from '../types/mentor.types.ts'
 interface ApiCohort {
   id: string
   name: string
+  status?: string
+}
+
+interface ApiModuleSection {
+  id: string
+  title: string
+  description?: string | null
+  displayOrder?: number
+  fileName?: string | null
+  fileSize?: number | string | null
 }
 
 interface ApiModuleAssignment {
@@ -21,6 +31,7 @@ interface ApiModuleAssignment {
     id: string
     title: string
     description?: string | null
+    sections?: ApiModuleSection[]
   } | null
 }
 
@@ -49,6 +60,9 @@ interface ApiPaginatedResponse<T> {
 interface MentorResourceModule {
   id: string
   title: string
+  sections: ApiModuleSection[]
+  // Whether one of the active cohorts has this module.
+  inActiveCohort: boolean
 }
 
 export interface MentorLearningResourcesResult {
@@ -153,12 +167,36 @@ function mapMaterial(
     externalUrl: type === 'Video' ? material.externalUrl ?? '' : '',
     // Uploads are kept in file storage now, so fileUrl is empty: a file
     // name means there is a file to download.
-    canDownload:
+    downloadPath:
       type !== 'Video' &&
       [material.fileUrl, material.fileName].some(
         (value) => typeof value === 'string' && value.trim().length > 0,
-      ),
+      )
+        ? `/emonc/learning-materials/${encodeURIComponent(material.id)}/download`
+        : null,
+    needsActiveCohort: false,
   }
+}
+
+// The PDFs of a module's sections. Sections without a file are left out.
+function mapSections(module: MentorResourceModule): MentorLearningResource[] {
+  return module.sections
+    .filter((section) => section.fileName?.trim())
+    .sort((a, b) => (a.displayOrder ?? 0) - (b.displayOrder ?? 0))
+    .map((section) => ({
+      id: section.id,
+      title: section.title,
+      description: section.description ?? '',
+      type: 'Module section',
+      moduleTitle: module.title,
+      fileName: section.fileName ?? '',
+      fileSize: formatFileSize(section.fileSize ?? null),
+      externalUrl: '',
+      downloadPath: module.inActiveCohort
+        ? `/emonc/module-sections/${encodeURIComponent(section.id)}/pdf/download`
+        : null,
+      needsActiveCohort: !module.inActiveCohort,
+    }))
 }
 
 export async function getMentorLearningResources(): Promise<MentorLearningResourcesResult> {
@@ -218,6 +256,10 @@ export async function getMentorLearningResources(): Promise<MentorLearningResour
       modules.set(module.id, {
         id: module.id,
         title: module.title,
+        sections: Array.isArray(module.sections) ? module.sections : [],
+        inActiveCohort:
+          cohort.status?.toUpperCase() === 'ACTIVE' ||
+          (modules.get(module.id)?.inActiveCohort ?? false),
       })
     })
 
@@ -247,6 +289,8 @@ export async function getMentorLearningResources(): Promise<MentorLearningResour
   const resourcesById = new Map<string, MentorLearningResource>()
 
   materialResults.forEach((result, index) => {
+    mapSections(moduleList[index]).forEach((section) => resourcesById.set(section.id, section))
+
     if (result.status === 'rejected') {
       warnings.push(
         `Learning materials could not be loaded for module "${moduleList[index].title}".`,
@@ -339,10 +383,6 @@ async function requestFile(path: string): Promise<Blob> {
   return response.blob()
 }
 
-export async function downloadMentorLearningResource(
-  resourceId: string,
-): Promise<Blob> {
-  return requestFile(
-    `/emonc/learning-materials/${encodeURIComponent(resourceId)}/download`,
-  )
+export function downloadMentorLearningResource(downloadPath: string): Promise<Blob> {
+  return requestFile(downloadPath)
 }
