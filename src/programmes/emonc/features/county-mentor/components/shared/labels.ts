@@ -11,3 +11,7 @@ export function formatDate(value: string | null | undefined): string {
     ? 'Not set'
     : new Intl.DateTimeFormat('en-KE', { day: 'numeric', month: 'short', year: 'numeric' }).format(date)
 }
+
+export function personName(person: { firstName?: string; lastName?: string } | null | undefined): string {
+  return `${person?.firstName ?? ''} ${person?.lastName ?? ''}`.trim()
+}
