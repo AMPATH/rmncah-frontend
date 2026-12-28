@@ -149,7 +149,7 @@ describe('ChallengeActions', () => {
     )
 
     fireEvent.click(await screen.findByRole('button', { name: 'Give an action' }))
-    const form = screen.getByRole('form', { name: 'New action' })
+    const form = screen.getByRole('dialog')
     fireEvent.change(within(form).getByLabelText('Title'), { target: { value: 'Restock oxytocin' } })
     fireEvent.change(within(form).getByLabelText('What needs to be done'), { target: { value: 'Order stock.' } })
     fireEvent.change(within(form).getByLabelText('Due date'), { target: { value: '2099-01-10' } })
@@ -231,7 +231,7 @@ describe('FeedbackChallengesReport', () => {
       challengesByStatus: [],
       feedbackByStatus: [{ label: 'SUBMITTED', count: 9 }],
     })
-    render(<FeedbackChallengesReport assignmentId="county-place" />)
+    render(<FeedbackChallengesReport assignmentId="county-place" canExport />)
 
     expect(await screen.findByText('12')).toBeTruthy()
     expect(screen.getByText('Supplies')).toBeTruthy()
