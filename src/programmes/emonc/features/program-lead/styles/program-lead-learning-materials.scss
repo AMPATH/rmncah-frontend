@@ -44,7 +44,7 @@
 
   &__statistics {
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(5, minmax(0, 1fr));
     gap: 16px;
   }
 
@@ -102,6 +102,11 @@
     &--video {
       background: #e9f4f2;
       color: #28766a;
+    }
+
+    &--pdf {
+      background: #fbeeee;
+      color: #a2393f;
     }
   }
 
