@@ -162,13 +162,13 @@ describe('notifications', () => {
     backendRequest.mockResolvedValueOnce({
       data: {
         data: [
-          { id: 'n-1', type: 'FEEDBACK_REVIEWED', title: 'Reviewed', message: 'Has a reply.', isRead: false, createdAt: '2026-12-16T08:00:00Z' },
+          { id: 'n-1', type: 'FEEDBACK_REVIEWED', title: 'Reviewed', message: 'Has a reply.', isRead: false, createdAt: '2026-12-16T08:00:00Z', actionUrl: '/emonc/mentee/feedback' },
         ],
         pagination: { total: 1 },
       },
     })
     expect(await getNotifications(5)).toEqual([
-      { id: 'n-1', kind: 'feedback', title: 'Reviewed', message: 'Has a reply.', read: false, createdAt: '2026-12-16T08:00:00Z' },
+      { id: 'n-1', kind: 'feedback', title: 'Reviewed', message: 'Has a reply.', read: false, createdAt: '2026-12-16T08:00:00Z', actionUrl: '/emonc/mentee/feedback' },
     ])
     expect(backendRequest).toHaveBeenLastCalledWith('/emonc/notifications?page=1&limit=5', undefined)
 
