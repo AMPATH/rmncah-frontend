@@ -17,6 +17,7 @@ import {
 import { useAuth } from '../../../../../app/auth/hooks/useAuth'
 
 import CreateMentorMenteeModal from '../components/accounts/CreateMentorMenteeModal'
+import PendingInvitations from '../components/accounts/PendingInvitations'
 import TransferRequests from '../../../components/workflow/TransferRequests'
 import MenteeHistory from '../../../components/workflow/MenteeHistory'
 
@@ -105,6 +106,7 @@ function MenteesPage({ title }: MenteesPageProps) {
 
   const [reloadKey, setReloadKey] = useState(0)
   const [isCreateOpen, setIsCreateOpen] = useState(false)
+  const [invitationsKey, setInvitationsKey] = useState(0)
   const [showHistory, setShowHistory] = useState(false)
 
   const [search, setSearch] = useState('')
@@ -285,6 +287,11 @@ function MenteesPage({ title }: MenteesPageProps) {
               Add mentee
             </Button>
           </header>
+
+          <PendingInvitations
+            roleCode="MENTEE"
+            reloadKey={invitationsKey}
+          />
 
           <TransferRequests assignmentId={countyAssignmentId} />
 
@@ -769,7 +776,11 @@ function MenteesPage({ title }: MenteesPageProps) {
       <CreateMentorMenteeModal
         open={isCreateOpen}
         roleCode="MENTEE"
-        onClose={() => setIsCreateOpen(false)}
+        onClose={() => {
+          setIsCreateOpen(false)
+          // Also after a failed email: the account exists by then, so it shows as pending.
+          setInvitationsKey((current) => current + 1)
+        }}
         onCreated={handleCreated}
       />
     </div>
