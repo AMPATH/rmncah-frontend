@@ -35,8 +35,9 @@ export function PageHeader({ title, description, loading, onRefresh, action }: P
 }
 
 // What to show while there is nothing to list: no county, an error, or still loading.
-export function PageStatus({ assignmentId, error, hasData }: { assignmentId: string | null; error: string; hasData: boolean }) {
-  if (!assignmentId) {
+export function PageStatus({ assignmentId, error, hasData }: { assignmentId?: string | null; error: string; hasData: boolean }) {
+  // Left out by pages that do not need a county assignment.
+  if (assignmentId === null) {
     return (
       <InlineNotification
         kind="warning"
@@ -87,19 +88,35 @@ export function StatTiles({ label, stats }: { label: string; stats: Stat[] }) {
   )
 }
 
-const statusTags: Record<string, 'blue' | 'cyan' | 'gray' | 'green' | 'red'> = {
+const statusTags: Record<string, 'blue' | 'cyan' | 'gray' | 'green' | 'purple' | 'red'> = {
   ACTIVE: 'green',
   PASSED: 'green',
   COMPLETED: 'blue',
-  IN_PROGRESS: 'cyan',
-  SUBMITTED: 'cyan',
+  RESPONDED: 'green',
+  RESOLVED: 'green',
+  SUBMITTED: 'blue',
+  REPORTED: 'blue',
+  UNDER_REVIEW: 'cyan',
+  ACKNOWLEDGED: 'cyan',
+  IN_PROGRESS: 'purple',
   FAILED: 'red',
   REMOVED: 'red',
   CANCELLED: 'red',
+  REJECTED: 'red',
 }
 
 export function StatusTag({ status }: { status: string }) {
   return <Tag type={statusTags[status] ?? 'gray'} size="sm">{formatLabel(status)}</Tag>
+}
+
+const priorityTags: Record<string, 'blue' | 'gray' | 'magenta' | 'red'> = {
+  MEDIUM: 'blue',
+  HIGH: 'magenta',
+  CRITICAL: 'red',
+}
+
+export function PriorityTag({ priority }: { priority: string }) {
+  return <Tag type={priorityTags[priority] ?? 'gray'} size="sm">{`${formatLabel(priority)} priority`}</Tag>
 }
 
 export function ProgressValue({ name, value }: { name: string; value: number | null }) {
