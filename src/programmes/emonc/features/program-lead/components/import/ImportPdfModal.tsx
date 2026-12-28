@@ -10,7 +10,7 @@ import {
   TextInput,
 } from '@carbon/react'
 
-import { presentationFromPages, sectionCandidates } from '../../services/pdfImport.ts'
+import { presentationFromPages, sectionCandidates, TITLE_MAX_LENGTH } from '../../services/pdfImport.ts'
 import type { ImportedPresentation } from '../../services/pdfImport.ts'
 import { readPdfPages } from '../../services/pdfReader.ts'
 import { MAX_UPLOAD_BYTES, MAX_UPLOAD_MB, PartialImportError, importModule } from '../../services/program-lead-import.service.ts'
@@ -124,6 +124,10 @@ function ImportPdfModal({ open, onClose, onImported }: ImportPdfModalProps) {
       else next.delete(number)
       return next
     })
+  }
+
+  function toggleAllSections(checked: boolean) {
+    setChosenSections(new Set(checked ? candidates.map((slide) => slide.number) : []))
   }
 
   function updateVideo(index: number, change: Partial<VideoRow>) {
@@ -258,17 +262,27 @@ function ImportPdfModal({ open, onClose, onImported }: ImportPdfModalProps) {
             {candidates.length === 0 ? (
               <p className="program-import__hint">No slide titles were found.</p>
             ) : (
-              <div className="program-import__list">
-                {candidates.map((slide) => (
-                  <Checkbox
-                    key={slide.number}
-                    id={`import-section-${slide.number}`}
-                    labelText={`${slide.title} (slide ${slide.number})`}
-                    checked={chosenSections.has(slide.number)}
-                    onChange={(_event, { checked }) => toggleSection(slide.number, checked)}
-                  />
-                ))}
-              </div>
+              <>
+                <Checkbox
+                  id="import-section-all"
+                  labelText={`Select all slides (${chosen.length} of ${candidates.length} selected)`}
+                  checked={chosen.length === candidates.length}
+                  indeterminate={chosen.length > 0 && chosen.length < candidates.length}
+                  disabled={saving}
+                  onChange={(_event, { checked }) => toggleAllSections(checked)}
+                />
+                <div className="program-import__list">
+                  {candidates.map((slide) => (
+                    <Checkbox
+                      key={slide.number}
+                      id={`import-section-${slide.number}`}
+                      labelText={`${slide.title} (slide ${slide.number})`}
+                      checked={chosenSections.has(slide.number)}
+                      onChange={(_event, { checked }) => toggleSection(slide.number, checked)}
+                    />
+                  ))}
+                </div>
+              </>
             )}
             {split?.problem && <p className="program-import__hint program-import__hint--error">{split.problem}</p>}
             {cutting && split && (
@@ -303,6 +317,7 @@ function ImportPdfModal({ open, onClose, onImported }: ImportPdfModalProps) {
                       id={`import-video-title-${index}`}
                       labelText="Video title"
                       value={video.title}
+                      maxLength={TITLE_MAX_LENGTH}
                       disabled={!video.include}
                       onChange={(event) => updateVideo(index, { title: event.target.value })}
                     />
