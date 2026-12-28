@@ -22,7 +22,10 @@ const overviewAnswers: Record<string, unknown> = {
     { id: 'f1', subject: 'Open feedback', status: 'SUBMITTED', category: 'TRAINING', createdAt: '2026-12-01' },
     { id: 'f2', subject: 'Old feedback', status: 'CLOSED', category: 'TRAINING', createdAt: '2026-11-01' },
   ],
-  '/emonc/challenges/actions/created-by-me': [{ status: 'SUBMITTED_FOR_REVIEW' }, { status: 'PENDING' }],
+  '/emonc/challenges/actions/created-by-me': [
+    { status: 'SUBMITTED_FOR_REVIEW', challengeId: 'c1' },
+    { status: 'PENDING', challengeId: 'c1' },
+  ],
 }
 
 function openPage(failing: string[] = []) {
