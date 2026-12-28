@@ -39,7 +39,7 @@ const mentee = (id: string, name: string, percent: number | null): MentorAssigne
             startedAt: null,
             completedAt: null,
             attempts: [
-              { id: `t-${id}`, title: 'Quiz 1', type: 'SECTION_QUIZ', attemptNumber: 1, score: 70, passMark: 80, status: 'FAILED', submittedAt: null },
+              { id: `t-${id}`, assessmentId: 'q1', title: 'Quiz 1', type: 'SECTION_QUIZ', attemptNumber: 1, score: 70, passMark: 80, status: 'FAILED', submittedAt: null },
             ],
           },
         ],
@@ -59,6 +59,7 @@ const names = () =>
 
 beforeAll(() => {
   vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} })
+  Element.prototype.scrollIntoView = () => {}
   window.matchMedia ??= ((query: string) => ({
     matches: false, media: query, addEventListener() {}, removeEventListener() {},
   })) as unknown as typeof window.matchMedia
@@ -124,11 +125,11 @@ describe('LearningPlanPage', () => {
         },
       ],
     })
-    render(<MemoryRouter><LearningPlanPage title="Plans" /></MemoryRouter>)
-    fireEvent.click(await screen.findByRole('button', { name: 'View details' }))
+    render(<MemoryRouter initialEntries={['/emonc/mentor/learning-plan?cohort=c1']}><LearningPlanPage title="Plans" /></MemoryRouter>)
+    expect(await screen.findByRole('heading', { name: 'Cohort A' })).toBeTruthy()
+    expect(screen.getByText('1 of 3')).toBeTruthy()
+    fireEvent.click(screen.getByRole('tab', { name: 'Mentees' }))
     expect(screen.getByRole('link', { name: 'Ana One' }).getAttribute('href')).toBe('/emonc/mentor/mentees?mentee=m1')
     expect(screen.getByText(/1 active mentee has no progress record/)).toBeTruthy()
-    fireEvent.click(screen.getByRole('tab', { name: 'Modules' }))
-    expect(screen.getByText('1 of 3 mentees completed')).toBeTruthy()
   })
 })
