@@ -140,13 +140,17 @@ export async function getCountyTransferRequests(assignmentId: string | null): Pr
 export interface CohortOption {
   id: string
   name: string
+  facilityId: string
   facility: string
+  mentorId: string
   mentor: string
   status: string
 }
 
 interface ApiCohort {
   id: string
+  facilityId?: string
+  mentorId?: string
   name?: string
   status?: string
   facility?: { name?: string } | null
@@ -160,7 +164,9 @@ export async function getOpenCohorts(assignmentId: string | null): Promise<Cohor
     .map((item) => ({
       id: item.id,
       name: text(item.name) || 'Unnamed cohort',
+      facilityId: text(item.facilityId),
       facility: text(item.facility?.name),
+      mentorId: text(item.mentorId),
       mentor: personName(item.mentor),
       status: text(item.status).toUpperCase(),
     }))

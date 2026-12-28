@@ -14,6 +14,14 @@ import {
   getProgramLeadTrainingModules,
 } from './program-lead-training-modules.service.ts'
 
+import {
+  getProgramLeadModuleSections,
+} from './program-lead-module-sections.service.ts'
+
+import type {
+  ProgramLeadModuleSection,
+} from './program-lead-module-sections.service.ts'
+
 import type {
   ProgramLeadTrainingModule,
 } from './program-lead-training-modules.service.ts'
@@ -52,6 +60,8 @@ export interface LearningMaterialPayload {
 export interface ProgramLeadLearningMaterialsData {
   modules: ProgramLeadTrainingModule[]
   materials: ProgramLeadLearningMaterial[]
+  // Sections that have a PDF; null when they could not be loaded.
+  sectionPdfs: ProgramLeadModuleSection[] | null
 }
 
 export interface DownloadedLearningMaterial {
@@ -155,6 +165,20 @@ export async function getProgramLeadLearningMaterialsForModule(
   return getModuleMaterials(moduleId)
 }
 
+async function getSectionPdfs(
+  modules: ProgramLeadTrainingModule[],
+): Promise<ProgramLeadModuleSection[] | null> {
+  try {
+    const sections = await Promise.all(
+      modules.map((module) => getProgramLeadModuleSections(module.id)),
+    )
+
+    return sections.flat().filter((section) => section.pdf)
+  } catch {
+    return null
+  }
+}
+
 /**
  * Retrieves learning materials for all Program Lead training modules.
  */
@@ -163,17 +187,21 @@ export async function getProgramLeadLearningMaterialsData(): Promise<ProgramLead
     includeCounts: false,
   })
 
-  const results = await Promise.all(
-    modules.map(async (module) => ({
-      materials: await getProgramLeadLearningMaterialsForModule(
-        module.id,
-      ),
-    })),
-  )
+  const [results, sectionPdfs] = await Promise.all([
+    Promise.all(
+      modules.map(async (module) => ({
+        materials: await getProgramLeadLearningMaterialsForModule(
+          module.id,
+        ),
+      })),
+    ),
+    getSectionPdfs(modules),
+  ])
 
   return {
     modules,
     materials: results.flatMap((result) => result.materials),
+    sectionPdfs,
   }
 }
 

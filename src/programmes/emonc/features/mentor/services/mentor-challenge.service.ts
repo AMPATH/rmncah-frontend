@@ -1,6 +1,7 @@
 import { backendRequest } from '../../../../../app/auth/services/authApi'
 import type {
-  CreateMentorChallengePayload,
+  MentorActionRecord,
+  MentorChallengeInput,
   MentorChallengeRecord,
 } from '../types/mentor-challenge.types'
 
@@ -24,11 +25,26 @@ export async function getMentorChallenges(): Promise<MentorChallengeRecord[]> {
   return records
 }
 
-export function createMentorChallenge(
-  payload: CreateMentorChallengePayload,
-): Promise<MentorChallengeRecord> {
-  return requestData<MentorChallengeRecord>('/emonc/challenges', {
+export function reportChallenge(input: MentorChallengeInput) {
+  return requestData<MentorChallengeRecord>('/emonc/challenges', { method: 'POST', body: JSON.stringify(input) })
+}
+
+// Only works while nobody has started to review it.
+export function updateChallenge(id: string, input: MentorChallengeInput) {
+  return requestData<MentorChallengeRecord>(`/emonc/challenges/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    body: JSON.stringify(input),
+  })
+}
+
+export function getMyActions() {
+  return requestData<MentorActionRecord[]>('/emonc/challenges/actions/assigned-to-me')
+}
+
+// Hands in an action, so the County Mentor can check it.
+export function handInAction(id: string, completionNotes: string) {
+  return requestData<MentorActionRecord>(`/emonc/challenges/actions/${encodeURIComponent(id)}/submit`, {
     method: 'POST',
-    body: JSON.stringify(payload),
+    body: JSON.stringify({ completionNotes }),
   })
 }

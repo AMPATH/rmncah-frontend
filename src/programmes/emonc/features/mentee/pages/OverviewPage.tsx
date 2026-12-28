@@ -2,7 +2,7 @@ import { Button } from '@carbon/react'
 import { Certificate, Dashboard, Education, Report, Trophy } from '@carbon/icons-react'
 
 import MenteeLoadState from '../components/MenteeLoadState'
-import NotificationIcon from '../components/notifications/NotificationIcon'
+import NotificationIcon from '../../notifications/components/NotificationIcon'
 import { Empty, Kpi, OutOf, PageHeader, Panel, Progress, Status, Bar } from '../components/ui/MenteeUi'
 import {
   assessmentTone,
@@ -16,10 +16,10 @@ import {
 import { useMenteeData } from '../hooks/useMenteeData'
 import { useMenteeFacilities, useMenteePlaceId } from '../hooks/useMenteeFacilities'
 import { getCohortHistory, getMenteeOverview, type MenteeCohort } from '../services/mentee.service.ts'
-import { formatWhen, getNotifications } from '../services/notifications.service.ts'
+import { formatWhen, getNotifications } from '../../notifications/services/notifications.service.ts'
 import { getSupportRequests } from '../services/support.service.ts'
 
-import '../styles/mentee-notifications.scss'
+import '../../notifications/styles/notifications.scss'
 
 interface OverviewPageProps {
   title: string

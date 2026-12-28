@@ -24,10 +24,14 @@ export default function Sidebar({
   mobileOpen,
   onClose,
 }: SidebarProps) {
-  const [collapsed, setCollapsed] = useState<boolean>(false)
+  const [collapsedByUser, setCollapsedByUser] = useState<boolean>(false)
+
+  // The phone menu always shows its wording, even if the sidebar was
+  // collapsed on a wider screen.
+  const collapsed = collapsedByUser && !mobileOpen
 
   function toggleSidebar() {
-    setCollapsed((previous) => !previous)
+    setCollapsedByUser((previous) => !previous)
   }
 
   const roleLabel = navigation.title

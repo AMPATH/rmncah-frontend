@@ -45,7 +45,7 @@ export interface MentorChallengeRecord {
   priority: MentorChallengePriority
   status: MentorChallengeStatus
   reviewedById: string | null
-  reviewedBy: { id: string } | null
+  reviewedBy: { id: string; firstName?: string; lastName?: string } | null
   reviewedAt: string | null
   reviewNotes: string | null
   resolutionSummary: string | null
@@ -54,10 +54,37 @@ export interface MentorChallengeRecord {
   updatedAt: string
 }
 
-export interface CreateMentorChallengePayload {
+export interface MentorChallengeInput {
   facilityId: string
+  // Null when the challenge is not about one cohort or module.
+  cohortId: string | null
+  trainingModuleId: string | null
   category: MentorChallengeCategory
   title: string
   description: string
   priority: MentorChallengePriority
+}
+
+export type MentorActionStatus =
+  | 'PENDING'
+  | 'IN_PROGRESS'
+  | 'SUBMITTED_FOR_REVIEW'
+  | 'NEEDS_REVISION'
+  | 'COMPLETED'
+  | 'CANCELLED'
+
+// Follow-up work the County Mentor gave to this Mentor.
+export interface MentorActionRecord {
+  id: string
+  challengeId: string
+  challenge?: { id: string; title: string } | null
+  title: string
+  description: string
+  expectedOutcome: string | null
+  dueDate: string
+  status: MentorActionStatus
+  completionNotes: string | null
+  reviewNotes: string | null
+  submittedAt: string | null
+  createdBy?: { firstName?: string; lastName?: string } | null
 }

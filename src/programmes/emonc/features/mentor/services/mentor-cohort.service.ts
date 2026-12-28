@@ -3,6 +3,7 @@ import { backendRequest } from '../../../../../app/auth/services/authApi.ts'
 import type { AuthUser } from '../../../../../app/auth/services/authApi.ts'
 
 import type { MentorCohort } from '../types/mentor.types.ts'
+import { averageOf, toPercent } from './progressSummary.ts'
 
 interface ApiCohort {
   id: string
@@ -96,6 +97,48 @@ export async function getMyCohorts(
   return cohorts.map(toMentorCohort)
 }
 
+export interface MyCohort extends MentorCohort {
+  // The average progress of each mentee in the cohort, by mentee id.
+  progressByMentee: Record<string, number | null>
+}
+
+interface ApiProgressRecord {
+  menteeId: string
+  progressPercentage: number | string | null
+  assignment?: { cohort?: { id?: string } | null } | null
+}
+
+const LEFT_COHORT = ['REMOVED', 'TRANSFERRED']
+
+// The Mentor's cohorts with their progress. The averages are worked out from the
+// progress records, because the averages in the backend reports are 100 times too high.
+export async function getMyCohortsWithProgress(assignmentId: string): Promise<MyCohort[]> {
+  const init = { headers: { 'x-organization-assignment-id': assignmentId } }
+  const [cohorts, records] = await Promise.all([
+    requestData<ApiCohort[]>('/emonc/cohorts/mine', init),
+    // The cohorts are still useful when the progress cannot be loaded.
+    requestData<ApiProgressRecord[]>('/emonc/progress/mentor', init).catch(() => []),
+  ])
+
+  return cohorts.map((cohort) => {
+    const members = new Set(
+      (cohort.memberships ?? [])
+        .filter((membership) => !LEFT_COHORT.includes(membership.status.toUpperCase()))
+        .map((membership) => membership.menteeId),
+    )
+    const own = records.filter((record) => record.assignment?.cohort?.id === cohort.id && members.has(record.menteeId))
+    const average = (list: ApiProgressRecord[]) => averageOf(list.map((record) => toPercent(record.progressPercentage)))
+
+    return {
+      ...toMentorCohort(cohort),
+      progress: average(own),
+      progressByMentee: Object.fromEntries(
+        [...members].map((id) => [id, average(own.filter((record) => record.menteeId === id))]),
+      ),
+    }
+  })
+}
+
 // Retrieve mentees belonging to a specific cohort and assignment.
 export function getCohortMentees(
   cohortId: string,
@@ -164,6 +207,19 @@ export function createCohort(
       'x-organization-assignment-id': assignmentId,
     },
     body: JSON.stringify(payload),
+  })
+}
+
+export type CohortChanges = Pick<CreateCohortPayload, 'name' | 'description' | 'startDate' | 'endDate'>
+
+// Change the name, description or dates of a cohort.
+export function updateCohort(cohortId: string, changes: CohortChanges, assignmentId: string) {
+  return requestData<ApiCohort>(`/emonc/cohorts/${encodeURIComponent(cohortId)}`, {
+    method: 'PATCH',
+    headers: {
+      'x-organization-assignment-id': assignmentId,
+    },
+    body: JSON.stringify(changes),
   })
 }
 

@@ -50,6 +50,17 @@ export function tidyTitle(text: string): string {
   return value
 }
 
+// The longest section or video title the backend accepts.
+export const TITLE_MAX_LENGTH = 200
+
+// Cuts a long title at a word, since a slide's largest text can be a paragraph.
+export function shortenTitle(text: string, maxLength = TITLE_MAX_LENGTH): string {
+  if (text.length <= maxLength) return text
+  const cut = text.slice(0, maxLength - 1)
+  const lastSpace = cut.lastIndexOf(' ')
+  return `${(lastSpace > 0 ? cut.slice(0, lastSpace) : cut).trimEnd()}…`
+}
+
 export function isVideoLink(url: string): boolean {
   try {
     return VIDEO_HOSTS.test(new URL(url).hostname)
@@ -98,7 +109,7 @@ function readCover(lines: string[]) {
 export function presentationFromPages(fileName: string, pages: PdfPageContent[]): ImportedPresentation {
   if (pages.length === 0) throw new Error('No pages were found in this PDF.')
 
-  const slides = pages.map((page) => ({ number: page.number, title: tidyTitle(page.title) }))
+  const slides = pages.map((page) => ({ number: page.number, title: shortenTitle(tidyTitle(page.title)) }))
   const videos: ImportedVideo[] = []
   const seen = new Set<string>()
 
@@ -111,7 +122,8 @@ export function presentationFromPages(fileName: string, pages: PdfPageContent[])
       if (!isVideoLink(link.url) || seen.has(link.url)) continue
       seen.add(link.url)
       const title = tidyTitle(labelFor(link.label)) || tidyTitle(labelFor(page.title)) || `Video on slide ${page.number}`
-      videos.push({ url: link.url, title, slideNumber: page.number })
+      // Leaves room for the number added to repeated names.
+      videos.push({ url: link.url, title: shortenTitle(title, TITLE_MAX_LENGTH - 10), slideNumber: page.number })
     }
   }
 

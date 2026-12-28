@@ -50,8 +50,8 @@ vi.mock('../services/transfer.service.ts', async (importOriginal) => ({
   requestMentorTransfer: vi.fn(),
 }))
 
-vi.mock('../services/notifications.service.ts', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../services/notifications.service.ts')>()),
+vi.mock('../../notifications/services/notifications.service.ts', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../notifications/services/notifications.service.ts')>()),
   getNotifications: vi.fn(),
   getUnreadCount: vi.fn(),
   markNotificationRead: vi.fn(),
@@ -81,7 +81,7 @@ vi.mock('../../../../../app/auth/hooks/useAuth', () => ({
 
 import * as service from '../services/mentee.service.ts'
 import * as support from '../services/support.service.ts'
-import * as notes from '../services/notifications.service.ts'
+import * as notes from '../../notifications/services/notifications.service.ts'
 import * as transfers from '../services/transfer.service.ts'
 import * as reports from '../services/report.service.ts'
 import type {
@@ -100,7 +100,7 @@ import FeedbackPage from './FeedbackPage'
 import ResourcesPage from './ResourcesPage'
 import ChallengesPage from './ChallengesPage'
 import ReportPage from './ReportPage'
-import NotificationsBell from '../components/notifications/NotificationsBell'
+import NotificationsBell from '../../notifications/components/NotificationsBell'
 
 const mocked = vi.mocked(service)
 const supportMock = vi.mocked(support)
@@ -991,10 +991,14 @@ describe('Notifications bell', () => {
   it('shows the unread count, marks read and deletes', async () => {
     notesMock.getUnreadCount.mockResolvedValue(2)
     notesMock.getNotifications.mockResolvedValue(list)
-    notesMock.markNotificationRead.mockResolvedValue()
-    notesMock.markAllNotificationsRead.mockResolvedValue()
-    notesMock.deleteNotification.mockResolvedValue()
-    render(<NotificationsBell />)
+    // The bell asks the backend for the count again after each change.
+    notesMock.markNotificationRead.mockImplementation(async () => {
+      notesMock.getUnreadCount.mockResolvedValue(1)
+    })
+    notesMock.deleteNotification.mockImplementation(async () => {
+      notesMock.getUnreadCount.mockResolvedValue(0)
+    })
+    render(<NotificationsBell onNavigate={() => {}} />)
 
     const bell = await screen.findByRole('button', { name: 'Notifications, 2 unread' })
     fireEvent.click(bell)

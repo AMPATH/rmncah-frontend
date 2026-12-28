@@ -307,6 +307,12 @@
 // RECENT MODULES
 
 .recent-modules {
+  min-width: 0;
+  padding: 22px;
+  background: #fff;
+  border: 1px solid #e7ebe8;
+  border-radius: 8px;
+
   &__list {
     display: flex;
     flex-direction: column;
@@ -582,6 +588,10 @@
   }
 
   .program-panel {
+    padding: 17px;
+  }
+
+  .recent-modules {
     padding: 17px;
   }
 

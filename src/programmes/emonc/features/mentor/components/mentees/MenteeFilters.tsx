@@ -1,25 +1,33 @@
-import { Dropdown, Search } from '@carbon/react'
+import { Button, Dropdown, Search } from '@carbon/react'
 
 interface MenteeFiltersProps {
   search: string
   cohort: string
   facility: string
+  status: string
   cohortOptions: string[]
   facilityOptions: string[]
   onSearchChange: (value: string) => void
   onCohortChange: (value: string) => void
   onFacilityChange: (value: string) => void
+  onStatusChange: (value: string) => void
+  onClear: () => void
 }
+
+const statusOptions = ['All statuses', 'Not started', 'In progress', 'Completed']
 
 export default function MenteeFilters({
   search,
   cohort,
   facility,
+  status,
   cohortOptions,
   facilityOptions,
   onSearchChange,
   onCohortChange,
   onFacilityChange,
+  onStatusChange,
+  onClear,
 }: MenteeFiltersProps) {
   const cohorts = [
     { id: 'All cohorts', text: 'All cohorts' },
@@ -73,6 +81,31 @@ export default function MenteeFilters({
           }}
         />
       </div>
+
+      <div className="mentee-filters__dropdown">
+        <Dropdown
+          id="mentee-status-filter"
+          titleText="Progress status"
+          label="All statuses"
+          items={statusOptions}
+          selectedItem={status}
+          onChange={({ selectedItem }) => onStatusChange(selectedItem ?? 'All statuses')}
+        />
+      </div>
+
+      <Button
+        kind="ghost"
+        size="md"
+        onClick={onClear}
+        disabled={
+          search === '' &&
+          cohort === 'All cohorts' &&
+          facility === 'All facilities' &&
+          status === 'All statuses'
+        }
+      >
+        Clear filters
+      </Button>
     </div>
   )
 }

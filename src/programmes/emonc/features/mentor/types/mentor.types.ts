@@ -77,7 +77,7 @@ export type MentorApiLearningSessionType =
   | 'Combined'
 
 export type MentorApiLearningSessionStatus =
-  | 'Scheduled'
+  | 'Planned'
   | 'In Progress'
   | 'Completed'
   | 'Postponed'
@@ -88,6 +88,23 @@ export interface MentorApiLearningPlanModule {
   title: string
   description: string | null
   sectionsCount: number | null
+  // Progress of the cohort's active mentees; null means unavailable.
+  progress: MentorPlanModuleProgress | null
+}
+
+export interface MentorPlanModuleProgress {
+  averageProgress: number | null
+  completedMentees: number
+  trackedMentees: number
+}
+
+export interface MentorPlanMentee {
+  id: string
+  name: string
+  averageProgress: number | null
+  completedModules: number
+  totalModules: number
+  status: MentorProgressStatus | null
 }
 
 export interface MentorApiLearningPlanSession {
@@ -95,8 +112,11 @@ export interface MentorApiLearningPlanSession {
   title: string
   moduleTitle: string
   sessionType: MentorApiLearningSessionType
+  cohortId: string
+  cohortName: string
   scheduledDate: string
   startTime: string
+  endDate: string
   endTime: string
   location: string | null
   status: MentorApiLearningSessionStatus
@@ -115,8 +135,11 @@ export interface MentorApiLearningPlan {
   sessions: MentorApiLearningPlanSession[]
   description: string | null
 
+  // Active mentees with progress records; null when progress is unavailable.
+  mentees: MentorPlanMentee[] | null
+
   /**
-   * Calculated from actual mentee progress records.
+   * Calculated from active mentees' actual progress records.
    * Null or undefined means progress is unavailable, not zero.
    */
   averageMenteeProgress?: number | null
@@ -228,6 +251,38 @@ export interface MentorAssignedMentee {
   email: string
   cohortNames: string[]
   facilityNames: string[]
+  // False when a cohort's progress could not be loaded.
+  progressAvailable: boolean
+  averageProgress: number | null
+  completedModules: number
+  // Null when no modules are assigned or progress is unavailable.
+  status: MentorProgressStatus | null
+  modules: MentorMenteeModule[]
+}
+
+export type MentorProgressStatus = 'Not started' | 'In progress' | 'Completed'
+
+export interface MentorMenteeModule {
+  id: string
+  title: string
+  cohortName: string
+  progressPercentage: number | null
+  status: MentorProgressStatus | null
+  startedAt: string | null
+  completedAt: string | null
+  attempts: MentorMenteeAttempt[]
+}
+
+export interface MentorMenteeAttempt {
+  id: string
+  assessmentId: string
+  title: string
+  type: string | null
+  attemptNumber: number
+  score: number | null
+  passMark: number | null
+  status: string
+  submittedAt: string | null
 }
 
 /**
@@ -239,9 +294,12 @@ export interface MentorAssignedMentee {
  * Uploaded E-books and Slides are retrieved through the authenticated
  * backend download endpoint. Their private file URLs are never exposed.
  *
+ * Module sections are the PDFs the mentees read in a module.
+ *
  * Videos use their external URL.
  */
 export type MentorLearningResourceType =
+  | 'Module section'
   | 'E-book'
   | 'Slides'
   | 'Video'
@@ -255,5 +313,8 @@ export interface MentorLearningResource {
   fileName: string
   fileSize: string
   externalUrl: string
-  canDownload: boolean
+  // The backend path of the file; null when there is nothing to download.
+  downloadPath: string | null
+  // The backend gives out section PDFs only while a cohort with the module is active.
+  needsActiveCohort: boolean
 }

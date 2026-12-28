@@ -83,7 +83,7 @@ export default function AssessmentHistory({
                 <th>Facility</th>
                 <th>Started</th>
                 <th>Status</th>
-                <th>Responses</th>
+                <th>Score</th>
                 <th>Actions</th>
               </tr>
             </thead>

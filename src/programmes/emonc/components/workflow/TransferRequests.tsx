@@ -1,12 +1,17 @@
 import { useCallback, useEffect, useState } from 'react'
+import { Button, InlineNotification, Modal, Select, SelectItem, SkeletonText, Stack, TextArea } from '@carbon/react'
 
 import { getCountyTransferRequests, getOpenCohorts, reviewTransferRequest } from '../../services/workflow.service.ts'
 import type { CohortOption, TransferRequest } from '../../services/workflow.service.ts'
 
-import '../../styles/workflow.scss'
+import '../../features/county-mentor/styles/county-mentor.scss'
 
 interface TransferRequestsProps {
   assignmentId: string | null
+  // Tells the page how many are waiting, for the tab.
+  onCount?: (count: number) => void
+  // Called after a decision, so the page can load its lists again.
+  onReviewed?: () => void
 }
 
 interface Review {
@@ -29,7 +34,7 @@ function label(value: string): string {
 }
 
 // County Mentor / RH: pending requests from mentees to change mentor.
-function TransferRequests({ assignmentId }: TransferRequestsProps) {
+function TransferRequests({ assignmentId, onCount, onReviewed }: TransferRequestsProps) {
   const [requests, setRequests] = useState<TransferRequest[] | null>(null)
   const [cohorts, setCohorts] = useState<CohortOption[]>([])
   const [error, setError] = useState('')
@@ -46,6 +51,7 @@ function TransferRequests({ assignmentId }: TransferRequestsProps) {
   async function load() {
     const [list, open] = await fetchAll()
     setRequests(list)
+    onCount?.(list.length)
     setCohorts(open)
     setError('')
   }
@@ -56,6 +62,7 @@ function TransferRequests({ assignmentId }: TransferRequestsProps) {
       .then(([list, open]) => {
         if (cancelled) return
         setRequests(list)
+        onCount?.(list.length)
         setCohorts(open)
       })
       .catch((err: unknown) => {
@@ -64,7 +71,7 @@ function TransferRequests({ assignmentId }: TransferRequestsProps) {
     return () => {
       cancelled = true
     }
-  }, [fetchAll])
+  }, [fetchAll, onCount])
 
   async function handleReview() {
     if (!review) return
@@ -90,6 +97,7 @@ function TransferRequests({ assignmentId }: TransferRequestsProps) {
           : `The request from ${review.request.menteeName} was turned down.`,
       )
       setReview(null)
+      onReviewed?.()
       await load()
     } catch (err) {
       setReviewError(err instanceof Error ? err.message : 'The review could not be saved.')
@@ -98,114 +106,105 @@ function TransferRequests({ assignmentId }: TransferRequestsProps) {
     }
   }
 
-  const choices = review ? cohorts.filter((cohort) => cohort.id !== review.request.currentCohortId) : []
+  // The backend only accepts a move to another mentor's cohort at the same facility.
+  const current = cohorts.find((cohort) => cohort.id === review?.request.currentCohortId)
+  const choices = cohorts.filter(
+    (cohort) =>
+      current &&
+      cohort.id !== current.id &&
+      cohort.facilityId === current.facilityId &&
+      cohort.mentorId !== current.mentorId,
+  )
+
+  function openReview(request: TransferRequest, decision: Review['decision']) {
+    setReviewError('')
+    setReview({ request, decision, cohortId: '', comments: '' })
+  }
+
+  if (error) {
+    return <InlineNotification kind="error" lowContrast hideCloseButton title="The requests could not be loaded" subtitle={error} />
+  }
+  if (!requests) return <SkeletonText paragraph lineCount={3} />
+
+  const approving = review?.decision === 'APPROVED'
 
   return (
-    <section className="wf-block" aria-labelledby="transfer-requests-heading">
-      <div className="wf-heading">
-        <div>
-          <h3 id="transfer-requests-heading">Mentor change requests</h3>
-          <p>Mentees in your county asking to move to another mentor. Their progress moves with them.</p>
-        </div>
-        <span className="wf-count">{requests?.length ?? 0}</span>
-      </div>
-
+    <section aria-label="Transfer requests">
       {message && (
-        <p className="wf-notice wf-notice--success" role="status">
-          {message}
-        </p>
+        <InlineNotification kind="success" role="status" lowContrast title={message} onCloseButtonClick={() => setMessage('')} />
       )}
 
-      {error ? (
-        <p className="wf-notice wf-notice--error" role="alert">
-          {error}
-        </p>
-      ) : requests === null ? (
-        <p className="wf-state">Loading requests...</p>
-      ) : requests.length === 0 ? (
-        <p className="wf-empty">No requests waiting for review.</p>
+      {requests.length === 0 ? (
+        <p className="county-page__empty">No requests waiting for review.</p>
       ) : (
-        <ul className="wf-list">
-          {requests.map((request) => (
-            <li key={request.id} className="wf-item" aria-label={`Request from ${request.menteeName}`}>
-              <div className="wf-item-head">
+        <>
+          <p className="county-page__intro">These mentees asked to move to another mentor. Their progress moves with them.</p>
+          <ul className="county-page__list">
+            {requests.map((request) => (
+              <li key={request.id} aria-label={`Request from ${request.menteeName}`}>
                 <div>
                   <strong>{request.menteeName}</strong>
-                  <span className="wf-meta">
-                    {[request.currentCohort, request.currentMentor && `Mentor: ${request.currentMentor}`, request.facility].filter(Boolean).join(' · ')}
-                  </span>
+                  <p>
+                    {[request.currentCohort, request.currentMentor && `Mentor: ${request.currentMentor}`, request.facility]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  </p>
+                  <p>
+                    {label(request.reason)}
+                    {request.description && `: ${request.description}`}
+                  </p>
+                  <p>Asked {formatDate(request.createdAt)}</p>
                 </div>
-                <div className="wf-actions">
-                  <button
-                    type="button"
-                    className="wf-button wf-button--primary"
-                    onClick={() => {
-                      setReviewError('')
-                      setReview({ request, decision: 'APPROVED', cohortId: '', comments: '' })
-                    }}
-                  >
-                    Approve
-                  </button>
-                  <button
-                    type="button"
-                    className="wf-button wf-button--danger"
-                    onClick={() => {
-                      setReviewError('')
-                      setReview({ request, decision: 'REJECTED', cohortId: '', comments: '' })
-                    }}
-                  >
-                    Turn down
-                  </button>
+                <div className="county-page__buttons">
+                  <Button size="sm" onClick={() => openReview(request, 'APPROVED')}>Approve</Button>
+                  <Button size="sm" kind="danger--tertiary" onClick={() => openReview(request, 'REJECTED')}>Turn down</Button>
                 </div>
-              </div>
-              <p>
-                <strong>{label(request.reason)}</strong>
-                {request.description && `: ${request.description}`}
-              </p>
-              <span className="wf-meta">Asked {formatDate(request.createdAt)}</span>
-            </li>
-          ))}
-        </ul>
+              </li>
+            ))}
+          </ul>
+        </>
       )}
 
       {review && (
-        <div className="wf-overlay" role="presentation">
-          <div className="wf-dialog" role="dialog" aria-modal="true" aria-labelledby="transfer-review-heading">
-            <h3 id="transfer-review-heading">
-              {review.decision === 'APPROVED' ? 'Approve' : 'Turn down'} request from {review.request.menteeName}
-            </h3>
+        <Modal
+          open
+          size="sm"
+          danger={!approving}
+          modalHeading={`${approving ? 'Approve' : 'Turn down'} the request from ${review.request.menteeName}`}
+          primaryButtonText={saving ? 'Saving...' : approving ? 'Approve and move' : 'Turn down'}
+          secondaryButtonText="Go back"
+          primaryButtonDisabled={saving}
+          onRequestClose={() => setReview(null)}
+          onRequestSubmit={() => void handleReview()}
+        >
+          <Stack gap={5}>
             {reviewError && (
-              <p className="wf-notice wf-notice--error" role="alert">
-                {reviewError}
-              </p>
+              <InlineNotification kind="error" lowContrast hideCloseButton title="Not saved" subtitle={reviewError} />
             )}
-            {review.decision === 'APPROVED' && (
-              <label className="wf-field">
-                Move to cohort
-                <select value={review.cohortId} onChange={(event) => setReview({ ...review, cohortId: event.target.value })}>
-                  <option value="">{choices.length === 0 ? 'No other open cohorts' : 'Choose a cohort'}</option>
-                  {choices.map((cohort) => (
-                    <option key={cohort.id} value={cohort.id}>
-                      {[cohort.name, cohort.mentor, cohort.facility].filter(Boolean).join(' · ')}
-                    </option>
-                  ))}
-                </select>
-              </label>
+            {approving && (
+              <Select
+                id="transfer-cohort"
+                labelText="Move to cohort"
+                helperText="Only cohorts of another mentor at the same facility."
+                value={review.cohortId}
+                onChange={(event) => setReview({ ...review, cohortId: event.target.value })}
+              >
+                <SelectItem value="" text={choices.length === 0 ? 'No other mentor has an open cohort here' : 'Choose a cohort'} />
+                {choices.map((cohort) => (
+                  <SelectItem key={cohort.id} value={cohort.id} text={[cohort.name, cohort.mentor].filter(Boolean).join(' · ')} />
+                ))}
+              </Select>
             )}
-            <label className="wf-field">
-              {review.decision === 'APPROVED' ? 'Comments (optional)' : 'Reason'}
-              <textarea rows={3} maxLength={2000} value={review.comments} onChange={(event) => setReview({ ...review, comments: event.target.value })} />
-            </label>
-            <div className="wf-dialog-actions">
-              <button type="button" className="wf-button" disabled={saving} onClick={() => setReview(null)}>
-                Go back
-              </button>
-              <button type="button" className="wf-button wf-button--primary" disabled={saving} onClick={() => void handleReview()}>
-                {saving ? 'Saving...' : review.decision === 'APPROVED' ? 'Approve and move' : 'Turn down'}
-              </button>
-            </div>
-          </div>
-        </div>
+            <TextArea
+              id="transfer-comments"
+              labelText={approving ? 'Comments (optional)' : 'Reason'}
+              rows={3}
+              maxLength={2000}
+              value={review.comments}
+              onChange={(event) => setReview({ ...review, comments: event.target.value })}
+            />
+          </Stack>
+        </Modal>
       )}
     </section>
   )

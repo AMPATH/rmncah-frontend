@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react'
+import { InlineNotification, Modal, SkeletonText } from '@carbon/react'
 
 import { getMenteeHistory } from '../../services/workflow.service.ts'
 import type { HistoryEntry } from '../../services/workflow.service.ts'
-
-import '../../styles/workflow.scss'
+import { StatusTag } from '../../features/county-mentor/components/shared/PageParts'
 
 interface MenteeHistoryProps {
   menteeId: string
@@ -53,42 +53,30 @@ function MenteeHistory({ menteeId, menteeName, onClose }: MenteeHistoryProps) {
   }, [menteeId])
 
   return (
-    <div className="wf-overlay" role="presentation">
-      <div className="wf-dialog" role="dialog" aria-modal="true" aria-labelledby="mentee-history-heading">
-        <h3 id="mentee-history-heading">Cohort history: {menteeName}</h3>
+    <Modal open passiveModal size="sm" modalLabel="Cohort history" modalHeading={menteeName} onRequestClose={onClose}>
+      {/* The class carries the list styles, also on pages that do not use them. */}
+      <div className="county-page">
         {error ? (
-          <p className="wf-notice wf-notice--error" role="alert">
-            {error}
-          </p>
+          <InlineNotification kind="error" lowContrast hideCloseButton title="The history could not be loaded" subtitle={error} />
         ) : entries === null ? (
-          <p className="wf-state">Loading history...</p>
+          <SkeletonText paragraph lineCount={3} />
         ) : entries.length === 0 ? (
-          <p className="wf-empty">This mentee has not been in any cohort yet.</p>
+          <p>This mentee has not been in any cohort yet.</p>
         ) : (
-          <ul className="wf-list">
+          <ul className="county-page__list">
             {entries.map((entry) => (
-              <li key={entry.id} className="wf-item">
-                <div className="wf-item-head">
-                  <strong>{entry.cohortName}</strong>
-                  <span className={`wf-badge wf-badge--${entry.status.toLowerCase()}`}>
-                    {entry.status.charAt(0) + entry.status.slice(1).toLowerCase()}
-                  </span>
+              <li key={entry.id}>
+                <div>
+                  <strong>{entry.cohortName}</strong> <StatusTag status={entry.status} />
+                  <p>{[entry.facility, entry.mentor && `Mentor: ${entry.mentor}`].filter(Boolean).join(' · ')}</p>
+                  <p>{milestones(entry)}</p>
                 </div>
-                <span className="wf-meta">
-                  {[entry.facility, entry.mentor && `Mentor: ${entry.mentor}`].filter(Boolean).join(' · ')}
-                </span>
-                <p>{milestones(entry)}</p>
               </li>
             ))}
           </ul>
         )}
-        <div className="wf-dialog-actions">
-          <button type="button" className="wf-button wf-button--primary" onClick={onClose}>
-            Close
-          </button>
-        </div>
       </div>
-    </div>
+    </Modal>
   )
 }
 

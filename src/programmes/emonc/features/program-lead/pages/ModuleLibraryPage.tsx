@@ -411,9 +411,11 @@ const ModuleLibraryPage = ({
                     <WarningAlt size={16} />
 
                     <span>
-                      {module.status === 'Draft'
-                        ? 'No sections or learning materials have been added yet.'
-                        : 'This module still needs sections or learning materials.'}
+                      {module.sections.length === 0
+                        ? 'No sections have been added yet.'
+                        : module.sectionsMissingPdf === 1
+                          ? '1 section still needs its PDF.'
+                          : `${module.sectionsMissingPdf} sections still need their PDF.`}
                     </span>
                   </div>
                 )}

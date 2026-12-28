@@ -7,6 +7,8 @@ export interface CountyMentorRecord {
     firstName: string
     lastName: string
     email: string
+    // The account was deactivated, so the backend sends only the id.
+    isDeactivated: boolean
   }
   totalCohorts: number
   activeCohorts: number
@@ -29,11 +31,30 @@ export interface CountyMentorsResponse {
   mentors: CountyMentorRecord[]
 }
 
+type ApiMentor = { id: string } & Partial<CountyMentorRecord['mentor']>
+
+interface ApiCountyMentorsResponse extends Omit<CountyMentorsResponse, 'mentors'> {
+  mentors: (Omit<CountyMentorRecord, 'mentor'> & { mentor: ApiMentor })[]
+}
+
+// The backend leaves out the name and email of a deactivated mentor who still has cohorts.
+function readMentor(mentor: ApiMentor): CountyMentorRecord['mentor'] {
+  const isDeactivated = !mentor.firstName && !mentor.lastName && !mentor.email
+
+  return {
+    id: mentor.id,
+    firstName: isDeactivated ? 'Deactivated' : mentor.firstName ?? '',
+    lastName: isDeactivated ? 'mentor' : mentor.lastName ?? '',
+    email: mentor.email ?? '',
+    isDeactivated,
+  }
+}
+
 export const countyMentorsApi = {
   async getMentors(
     countyAssignmentId: string,
   ): Promise<CountyMentorsResponse> {
-    const response = await backendRequest<CountyMentorsResponse>(
+    const response = await backendRequest<ApiCountyMentorsResponse>(
       '/emonc/reports/county/mentors',
       {
         headers: {
@@ -51,6 +72,12 @@ export const countyMentorsApi = {
       )
     }
 
-    return response.data
+    return {
+      ...response.data,
+      mentors: response.data.mentors.map((record) => ({
+        ...record,
+        mentor: readMentor(record.mentor),
+      })),
+    }
   },
 }

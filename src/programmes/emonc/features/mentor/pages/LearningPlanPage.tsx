@@ -1,207 +1,142 @@
+import { useState } from 'react'
+import { Tab, TabList, TabPanel, TabPanels, Tabs } from '@carbon/react'
+import { useSearchParams } from 'react-router'
 
-import { useEffect, useMemo, useState } from 'react'
-import { Button } from '@carbon/react'
-
-import { useAuth } from '../../../../../app/auth/hooks/useAuth'
-
-import LearningPlanSummary from '../components/learning-plan/LearningPlanSummary'
-import LearningPlanFilters from '../components/learning-plan/LearningPlanFilters'
-import LearningPlanList from '../components/learning-plan/LearningPlanList'
-
-import { findMentorAssignmentId } from '../services/mentor-cohort.service'
+import { RecordLink } from '../../county-mentor/components/shared/DetailParts'
+import { PageHeader, ProgressValue, StatTiles, StatusTag } from '../../county-mentor/components/shared/PageParts'
+import RecordTable from '../../county-mentor/components/shared/RecordTable'
+import { formatDate } from '../../county-mentor/components/shared/labels'
+import LearningPlanDetails from '../components/learning-plan/LearningPlanDetails'
+import SessionSchedule from '../components/learning-plan/SessionSchedule'
+import { byDate, isComing, isLate } from '../components/learning-plan/sessionTimes'
+import MentorPageStatus from '../components/shared/MentorPageStatus'
+import { statusKey } from '../components/shared/mentorLabels'
+import { useMentorData } from '../hooks/useMentorData'
 import { getMentorLearningPlans } from '../services/mentor-learning-plan.service'
-
+import { averageOf } from '../services/progressSummary.ts'
 import type { MentorApiLearningPlan } from '../types/mentor.types'
 
-import '../styles/mentor-learning-plan.scss'
+const nextSession = (plan: MentorApiLearningPlan) => plan.sessions.filter(isComing).sort(byDate)[0]
 
-interface LearningPlanPageProps {
-  title: string
-}
+// What each cohort is learning, and when the training sessions are. Changes are made in My Cohorts.
+function LearningPlanPage({ title }: { title: string }) {
+  const { assignmentId, data, error, loading, reload } = useMentorData(getMentorLearningPlans)
+  // The overview page links here with the cohort to open.
+  const [searchParams] = useSearchParams()
+  const [openId, setOpenId] = useState(searchParams.get('cohort'))
 
-const MISSING_ASSIGNMENT_ERROR =
-  'No active EmONC mentor facility assignment was found for your account. Contact your County RH Mentor to verify your assignment.'
-
-function LearningPlanPage({ title }: LearningPlanPageProps) {
-  const { state } = useAuth()
-
-  const user = state.status === 'signedIn' ? state.user : null
-  const assignmentId = findMentorAssignmentId(user)
-
-  const [plans, setPlans] = useState<MentorApiLearningPlan[]>([])
-  const [searchTerm, setSearchTerm] = useState('')
-  const [selectedCohort, setSelectedCohort] = useState('All cohorts')
-  const [selectedStatus, setSelectedStatus] = useState('All statuses')
-  const [expandedPlanId, setExpandedPlanId] = useState<string | null>(null)
-
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
-  const [warnings, setWarnings] = useState<string[]>([])
-  const [reloadKey, setReloadKey] = useState(0)
-
-  useEffect(() => {
-    let active = true
-
-    if (!assignmentId) {
-      return () => {
-        active = false
-      }
-    }
-
-    getMentorLearningPlans(assignmentId)
-      .then((result) => {
-        if (!active) return
-
-        setPlans(result.plans)
-        setWarnings(result.warnings)
-        setError(null)
-      })
-      .catch((err: unknown) => {
-        if (!active) return
-
-        setError(
-          err instanceof Error
-            ? err.message
-            : 'Unable to load cohort learning plans.',
-        )
-      })
-      .finally(() => {
-        if (active) {
-          setLoading(false)
-        }
-      })
-
-    return () => {
-      active = false
-    }
-  }, [assignmentId, reloadKey])
-
-  const cohortOptions = useMemo(
-    () => [...new Set(plans.map((plan) => plan.cohortName))],
-    [plans],
-  )
-
-  const filteredPlans = useMemo(() => {
-    const normalizedSearch = searchTerm.trim().toLowerCase()
-
-    return plans.filter((plan) => {
-      const matchesSearch =
-        normalizedSearch === '' ||
-        plan.title.toLowerCase().includes(normalizedSearch) ||
-        plan.cohortName.toLowerCase().includes(normalizedSearch) ||
-        (plan.facility ?? '').toLowerCase().includes(normalizedSearch)
-
-      const matchesCohort =
-        selectedCohort === 'All cohorts' ||
-        plan.cohortName === selectedCohort
-
-      const matchesStatus =
-        selectedStatus === 'All statuses' ||
-        plan.status === selectedStatus
-
-      return matchesSearch && matchesCohort && matchesStatus
-    })
-  }, [plans, searchTerm, selectedCohort, selectedStatus])
-
-  const handleClearFilters = () => {
-    setSearchTerm('')
-    setSelectedCohort('All cohorts')
-    setSelectedStatus('All statuses')
-  }
-
-  const handleTogglePlan = (planId: string) => {
-    setExpandedPlanId((currentId) =>
-      currentId === planId ? null : planId,
-    )
-  }
-
-  const handleRetry = () => {
-    setLoading(true)
-    setError(null)
-    setWarnings([])
-    setReloadKey((key) => key + 1)
-  }
-
-  const displayError = assignmentId ? error : MISSING_ASSIGNMENT_ERROR
-  const isLoading = Boolean(assignmentId) && loading
+  const plans = data?.plans ?? []
+  const openPlan = plans.find((plan) => plan.id === openId)
+  const sessions = plans.flatMap((plan) => plan.sessions)
+  const late = sessions.filter(isLate).length
+  const modules = plans.flatMap((plan) => plan.modules)
+  const progress = averageOf(plans.flatMap((plan) => plan.mentees ?? []).map((mentee) => mentee.averageProgress))
 
   return (
-    <main className="mentor-learning-plan">
-      <header className="mentor-learning-plan__header">
-        <div>
-          <h1>{title}</h1>
-          <p>
-            Plan, monitor and manage learning activities across your cohorts.
-          </p>
-        </div>
-      </header>
+    <div className="county-page">
+      {/* The list stays in the page while a plan is open, so its search and filters are kept. */}
+      <div hidden={Boolean(openPlan)}>
+        <PageHeader
+          title={title}
+          description="What each cohort is learning, how far they are, and when the training sessions are."
+          loading={loading}
+          onRefresh={reload}
+        />
+        <MentorPageStatus assignmentId={assignmentId} error={error} hasData={data !== null} warnings={data?.warnings} />
+        {data && (
+          <>
+            <StatTiles
+              label="Learning plan totals"
+              stats={[
+                {
+                  label: 'Active cohorts',
+                  value: plans.filter((plan) => plan.status === 'Active').length,
+                  detail: `Out of ${plans.length} ${plans.length === 1 ? 'cohort' : 'cohorts'}`,
+                },
+                { label: 'Modules', value: new Set(modules.map((module) => module.id)).size, detail: 'Given to your cohorts' },
+                {
+                  label: 'Sessions to come',
+                  value: sessions.filter(isComing).length,
+                  detail: late === 0 ? 'Planned or in progress' : `${late} past ${late === 1 ? 'session needs' : 'sessions need'} a status`,
+                },
+                { label: 'Average progress', value: progress === null ? '–' : `${progress}%`, detail: 'Across your mentees' },
+              ]}
+            />
+            <Tabs>
+              <TabList aria-label="Learning plans">
+                <Tab>Cohort plans</Tab>
+                <Tab>All sessions</Tab>
+              </TabList>
+              <TabPanels>
+                <TabPanel>
+                  <RecordTable
+                    title="Cohort plans"
+                    rows={plans}
+                    rowId={(plan) => plan.id}
+                    searchText={(plan) => `${plan.cohortName} ${plan.modules.map((module) => module.title).join(' ')}`}
+                    filters={[{ key: 'status', all: 'All statuses', value: (plan) => plan.status ?? '' }]}
+                    empty="No cohorts yet. Create one in My Cohorts to plan its learning."
+                    columns={[
+                      {
+                        key: 'cohort',
+                        header: 'Cohort',
+                        value: (plan) => plan.cohortName,
+                        cell: (plan) => (
+                          <div className="county-table__name">
+                            <RecordLink onClick={() => setOpenId(plan.id)}>{plan.cohortName}</RecordLink>
+                            {plan.facility && <span>{plan.facility}</span>}
+                          </div>
+                        ),
+                      },
+                      {
+                        key: 'modules',
+                        header: 'Modules',
+                        value: (plan) => plan.modules.length,
+                        cell: (plan) => (plan.modulesAvailable ? plan.modules.length : 'Not loaded'),
+                      },
+                      {
+                        key: 'next',
+                        header: 'Next session',
+                        value: (plan) => nextSession(plan)?.scheduledDate ?? null,
+                        cell: (plan) => {
+                          const session = nextSession(plan)
+                          return session ? (
+                            <div className="county-table__name">
+                              {formatDate(session.scheduledDate)}
+                              <span>{session.title}</span>
+                            </div>
+                          ) : (
+                            <span className="county-page__muted">None planned</span>
+                          )
+                        },
+                      },
+                      {
+                        key: 'progress',
+                        header: 'Average progress',
+                        value: (plan) => plan.averageMenteeProgress ?? null,
+                        cell: (plan) => <ProgressValue name={plan.cohortName} value={plan.averageMenteeProgress ?? null} />,
+                      },
+                      {
+                        key: 'status',
+                        header: 'Status',
+                        onPhone: true,
+                        value: (plan) => plan.status,
+                        cell: (plan) => <StatusTag status={statusKey(plan.status)} />,
+                      },
+                    ]}
+                  />
+                </TabPanel>
+                <TabPanel>
+                  <SessionSchedule sessions={sessions} withCohort />
+                </TabPanel>
+              </TabPanels>
+            </Tabs>
+          </>
+        )}
+      </div>
 
-      {isLoading && (
-        <div className="learning-plan-state" role="status">
-          Loading cohort learning plans…
-        </div>
-      )}
-
-      {!isLoading && displayError && (
-        <div
-          className="learning-plan-state learning-plan-state--error"
-          role="alert"
-        >
-          <div>
-            <strong>Unable to load learning plans</strong>
-            <p>{displayError}</p>
-          </div>
-
-          {assignmentId && (
-            <Button
-              kind="secondary"
-              size="sm"
-              onClick={handleRetry}
-            >
-              Try again
-            </Button>
-          )}
-        </div>
-      )}
-
-      {!isLoading && !displayError && (
-        <>
-          {warnings.length > 0 && (
-            <div
-              className="learning-plan-state learning-plan-state--warning"
-              role="status"
-            >
-              <strong>Some information is unavailable</strong>
-              <ul>
-                {warnings.map((warning) => (
-                  <li key={warning}>{warning}</li>
-                ))}
-              </ul>
-            </div>
-          )}
-
-          <LearningPlanSummary plans={plans} />
-
-          <LearningPlanFilters
-            searchTerm={searchTerm}
-            selectedCohort={selectedCohort}
-            selectedStatus={selectedStatus}
-            cohortOptions={cohortOptions}
-            onSearchChange={setSearchTerm}
-            onCohortChange={setSelectedCohort}
-            onStatusChange={setSelectedStatus}
-            onClear={handleClearFilters}
-          />
-
-          <LearningPlanList
-            plans={filteredPlans}
-            totalPlans={plans.length}
-            expandedPlanId={expandedPlanId}
-            onTogglePlan={handleTogglePlan}
-          />
-        </>
-      )}
-    </main>
+      {openPlan && <LearningPlanDetails key={openPlan.id} plan={openPlan} rootTitle={title} onBack={() => setOpenId(null)} />}
+    </div>
   )
 }
 

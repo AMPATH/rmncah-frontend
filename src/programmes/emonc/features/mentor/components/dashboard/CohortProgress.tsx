@@ -1,102 +1,71 @@
+import { Tag } from '@carbon/react'
+import { Link } from 'react-router'
 
 import type { MentorDashboardCohort } from '../../services/mentor-dashboard.service.ts'
+import { ProgressCell } from '../progress/ProgressCell'
+import DashboardPanel from './DashboardPanel'
 
-interface CohortProgressProps {
-  cohorts: MentorDashboardCohort[]
+const SHOWN = 5
+
+function statusTagType(status: string) {
+  if (status === 'Active') return 'blue'
+  if (status === 'Completed') return 'green'
+  if (status === 'Cancelled') return 'red'
+  return 'gray'
 }
 
-function CohortProgress({ cohorts }: CohortProgressProps) {
+function CohortProgress({ cohorts }: { cohorts: MentorDashboardCohort[] }) {
   return (
-    <section className="mentor-panel mentor-cohort-progress">
-      <div className="mentor-panel__heading">
-        <div>
-          <h2>My cohorts</h2>
-          <p>All mentorship cohorts assigned to you.</p>
-        </div>
-
-        <span className="mentor-panel__count">
-          {cohorts.length} {cohorts.length === 1 ? 'cohort' : 'cohorts'}
-        </span>
-      </div>
-
+    <DashboardPanel
+      title="My cohorts"
+      description="Average progress of the active mentees in each cohort."
+      count={`${cohorts.length} ${cohorts.length === 1 ? 'cohort' : 'cohorts'}`}
+      viewAll={
+        cohorts.length > SHOWN
+          ? { label: `View all ${cohorts.length} cohorts`, to: '/emonc/mentor/cohorts' }
+          : null
+      }
+    >
       {cohorts.length === 0 ? (
-        <div className="mentor-empty">
-          No mentorship cohorts have been assigned to you yet.
-        </div>
+        <p className="mentor-empty">You have no cohorts yet. Create one from My Cohorts.</p>
       ) : (
-        <div className="mentor-cohort-list">
-          {cohorts.map((cohort) => {
-            const statusClass = cohort.status.trim().toLowerCase()
-
-            return (
-              <article className="mentor-cohort" key={cohort.id}>
-                <div className="mentor-cohort__top">
-                  <div>
-                    <h3>{cohort.name}</h3>
-                    <span>
-                      {cohort.facility ?? 'Facility not available'}
-                    </span>
-                  </div>
-
-                  <div className="mentor-cohort__status-group">
-                    <span
-                      className={`mentor-cohort__status mentor-cohort__status--${statusClass}`}
-                    >
-                      {cohort.status}
-                    </span>
-
-                    <strong>
-                      {cohort.progress === null
-                        ? '—'
-                        : `${cohort.progress}%`}
-                    </strong>
-                  </div>
-                </div>
-
-                {cohort.progress !== null && (
-                  <div
-                    className="mentor-progress"
-                    role="progressbar"
-                    aria-label={`${cohort.name} learning progress`}
-                    aria-valuemin={0}
-                    aria-valuemax={100}
-                    aria-valuenow={cohort.progress}
+        <ul className="mentor-list">
+          {cohorts.slice(0, SHOWN).map((cohort) => (
+            <li className="mentor-cohort" key={cohort.id}>
+              <div className="mentor-list__top">
+                <div>
+                  <Link
+                    className="cds--link"
+                    to={`/emonc/mentor/learning-plan?cohort=${encodeURIComponent(cohort.id)}`}
                   >
-                    <div
-                      className="mentor-progress__fill"
-                      style={{
-                        width: `${Math.min(
-                          100,
-                          Math.max(0, cohort.progress),
-                        )}%`,
-                      }}
-                    />
-                  </div>
-                )}
-
-                <div className="mentor-cohort__summary">
-                  <span>
-                    <strong>{cohort.completedCount ?? '—'}</strong>{' '}
-                    mentees with completed learning
-                  </span>
-
-                  <span>
-                    <strong>{cohort.inProgressCount ?? '—'}</strong>{' '}
-                    mentees with learning in progress
-                  </span>
+                    {cohort.name}
+                  </Link>
+                  <p>
+                    {cohort.facility ?? 'Facility unavailable'}
+                    {cohort.menteesCount !== null &&
+                      ` · ${cohort.menteesCount} active ${cohort.menteesCount === 1 ? 'mentee' : 'mentees'}`}
+                  </p>
                 </div>
-
-                <div className="mentor-cohort__footer">
-                  {cohort.menteesCount === null
-                    ? 'Mentee count unavailable'
-                    : `${cohort.menteesCount} active mentees`}
-                </div>
-              </article>
-            )
-          })}
-        </div>
+                <Tag type={statusTagType(cohort.status)} size="sm">
+                  {cohort.status}
+                </Tag>
+              </div>
+              <ProgressCell
+                value={cohort.progress}
+                label={`Average progress in ${cohort.name}`}
+                emptyText={cohort.progressAvailable ? 'No progress recorded yet' : 'Progress unavailable'}
+              />
+              {cohort.progress !== null && (
+                <p>
+                  {cohort.completedCount} completed · {cohort.inProgressCount} in progress ·{' '}
+                  {cohort.notStartedCount} not started
+                </p>
+              )}
+            </li>
+          ))}
+        </ul>
       )}
-    </section>
+    </DashboardPanel>
   )
 }
 

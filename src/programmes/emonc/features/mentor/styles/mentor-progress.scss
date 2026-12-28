@@ -1,0 +1,29 @@
+.emonc-app {
+  .mentee-progress-value {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 140px;
+
+    .cds--progress-bar {
+      flex: 1;
+      min-width: 80px;
+    }
+
+    .cds--progress-bar__bar {
+      color: #0e6251;
+    }
+
+    strong {
+      color: #161616;
+      font-size: 13px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+    }
+
+    &__empty {
+      color: #6f6f6f;
+      font-size: 13px;
+    }
+  }
+}

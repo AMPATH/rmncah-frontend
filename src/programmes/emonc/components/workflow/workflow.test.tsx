@@ -35,6 +35,9 @@ import FeedbackChallengesReport from './FeedbackChallengesReport'
 
 const mocked = vi.mocked(service)
 
+// Carbon's dialog uses this, which the test browser does not have.
+vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} })
+
 afterEach(() => {
   cleanup()
   vi.clearAllMocks()
@@ -83,8 +86,11 @@ describe('TransferRequests', () => {
   it('approves a request by moving the mentee to another open cohort', async () => {
     mocked.getCountyTransferRequests.mockResolvedValueOnce([request]).mockResolvedValueOnce([])
     mocked.getOpenCohorts.mockResolvedValue([
-      { id: 'cohort-1', name: 'Test Cohort A', facility: '', mentor: '', status: 'ACTIVE' },
-      { id: 'cohort-2', name: 'Test Cohort B', facility: '', mentor: 'Other Mentor', status: 'ACTIVE' },
+      { id: 'cohort-1', name: 'Test Cohort A', facilityId: 'f1', facility: '', mentorId: 'm1', mentor: '', status: 'ACTIVE' },
+      { id: 'cohort-2', name: 'Test Cohort B', facilityId: 'f1', facility: '', mentorId: 'm2', mentor: 'Other Mentor', status: 'ACTIVE' },
+      // The backend refuses these two: the same mentor, and another facility.
+      { id: 'cohort-3', name: 'Test Cohort C', facilityId: 'f1', facility: '', mentorId: 'm1', mentor: '', status: 'ACTIVE' },
+      { id: 'cohort-4', name: 'Test Cohort D', facilityId: 'f2', facility: '', mentorId: 'm3', mentor: '', status: 'ACTIVE' },
     ])
     mocked.reviewTransferRequest.mockResolvedValue(undefined)
     render(<TransferRequests assignmentId="county-place" />)
@@ -143,7 +149,7 @@ describe('ChallengeActions', () => {
     )
 
     fireEvent.click(await screen.findByRole('button', { name: 'Give an action' }))
-    const form = screen.getByRole('form', { name: 'New action' })
+    const form = screen.getByRole('dialog')
     fireEvent.change(within(form).getByLabelText('Title'), { target: { value: 'Restock oxytocin' } })
     fireEvent.change(within(form).getByLabelText('What needs to be done'), { target: { value: 'Order stock.' } })
     fireEvent.change(within(form).getByLabelText('Due date'), { target: { value: '2099-01-10' } })
@@ -225,7 +231,7 @@ describe('FeedbackChallengesReport', () => {
       challengesByStatus: [],
       feedbackByStatus: [{ label: 'SUBMITTED', count: 9 }],
     })
-    render(<FeedbackChallengesReport assignmentId="county-place" />)
+    render(<FeedbackChallengesReport assignmentId="county-place" canExport />)
 
     expect(await screen.findByText('12')).toBeTruthy()
     expect(screen.getByText('Supplies')).toBeTruthy()

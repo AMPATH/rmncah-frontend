@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useState } from 'react'
-import type { FormEvent } from 'react'
+import { Button, InlineNotification, Modal, Select, SelectItem, SkeletonText, Stack, Tag, TextArea, TextInput } from '@carbon/react'
 
 import { createChallengeAction, getChallengeActions, reviewChallengeAction } from '../../services/workflow.service.ts'
 import type { ChallengeAction } from '../../services/workflow.service.ts'
 
-import '../../styles/workflow.scss'
+import '../../features/county-mentor/styles/county-mentor.scss'
 
 export interface ActionAssignee {
   id: string
@@ -17,6 +17,15 @@ interface ChallengeActionsProps {
   assignees: ActionAssignee[]
   assignmentId: string | null
   canAdd: boolean
+  // Called after an action is accepted or sent back.
+  onReviewed?: () => void
+}
+
+const STATUS_TAG: Record<string, 'blue' | 'gray' | 'green' | 'purple' | 'red'> = {
+  IN_PROGRESS: 'purple',
+  SUBMITTED_FOR_REVIEW: 'red',
+  NEEDS_REVISION: 'blue',
+  COMPLETED: 'green',
 }
 
 const STATUS_LABEL: Record<string, string> = {
@@ -41,7 +50,7 @@ function formatDate(value: string): string {
 }
 
 // County Mentor / RH: follow-up actions on a challenge, given to someone and then reviewed.
-function ChallengeActions({ challengeId, assignees, assignmentId, canAdd }: ChallengeActionsProps) {
+function ChallengeActions({ challengeId, assignees, assignmentId, canAdd, onReviewed }: ChallengeActionsProps) {
   const [actions, setActions] = useState<ChallengeAction[] | null>(null)
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
@@ -70,8 +79,11 @@ function ChallengeActions({ challengeId, assignees, assignmentId, canAdd }: Chal
     }
   }, [challengeId, assignmentId])
 
-  async function handleAdd(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
+  async function handleAdd() {
+    if (!form.title.trim() || !form.description.trim() || !form.dueDate) {
+      setFormError('Fill in the title, what needs to be done and the due date.')
+      return
+    }
     if (form.dueDate < today()) {
       setFormError('The due date cannot be in the past.')
       return
@@ -103,6 +115,7 @@ function ChallengeActions({ challengeId, assignees, assignmentId, canAdd }: Chal
       await reviewChallengeAction(reviewing.action.id, reviewing.status, reviewing.notes, assignmentId)
       setMessage(reviewing.status === 'COMPLETED' ? 'Action marked as completed.' : 'Action sent back for more work.')
       setReviewing(null)
+      onReviewed?.()
       await load()
     } catch (err) {
       setFormError(err instanceof Error ? err.message : 'The review could not be saved.')
@@ -111,133 +124,75 @@ function ChallengeActions({ challengeId, assignees, assignmentId, canAdd }: Chal
     }
   }
 
+  function openReview(action: ChallengeAction, status: 'COMPLETED' | 'NEEDS_REVISION') {
+    setFormError('')
+    setReviewing({ action, status, notes: '' })
+  }
+
+  const accepting = reviewing?.status === 'COMPLETED'
+  const errorNotice = formError && (
+    <InlineNotification kind="error" lowContrast hideCloseButton title="Not saved" subtitle={formError} />
+  )
+
   return (
-    <section className="wf-block" aria-labelledby={`challenge-actions-${challengeId}`}>
-      <div className="wf-heading">
+    <section className="county-page__section" aria-label="Follow-up actions">
+      <div className="county-page__section-header">
         <div>
-          <h3 id={`challenge-actions-${challengeId}`}>Follow-up actions</h3>
-          <p>Tasks given to resolve this challenge. Review each one when it is handed in.</p>
+          <h2>Follow-up actions</h2>
+          <p className="county-page__muted">Tasks to resolve this challenge. Check each one when it is handed in.</p>
         </div>
-        {canAdd && assignees.length > 0 && !adding && (
-          <button
-            type="button"
-            className="wf-button wf-button--primary"
+        {canAdd && assignees.length > 0 && (
+          <Button
+            kind="tertiary"
+            size="md"
             onClick={() => {
               setFormError('')
               setAdding(true)
             }}
           >
             Give an action
-          </button>
+          </Button>
         )}
       </div>
 
       {message && (
-        <p className="wf-notice wf-notice--success" role="status">
-          {message}
-        </p>
-      )}
-
-      {adding && (
-        <form className="wf-item" onSubmit={handleAdd} aria-label="New action">
-          {formError && (
-            <p className="wf-notice wf-notice--error" role="alert">
-              {formError}
-            </p>
-          )}
-          <div className="wf-grid">
-            <label>
-              Give to
-              <select value={form.assignedToId} onChange={(event) => setForm({ ...form, assignedToId: event.target.value })} required>
-                {assignees.map((person) => (
-                  <option key={person.id} value={person.id}>
-                    {person.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              Due date
-              <input type="date" min={today()} value={form.dueDate} required onChange={(event) => setForm({ ...form, dueDate: event.target.value })} />
-            </label>
-            <label className="wf-full">
-              Title
-              <input maxLength={200} value={form.title} required onChange={(event) => setForm({ ...form, title: event.target.value })} />
-            </label>
-            <label className="wf-full">
-              What needs to be done
-              <textarea rows={3} value={form.description} required onChange={(event) => setForm({ ...form, description: event.target.value })} />
-            </label>
-            <label className="wf-full">
-              Expected outcome (optional)
-              <textarea rows={2} value={form.expectedOutcome} onChange={(event) => setForm({ ...form, expectedOutcome: event.target.value })} />
-            </label>
-          </div>
-          <div className="wf-dialog-actions">
-            <button type="button" className="wf-button" disabled={saving} onClick={() => setAdding(false)}>
-              Cancel
-            </button>
-            <button type="submit" className="wf-button wf-button--primary" disabled={saving}>
-              {saving ? 'Saving...' : 'Give action'}
-            </button>
-          </div>
-        </form>
+        <InlineNotification kind="success" role="status" lowContrast title={message} onCloseButtonClick={() => setMessage('')} />
       )}
 
       {error ? (
-        <p className="wf-notice wf-notice--error" role="alert">
-          {error}
-        </p>
+        <InlineNotification kind="error" lowContrast hideCloseButton title="The actions could not be loaded" subtitle={error} />
       ) : actions === null ? (
-        <p className="wf-state">Loading actions...</p>
+        <SkeletonText paragraph lineCount={3} />
       ) : actions.length === 0 ? (
-        <p className="wf-empty">No actions given yet.</p>
+        <p className="county-page__empty">No actions given yet.</p>
       ) : (
-        <ul className="wf-list">
+        <ul className="county-page__list">
           {actions.map((action) => (
-            <li key={action.id} className="wf-item" aria-label={action.title}>
-              <div className="wf-item-head">
-                <div>
-                  <strong>{action.title}</strong>
-                  <span className="wf-meta">
-                    {[action.assignedTo && `For ${action.assignedTo}`, action.dueDate && `due ${formatDate(action.dueDate)}`].filter(Boolean).join(', ')}
-                  </span>
-                </div>
-                <span className={`wf-badge wf-badge--${action.status.toLowerCase()}`}>{STATUS_LABEL[action.status] ?? action.status}</span>
+            <li key={action.id} aria-label={action.title}>
+              <div>
+                <strong>{action.title}</strong>{' '}
+                <Tag type={STATUS_TAG[action.status] ?? 'gray'} size="sm">{STATUS_LABEL[action.status] ?? action.status}</Tag>
+                <p>
+                  {[action.assignedTo && `For ${action.assignedTo}`, action.dueDate && `due ${formatDate(action.dueDate)}`]
+                    .filter(Boolean)
+                    .join(', ')}
+                </p>
+                <p>{action.description}</p>
+                {action.submissionNotes && (
+                  <p>
+                    <strong>Handed in:</strong> <span>{action.submissionNotes}</span>
+                  </p>
+                )}
+                {action.reviewNotes && (
+                  <p>
+                    <strong>Your notes:</strong> <span>{action.reviewNotes}</span>
+                  </p>
+                )}
               </div>
-              <p>{action.description}</p>
-              {action.submissionNotes && (
-                <p>
-                  <strong>Handed in:</strong> {action.submissionNotes}
-                </p>
-              )}
-              {action.reviewNotes && (
-                <p>
-                  <strong>Your notes:</strong> {action.reviewNotes}
-                </p>
-              )}
               {action.status === 'SUBMITTED_FOR_REVIEW' && (
-                <div className="wf-actions" style={{ marginTop: 10 }}>
-                  <button
-                    type="button"
-                    className="wf-button wf-button--primary"
-                    onClick={() => {
-                      setFormError('')
-                      setReviewing({ action, status: 'COMPLETED', notes: '' })
-                    }}
-                  >
-                    Accept
-                  </button>
-                  <button
-                    type="button"
-                    className="wf-button wf-button--danger"
-                    onClick={() => {
-                      setFormError('')
-                      setReviewing({ action, status: 'NEEDS_REVISION', notes: '' })
-                    }}
-                  >
-                    Send back
-                  </button>
+                <div className="county-page__buttons">
+                  <Button size="sm" onClick={() => openReview(action, 'COMPLETED')}>Accept</Button>
+                  <Button size="sm" kind="danger--tertiary" onClick={() => openReview(action, 'NEEDS_REVISION')}>Send back</Button>
                 </div>
               )}
             </li>
@@ -245,31 +200,83 @@ function ChallengeActions({ challengeId, assignees, assignmentId, canAdd }: Chal
         </ul>
       )}
 
+      {adding && (
+        <Modal
+          open
+          size="sm"
+          modalHeading="Give an action"
+          primaryButtonText={saving ? 'Saving...' : 'Give action'}
+          secondaryButtonText="Cancel"
+          primaryButtonDisabled={saving}
+          onRequestClose={() => setAdding(false)}
+          onRequestSubmit={() => void handleAdd()}
+        >
+          <Stack gap={5}>
+            {errorNotice}
+            <Select
+              id="action-assignee"
+              labelText="Give to"
+              value={form.assignedToId}
+              onChange={(event) => setForm({ ...form, assignedToId: event.target.value })}
+            >
+              {assignees.map((person) => <SelectItem key={person.id} value={person.id} text={person.name} />)}
+            </Select>
+            <TextInput
+              id="action-title"
+              labelText="Title"
+              maxLength={200}
+              value={form.title}
+              onChange={(event) => setForm({ ...form, title: event.target.value })}
+            />
+            <TextArea
+              id="action-description"
+              labelText="What needs to be done"
+              rows={3}
+              value={form.description}
+              onChange={(event) => setForm({ ...form, description: event.target.value })}
+            />
+            <TextArea
+              id="action-outcome"
+              labelText="Expected outcome (optional)"
+              rows={2}
+              value={form.expectedOutcome}
+              onChange={(event) => setForm({ ...form, expectedOutcome: event.target.value })}
+            />
+            <TextInput
+              id="action-due"
+              type="date"
+              labelText="Due date"
+              min={today()}
+              value={form.dueDate}
+              onChange={(event) => setForm({ ...form, dueDate: event.target.value })}
+            />
+          </Stack>
+        </Modal>
+      )}
+
       {reviewing && (
-        <div className="wf-overlay" role="presentation">
-          <div className="wf-dialog" role="dialog" aria-modal="true" aria-labelledby="action-review-heading">
-            <h3 id="action-review-heading">
-              {reviewing.status === 'COMPLETED' ? 'Accept' : 'Send back'} "{reviewing.action.title}"
-            </h3>
-            {formError && (
-              <p className="wf-notice wf-notice--error" role="alert">
-                {formError}
-              </p>
-            )}
-            <label className="wf-field">
-              {reviewing.status === 'COMPLETED' ? 'Notes (optional)' : 'What still needs to be done'}
-              <textarea rows={3} value={reviewing.notes} onChange={(event) => setReviewing({ ...reviewing, notes: event.target.value })} />
-            </label>
-            <div className="wf-dialog-actions">
-              <button type="button" className="wf-button" disabled={saving} onClick={() => setReviewing(null)}>
-                Go back
-              </button>
-              <button type="button" className="wf-button wf-button--primary" disabled={saving} onClick={() => void handleReview()}>
-                {saving ? 'Saving...' : reviewing.status === 'COMPLETED' ? 'Accept action' : 'Send back'}
-              </button>
-            </div>
-          </div>
-        </div>
+        <Modal
+          open
+          size="sm"
+          danger={!accepting}
+          modalHeading={`${accepting ? 'Accept' : 'Send back'} "${reviewing.action.title}"`}
+          primaryButtonText={saving ? 'Saving...' : accepting ? 'Accept action' : 'Send back'}
+          secondaryButtonText="Go back"
+          primaryButtonDisabled={saving}
+          onRequestClose={() => setReviewing(null)}
+          onRequestSubmit={() => void handleReview()}
+        >
+          <Stack gap={5}>
+            {errorNotice}
+            <TextArea
+              id="action-review-notes"
+              labelText={accepting ? 'Notes (optional)' : 'What still needs to be done'}
+              rows={3}
+              value={reviewing.notes}
+              onChange={(event) => setReviewing({ ...reviewing, notes: event.target.value })}
+            />
+          </Stack>
+        </Modal>
       )}
     </section>
   )

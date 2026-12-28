@@ -1,6 +1,8 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Button } from "@carbon/react";
+import { useBlocker } from "react-router";
+import { Button, InlineNotification, Modal, Tag, Tile } from "@carbon/react";
+import { ArrowRight } from "@carbon/icons-react";
 
 import { useAuth } from "../../../../../app/auth/hooks/useAuth";
 
@@ -20,6 +22,17 @@ import {
   submitBackendAssessment,
 } from "../data/assessment-backend.client";
 
+import {
+  describeBackendIssue,
+  findIncompleteAnswers,
+  hasValue,
+} from "../data/assessment-gaps";
+import type {
+  AnswersBySection,
+  IncompleteAnswer,
+  IncompleteSection,
+} from "../data/assessment-gaps";
+
 import type {
   BackendAssessmentResponse,
   BackendAssessmentSection,
@@ -34,15 +47,7 @@ interface FacilityAssessmentsPageProps {
   title: string;
 }
 
-type AnswersBySection = Record<string, Record<string, unknown>>;
 type AssessmentWorkspaceView = "assessment" | "findings";
-
-interface SubmissionIssue {
-  sectionId: string;
-  sectionTitle: string;
-  unansweredRequiredQuestions: string[];
-  validationErrors: string[];
-}
 
 type AutosaveStatus = "idle" | "pending" | "saving" | "saved" | "error";
 
@@ -108,42 +113,33 @@ function getKenyaTimeInputValue(value: string | Date): string {
   return `${hour}:${minute}`;
 }
 
-function getSubmissionIssues(error: unknown): SubmissionIssue[] {
-  if (!error || typeof error !== "object") return [];
+/**
+ * Waits longer after each failed save: 5 seconds, then 10, 20, up to a minute.
+ */
+function getAutosaveDelay(failures: number): number {
+  return failures === 0 ? 900 : Math.min(60_000, 5_000 * 2 ** (failures - 1));
+}
 
-  const responseBody = (error as { responseBody?: unknown }).responseBody;
+/**
+ * Reads the problems the backend found when it refused a submission.
+ */
+function getSubmissionIssues(
+  error: unknown,
+  sections: BackendAssessmentSection[],
+): IncompleteSection[] {
+  const body = (error as { responseBody?: unknown } | null)?.responseBody;
+  const incomplete = (body as { incompleteSections?: unknown } | null)
+    ?.incompleteSections;
 
-  if (!responseBody || typeof responseBody !== "object") return [];
+  if (!Array.isArray(incomplete)) return [];
 
-  const incompleteSections = (
-    responseBody as {
-      incompleteSections?: unknown;
-    }
-  ).incompleteSections;
-
-  if (!Array.isArray(incompleteSections)) return [];
-
-  return incompleteSections
-    .filter(
-      (section): section is Record<string, unknown> =>
-        Boolean(section) && typeof section === "object",
-    )
-    .map((section) => ({
-      sectionId: String(section.sectionId ?? ""),
-      sectionTitle: String(section.sectionTitle ?? "Assessment section"),
-      unansweredRequiredQuestions: Array.isArray(
-        section.unansweredRequiredQuestions,
-      )
-        ? section.unansweredRequiredQuestions.map(String)
-        : [],
-      validationErrors: Array.isArray(section.validationErrors)
-        ? section.validationErrors.map((item) =>
-            typeof item === "string"
-              ? item
-              : String(item ?? "An answer is invalid."),
-          )
-        : [],
-    }));
+  return incomplete.map((section: Record<string, unknown>) => ({
+    sectionId: String(section.sectionId ?? ""),
+    sectionTitle: String(section.sectionTitle ?? "Assessment section"),
+    items: [section.unansweredRequiredQuestions, section.validationErrors]
+      .flatMap((list) => (Array.isArray(list) ? list : []))
+      .map((issue) => describeBackendIssue(String(issue), sections)),
+  }));
 }
 
 function formatDate(value?: string | null): string {
@@ -159,22 +155,6 @@ function formatDate(value?: string | null): string {
     month: "short",
     year: "numeric",
   }).format(date);
-}
-
-function hasValue(value: unknown): boolean {
-  if (typeof value === "string") return value.trim().length > 0;
-
-  if (typeof value === "number") return Number.isFinite(value);
-
-  if (typeof value === "boolean") return true;
-
-  if (Array.isArray(value)) return value.length > 0;
-
-  if (value && typeof value === "object") {
-    return Object.values(value as Record<string, unknown>).some(hasValue);
-  }
-
-  return value !== null && value !== undefined;
 }
 
 function getAnswerableQuestions(section: BackendAssessmentSection) {
@@ -232,6 +212,26 @@ function getAssessmentProgress(
       };
     },
     { answered: 0, total: 0 },
+  );
+}
+
+/**
+ * The end date and time are filled in on submission, so they are never
+ * reported missing.
+ */
+function getIncompleteSections(
+  sections: BackendAssessmentSection[],
+  answers: AnswersBySection,
+): IncompleteSection[] {
+  return findIncompleteAnswers(
+    sections.map((section) => ({
+      ...section,
+      questions: section.questions.filter(
+        (question) =>
+          !["PROF.END_DATE", "PROF.END_TIME"].includes(question.code),
+      ),
+    })),
+    answers,
   );
 }
 
@@ -298,6 +298,11 @@ function getMentorAssignedFacilities(
       name: assignment.place!.name,
       organizationAssignmentId: assignment.organizationAssignmentId,
     }))
+    // Two assignments to one facility still count as one facility.
+    .filter(
+      (facility, index, all) =>
+        all.findIndex((other) => other.id === facility.id) === index,
+    )
     .sort((a, b) => a.name.localeCompare(b.name));
 }
 
@@ -311,13 +316,27 @@ function getProfileSection(
   );
 }
 
-function getQuestionIdByCode(
+/**
+ * Fills in the given question codes where there is no answer yet.
+ * Returns whether anything was filled in.
+ */
+function fillEmptyAnswers(
   section: BackendAssessmentSection,
-  code: string,
-): string | undefined {
-  return section.questions.find(
-    (question) => question.code.trim().toUpperCase() === code,
-  )?.id;
+  answers: Record<string, unknown>,
+  defaults: Record<string, string>,
+): boolean {
+  let filled = false;
+
+  for (const question of section.questions) {
+    const value = defaults[question.code.trim().toUpperCase()];
+
+    if (value && !hasValue(answers[question.id])) {
+      answers[question.id] = value;
+      filled = true;
+    }
+  }
+
+  return filled;
 }
 
 /**
@@ -388,7 +407,16 @@ export default function FacilityAssessmentsPage({
   const [workspaceView, setWorkspaceView] =
     useState<AssessmentWorkspaceView>("assessment");
 
-  const [facilityId, setFacilityId] = useState("");
+  // Set when this visit submitted the assessment, to confirm it on the
+  // findings page.
+  const [justSubmitted, setJustSubmitted] = useState(false);
+
+  const [chosenFacilityId, setChosenFacilityId] = useState("");
+
+  // The dropdown starts on the mentor's facility when there is only one.
+  const onlyFacility =
+    activeFacilities.length === 1 ? activeFacilities[0] : null;
+  const facilityId = onlyFacility?.id ?? chosenFacilityId;
 
   const [loading, setLoading] = useState(true);
   const [loadingAssessment, setLoadingAssessment] = useState(false);
@@ -400,8 +428,15 @@ export default function FacilityAssessmentsPage({
   const [error, setError] = useState("");
   const [historyError, setHistoryError] = useState("");
 
-  const [submissionIssues, setSubmissionIssues] =
-    useState<SubmissionIssue[]>([]);
+  // Failed saves in a row, and why the last one failed.
+  const [saveFailures, setSaveFailures] = useState(0);
+  const [saveProblem, setSaveProblem] = useState("");
+  const [confirmingLeave, setConfirmingLeave] = useState(false);
+
+  // Problems the backend found, and whether to show the page's own check.
+  const [backendIssues, setBackendIssues] =
+    useState<IncompleteSection[]>([]);
+  const [showIncomplete, setShowIncomplete] = useState(false);
 
   const [assessmentToDelete, setAssessmentToDelete] =
     useState<BackendFacilityAssessment | null>(null);
@@ -440,6 +475,49 @@ export default function FacilityAssessmentsPage({
     ? answersBySection[currentSection.id] ?? {}
     : {};
 
+  // Kept current while the mentor answers, so completed items drop off.
+  const incompleteSections = useMemo(
+    () => getIncompleteSections(sections, answersBySection),
+    [sections, answersBySection],
+  );
+
+  const submissionIssues =
+    showIncomplete && incompleteSections.length > 0
+      ? incompleteSections
+      : backendIssues;
+
+  const hasUnsavedAnswers = dirtySectionIds.size > 0;
+
+  // A save is running or about to run. After a failed save the mentor may
+  // leave, once they confirm.
+  const waitingForSave =
+    saving || (hasUnsavedAnswers && saveFailures === 0);
+
+  const blocker = useBlocker(
+    ({ currentLocation, nextLocation }) =>
+      hasUnsavedAnswers &&
+      currentLocation.pathname !== nextLocation.pathname,
+  );
+
+  // Continue to the other page once the answers are saved.
+  useEffect(() => {
+    if (blocker.state === "blocked" && !hasUnsavedAnswers) {
+      blocker.proceed();
+    }
+  }, [blocker, hasUnsavedAnswers]);
+
+  // Warn before the tab is closed or refreshed.
+  useEffect(() => {
+    if (!hasUnsavedAnswers) return;
+
+    function warn(event: BeforeUnloadEvent) {
+      event.preventDefault();
+    }
+
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [hasUnsavedAnswers]);
+
   const overallProgress = getAssessmentProgress(
     sections,
     answersBySection,
@@ -461,6 +539,11 @@ export default function FacilityAssessmentsPage({
       selectedAssessment.facilityId,
     );
   }, [user, selectedAssessment]);
+
+  const clearIssues = useCallback(() => {
+    setBackendIssues([]);
+    setShowIncomplete(false);
+  }, []);
 
   const loadHistory = useCallback(
     async (
@@ -604,7 +687,7 @@ export default function FacilityAssessmentsPage({
       setLoading(true);
       setError("");
       setHistoryError("");
-      setSubmissionIssues([]);
+      clearIssues();
 
       if (!user) {
         setTemplate(null);
@@ -653,14 +736,14 @@ export default function FacilityAssessmentsPage({
     return () => {
       active = false;
     };
-  }, [user, activeFacilities, loadHistory]);
+  }, [user, activeFacilities, loadHistory, clearIssues]);
 
   async function openAssessment(
     assessment: BackendFacilityAssessment,
   ) {
     setLoadingAssessment(true);
     setError("");
-    setSubmissionIssues([]);
+    clearIssues();
     setDirtySectionIds(new Set());
     setAutosaveStatus("idle");
 
@@ -737,39 +820,18 @@ export default function FacilityAssessmentsPage({
           ...(loadedAnswers[profileSection.id] ?? {}),
         };
 
-        const dateQuestionId = getQuestionIdByCode(
-          profileSection,
-          "PROF.DATE",
-        );
+        // The mentor can still change these.
+        const startedAt = new Date(detailedAssessment.startedAt);
+        const defaults: Record<string, string> = {
+          "PROF.DATE": getKenyaDateInputValue(),
+          "PROF.START_DATE": Number.isNaN(startedAt.getTime())
+            ? ""
+            : getKenyaDateInputValue(startedAt),
+          "PROF.START_TIME": getKenyaTimeInputValue(startedAt),
+        };
 
-        const startTimeQuestionId = getQuestionIdByCode(
-          profileSection,
-          "PROF.START_TIME",
-        );
-
-        if (
-          dateQuestionId &&
-          !hasValue(profileAnswers[dateQuestionId])
-        ) {
-          profileAnswers[dateQuestionId] =
-            getKenyaDateInputValue();
-
+        if (fillEmptyAnswers(profileSection, profileAnswers, defaults)) {
           defaultedSections.add(profileSection.id);
-        }
-
-        if (
-          startTimeQuestionId &&
-          !hasValue(profileAnswers[startTimeQuestionId])
-        ) {
-          const startTime = getKenyaTimeInputValue(
-            detailedAssessment.startedAt,
-          );
-
-          if (startTime) {
-            profileAnswers[startTimeQuestionId] = startTime;
-
-            defaultedSections.add(profileSection.id);
-          }
         }
 
         loadedAnswers[profileSection.id] = profileAnswers;
@@ -819,7 +881,7 @@ export default function FacilityAssessmentsPage({
 
     setSaving(true);
     setError("");
-    setSubmissionIssues([]);
+    clearIssues();
     setDirtySectionIds(new Set());
 
     try {
@@ -877,6 +939,7 @@ export default function FacilityAssessmentsPage({
 
     setAutosaveStatus("pending");
     setError("");
+    setBackendIssues([]);
   }
 
   const saveDraft = useCallback(
@@ -895,9 +958,10 @@ export default function FacilityAssessmentsPage({
       );
 
       if (!assignmentId) {
-        setError(
-          "Your active EmONC Mentor assignment for this facility could not be found. Changes have not been saved.",
+        setSaveProblem(
+          "Your active EmONC Mentor assignment for this facility could not be found.",
         );
+        setSaveFailures((count) => count + 1);
 
         setAutosaveStatus("error");
 
@@ -953,6 +1017,7 @@ export default function FacilityAssessmentsPage({
         });
 
         setAutosaveStatus("saved");
+        setSaveFailures(0);
 
         if (!isAutosave) {
           const updated = await getBackendAssessment(
@@ -967,7 +1032,8 @@ export default function FacilityAssessmentsPage({
       } catch (saveError) {
         setAutosaveStatus("error");
 
-        setError(
+        setSaveFailures((count) => count + 1);
+        setSaveProblem(
           saveError instanceof Error
             ? saveError.message
             : "Unable to save the assessment.",
@@ -1004,7 +1070,7 @@ export default function FacilityAssessmentsPage({
 
     const timeout = window.setTimeout(() => {
       void saveDraft(true);
-    }, 900);
+    }, getAutosaveDelay(saveFailures));
 
     return () => {
       window.clearTimeout(timeout);
@@ -1013,6 +1079,7 @@ export default function FacilityAssessmentsPage({
     dirtySectionIds,
     readOnly,
     saveDraft,
+    saveFailures,
     saving,
     selectedAssessment,
   ]);
@@ -1022,6 +1089,13 @@ export default function FacilityAssessmentsPage({
       !selectedAssessment ||
       selectedAssessment.status !== "DRAFT"
     ) {
+      return;
+    }
+
+    // The backend accepts half-answered questions and scores the blanks as No.
+    if (incompleteSections.length > 0) {
+      setError("");
+      setShowIncomplete(true);
       return;
     }
 
@@ -1048,7 +1122,7 @@ export default function FacilityAssessmentsPage({
 
     setSaving(true);
     setError("");
-    setSubmissionIssues([]);
+    clearIssues();
 
     saveInProgressRef.current = true;
 
@@ -1060,39 +1134,30 @@ export default function FacilityAssessmentsPage({
       const profileSection = getProfileSection(sections);
 
       if (profileSection) {
-        const endTimeQuestionId = getQuestionIdByCode(
-          profileSection,
-          "PROF.END_TIME",
-        );
+        const profileAnswers = {
+          ...(answersForSubmission[profileSection.id] ?? {}),
+        };
+        const now = new Date();
 
-        if (endTimeQuestionId) {
-          const profileAnswers = {
-            ...(answersForSubmission[profileSection.id] ?? {}),
-          };
+        if (
+          fillEmptyAnswers(profileSection, profileAnswers, {
+            "PROF.END_DATE": getKenyaDateInputValue(now),
+            "PROF.END_TIME": getKenyaTimeInputValue(now),
+          })
+        ) {
+          answersForSubmission[profileSection.id] = profileAnswers;
 
-          if (!hasValue(profileAnswers[endTimeQuestionId])) {
-            profileAnswers[endTimeQuestionId] =
-              getKenyaTimeInputValue(new Date());
+          setAnswersBySection((current) => ({
+            ...current,
+            [profileSection.id]: profileAnswers,
+          }));
 
-            answersForSubmission[profileSection.id] =
-              profileAnswers;
+          editVersionsRef.current[profileSection.id] =
+            (editVersionsRef.current[profileSection.id] ?? 0) + 1;
 
-            setAnswersBySection((current) => ({
-              ...current,
-              [profileSection.id]: profileAnswers,
-            }));
-
-            editVersionsRef.current[profileSection.id] =
-              (editVersionsRef.current[profileSection.id] ?? 0) + 1;
-
-            setDirtySectionIds((current) => {
-              const next = new Set(current);
-
-              next.add(profileSection.id);
-
-              return next;
-            });
-          }
+          setDirtySectionIds((current) =>
+            new Set(current).add(profileSection.id),
+          );
         }
       }
 
@@ -1122,12 +1187,12 @@ export default function FacilityAssessmentsPage({
       setSelectedAssessment(updated);
       setDirtySectionIds(new Set());
       setAutosaveStatus("saved");
+      setJustSubmitted(true);
+      setWorkspaceView("findings");
 
       await refreshHistory();
     } catch (submitError) {
-      const issues = getSubmissionIssues(submitError);
-
-      setSubmissionIssues(issues);
+      setBackendIssues(getSubmissionIssues(submitError, sections));
 
       setError(
         submitError instanceof Error
@@ -1141,25 +1206,58 @@ export default function FacilityAssessmentsPage({
   }
 
   function closeAssessment() {
-    if (saving || dirtySectionIds.size > 0) {
-      setError(
-        "Please wait for the assessment responses to finish saving before leaving.",
-      );
+    if (waitingForSave) return;
 
+    if (hasUnsavedAnswers) {
+      setConfirmingLeave(true);
       return;
     }
 
+    resetAssessment();
+  }
+
+  function resetAssessment() {
+    setConfirmingLeave(false);
     setWorkspaceView("assessment");
     setSelectedAssessment(null);
     setAnswersBySection({});
     setDirtySectionIds(new Set());
     setSelectedSectionIndex(0);
     setAutosaveStatus("idle");
+    setSaveFailures(0);
 
     editVersionsRef.current = {};
 
     setError("");
-    setSubmissionIssues([]);
+    clearIssues();
+  }
+
+  // Opens the question's section, then brings the question into view.
+  function goToQuestion(sectionId: string, questionId: string) {
+    const index = sections.findIndex((section) => section.id === sectionId);
+    if (index < 0) return;
+
+    setSelectedSectionIndex(index);
+    window.setTimeout(() => {
+      const card = document.getElementById(`question-${questionId}`);
+      card?.scrollIntoView?.({ block: "center" });
+      card?.focus({ preventScroll: true });
+    });
+  }
+
+  function renderIssue(sectionId: string, item: IncompleteAnswer) {
+    const { questionId, text } = item;
+    if (!questionId) return text;
+
+    return (
+      <Button
+        kind="ghost"
+        size="sm"
+        onClick={() => goToQuestion(sectionId, questionId)}
+      >
+        {text}
+      </Button>
+    );
   }
 
   function changeSection(index: number) {
@@ -1178,8 +1276,6 @@ export default function FacilityAssessmentsPage({
         return "Saving changes...";
       case "saved":
         return "All changes saved";
-      case "error":
-        return "Autosave failed";
       default:
         return "";
     }
@@ -1242,7 +1338,11 @@ export default function FacilityAssessmentsPage({
         sections={sections}
         answersBySection={answersBySection}
         organizationAssignmentId={findingsAssignmentId}
-        onBack={() => setWorkspaceView("assessment")}
+        justSubmitted={justSubmitted}
+        onBack={() => {
+          setJustSubmitted(false);
+          setWorkspaceView("assessment");
+        }}
       />
     );
   }
@@ -1253,25 +1353,15 @@ export default function FacilityAssessmentsPage({
         <div className="facility-assessments__topbar">
           <Button
             kind="ghost"
-            disabled={saving || dirtySectionIds.size > 0}
+            disabled={waitingForSave}
             onClick={closeAssessment}
           >
             Back to assessments
           </Button>
 
-          <div className="facility-assessments__topbar-actions">
-            <span>
-              {getAssessmentStatusLabel(selectedAssessment.status)}
-            </span>
-
-            <Button
-              kind="secondary"
-              disabled={saving || dirtySectionIds.size > 0}
-              onClick={() => setWorkspaceView("findings")}
-            >
-              Findings
-            </Button>
-          </div>
+          <Tag type={readOnly ? "green" : "gray"}>
+            {getAssessmentStatusLabel(selectedAssessment.status)}
+          </Tag>
         </div>
 
         <header className="facility-assessments__header">
@@ -1289,6 +1379,27 @@ export default function FacilityAssessmentsPage({
             </p>
           </div>
         </header>
+
+        {readOnly && (
+          <Tile className="facility-assessments__submitted">
+            <div>
+              <h2>This assessment has been submitted</h2>
+              <p>
+                Submitted {formatDate(selectedAssessment.submittedAt)}
+                {selectedAssessment.overallScore !== null &&
+                  ` · Score ${selectedAssessment.overallScore}%`}
+                . The answers below can no longer be changed.
+              </p>
+            </div>
+
+            <Button
+              renderIcon={ArrowRight}
+              onClick={() => setWorkspaceView("findings")}
+            >
+              Review findings
+            </Button>
+          </Tile>
+        )}
 
         <section className="facility-assessments__progress">
           <div>
@@ -1329,7 +1440,7 @@ export default function FacilityAssessmentsPage({
                   disabled={saving}
                 >
                   <span>
-                    {index + 1}. {section.title}
+                    {section.title}
                   </span>
 
                   <small>
@@ -1352,7 +1463,27 @@ export default function FacilityAssessmentsPage({
               </span>
             </div>
 
-            {!readOnly && autosaveStatus !== "idle" && (
+            {!readOnly && hasUnsavedAnswers && saveFailures > 0 && (
+              <div className="facility-assessments__save-problem">
+                <InlineNotification
+                  kind="error"
+                  lowContrast
+                  hideCloseButton
+                  title="Your latest answers are not saved."
+                  subtitle={`${saveProblem} Keep this page open; saving is tried again automatically.`}
+                />
+                <Button
+                  kind="tertiary"
+                  size="sm"
+                  disabled={saving}
+                  onClick={() => void saveDraft(true)}
+                >
+                  {saving ? "Saving..." : "Try again now"}
+                </Button>
+              </div>
+            )}
+
+            {!readOnly && getAutosaveLabel() && saveFailures === 0 && (
               <p
                 className="facility-assessments__autosave-status"
                 role="status"
@@ -1366,7 +1497,12 @@ export default function FacilityAssessmentsPage({
               section={currentSection}
               answers={currentAnswers}
               onAnswerChange={updateAnswer}
-              facility={selectedFacility}
+              facility={
+                selectedFacility && {
+                  ...selectedFacility,
+                  mflCode: selectedAssessment.facility?.mflCode,
+                }
+              }
               readOnly={readOnly}
             />
           </section>
@@ -1384,8 +1520,8 @@ export default function FacilityAssessmentsPage({
               </h2>
 
               <p>
-                Please review the issues below. Your saved responses
-                have not been discarded.
+                Complete the answers below. Select one to go to it. Your
+                other answers are kept.
               </p>
             </div>
 
@@ -1412,43 +1548,13 @@ export default function FacilityAssessmentsPage({
                     </p>
                   )}
 
-                  {issue.unansweredRequiredQuestions.length > 0 && (
-                    <div>
-                      <strong>
-                        Unanswered required questions
-                      </strong>
-
-                      <ul>
-                        {issue.unansweredRequiredQuestions.map(
-                          (question, questionIndex) => (
-                            <li
-                              key={`${question}-${questionIndex}`}
-                            >
-                              {question}
-                            </li>
-                          ),
-                        )}
-                      </ul>
-                    </div>
-                  )}
-
-                  {issue.validationErrors.length > 0 && (
-                    <div>
-                      <strong>Answer validation issues</strong>
-
-                      <ul>
-                        {issue.validationErrors.map(
-                          (validation, validationIndex) => (
-                            <li
-                              key={`${issue.sectionId}-error-${validationIndex}`}
-                            >
-                              {validation}
-                            </li>
-                          ),
-                        )}
-                      </ul>
-                    </div>
-                  )}
+                  <ul>
+                    {issue.items.map((item) => (
+                      <li key={item.text}>
+                        {renderIssue(issue.sectionId, item)}
+                      </li>
+                    ))}
+                  </ul>
                 </div>
               );
             })}
@@ -1508,6 +1614,30 @@ export default function FacilityAssessmentsPage({
             )}
           </div>
         </footer>
+
+        <Modal
+          open={
+            hasUnsavedAnswers &&
+            (confirmingLeave || blocker.state === "blocked")
+          }
+          danger
+          modalHeading="Leave without saving?"
+          primaryButtonText="Leave without saving"
+          secondaryButtonText="Stay on this page"
+          onRequestSubmit={() => {
+            if (blocker.state === "blocked") blocker.proceed();
+            else resetAssessment();
+          }}
+          onRequestClose={() => {
+            setConfirmingLeave(false);
+            if (blocker.state === "blocked") blocker.reset();
+          }}
+        >
+          <p>
+            Your latest answers have not been saved yet. If you leave now, they
+            will be lost. Answers saved earlier are kept.
+          </p>
+        </Modal>
       </main>
     );
   }
@@ -1562,10 +1692,12 @@ export default function FacilityAssessmentsPage({
             <select
               value={facilityId}
               onChange={(event) =>
-                setFacilityId(event.target.value)
+                setChosenFacilityId(event.target.value)
               }
             >
-              <option value="">Select a facility</option>
+              {!onlyFacility && (
+                <option value="">Select a facility</option>
+              )}
 
               {activeFacilities.map((facility) => (
                 <option
@@ -1573,6 +1705,7 @@ export default function FacilityAssessmentsPage({
                   key={facility.id}
                 >
                   {facility.name}
+                  {onlyFacility ? " (your facility)" : ""}
                 </option>
               ))}
             </select>

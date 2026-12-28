@@ -7,7 +7,15 @@ import type {
   MentorApiLearningPlanStatus,
   MentorApiLearningSessionStatus,
   MentorApiLearningSessionType,
+  MentorPlanMentee,
 } from '../types/mentor.types.ts'
+
+import {
+  averageOf,
+  overallStatus,
+  toPercent,
+  toProgressStatus,
+} from './progressSummary.ts'
 
 interface ApiCohort {
   id: string
@@ -67,7 +75,11 @@ interface ApiProgress {
   menteeId: string
   assignmentId: string
   progressPercentage: number
-  status: 'not_started' | 'in_progress' | 'completed'
+  status: string
+  mentee?: {
+    firstName?: string | null
+    lastName?: string | null
+  } | null
   assignment?: {
     cohort?: {
       id: string
@@ -120,7 +132,7 @@ function mapSessionStatus(
 ): MentorApiLearningSessionStatus {
   switch (status) {
     case 'PLANNED':
-      return 'Scheduled'
+      return 'Planned'
     case 'IN_PROGRESS':
       return 'In Progress'
     case 'COMPLETED':
@@ -163,6 +175,7 @@ function hasValidTrainingModule(
 
 function mapModule(
   assignment: ApiModuleAssignment,
+  records: ApiProgress[] | null,
 ): MentorApiLearningPlanModule | null {
   const module = assignment.trainingModule
 
@@ -177,90 +190,106 @@ function mapModule(
     sectionsCount: Array.isArray(module.sections)
       ? module.sections.length
       : null,
+    progress:
+      records &&
+      moduleProgress(
+        records.filter((record) => record.assignmentId === assignment.id),
+      ),
   }
 }
 
 function mapSession(
   session: ApiTrainingSession,
+  cohort: ApiCohort,
   moduleTitle: string,
 ): MentorApiLearningPlanSession {
   return {
     id: session.id,
     title: session.title,
     moduleTitle,
+    cohortId: cohort.id,
+    cohortName: cohort.name,
     sessionType: mapSessionType(session.trainingType),
-    scheduledDate: session.startDate,
-    startTime: session.startTime,
-    endTime: session.endTime,
+    scheduledDate: session.startDate.slice(0, 10),
+    // Times come back as HH:MM:SS.
+    startTime: session.startTime.slice(0, 5),
+    endDate: session.endDate.slice(0, 10),
+    endTime: session.endTime.slice(0, 5),
     location: session.venue,
     status: mapSessionStatus(session.status),
   }
 }
 
-function getCohortProgress(
-  cohortId: string,
-  records: ApiProgress[],
-): {
-  average: number | null
-  menteesCount: number
-  recordsCount: number
-} {
-  const cohortRecords = records.filter(
-    (record) =>
-      record?.assignment?.cohort?.id === cohortId &&
-      typeof record.menteeId === 'string' &&
-      record.menteeId.trim() !== '' &&
-      typeof record.progressPercentage === 'number' &&
-      Number.isFinite(record.progressPercentage) &&
-      record.progressPercentage >= 0 &&
-      record.progressPercentage <= 100,
-  )
-
-  const menteeValues = new Map<string, number[]>()
-
-  for (const record of cohortRecords) {
-    const percentage = record.progressPercentage
-    const values = menteeValues.get(record.menteeId) ?? []
-
-    values.push(percentage)
-    menteeValues.set(record.menteeId, values)
-  }
-
-  const menteeAverages = Array.from(menteeValues.values()).map(
-    (values) =>
-      values.reduce((total, value) => total + value, 0) / values.length,
-  )
-
-  const average =
-    menteeAverages.length > 0
-      ? Math.round(
-          menteeAverages.reduce((total, value) => total + value, 0) /
-            menteeAverages.length,
-        )
-      : null
-
+function moduleProgress(records: ApiProgress[]) {
   return {
-    average,
-    menteesCount: menteeValues.size,
-    recordsCount: cohortRecords.length,
+    averageProgress: averageOf(
+      records.map((record) => toPercent(record.progressPercentage)),
+    ),
+    completedMentees: records.filter(
+      (record) => toProgressStatus(record.status) === 'Completed',
+    ).length,
+    trackedMentees: records.length,
   }
 }
 
-function getActiveMenteeCount(cohort: ApiCohort): number | null {
+function getActiveMenteeIds(cohort: ApiCohort): Set<string> | null {
   if (!Array.isArray(cohort.memberships)) return null
 
   return new Set(
     cohort.memberships
       .filter(
         (membership) =>
-          membership &&
-          typeof membership.menteeId === 'string' &&
-          membership.menteeId.trim() !== '' &&
-          typeof membership.status === 'string' &&
-          membership.status.trim().toUpperCase() === 'ACTIVE',
+          membership?.menteeId?.trim() &&
+          membership.status?.trim().toUpperCase() === 'ACTIVE',
       )
       .map((membership) => membership.menteeId),
-  ).size
+  )
+}
+
+// Progress records of a cohort's active mentees. Records of removed or
+// transferred mentees stay in the backend but no longer describe the cohort.
+function getActiveRecords(
+  cohort: ApiCohort,
+  activeIds: Set<string> | null,
+  records: ApiProgress[] | null,
+): ApiProgress[] | null {
+  if (!records || !activeIds) return null
+
+  return records.filter(
+    (record) =>
+      record?.assignment?.cohort?.id === cohort.id &&
+      activeIds.has(record.menteeId),
+  )
+}
+
+function getPlanMentees(records: ApiProgress[]): MentorPlanMentee[] {
+  const byMentee = new Map<string, ApiProgress[]>()
+
+  for (const record of records) {
+    byMentee.set(record.menteeId, [
+      ...(byMentee.get(record.menteeId) ?? []),
+      record,
+    ])
+  }
+
+  return Array.from(byMentee, ([id, own]) => {
+    const statuses = own.map((record) => toProgressStatus(record.status))
+    const person = own[0].mentee
+
+    return {
+      id,
+      name:
+        [person?.firstName, person?.lastName].filter(Boolean).join(' ') ||
+        'Name unavailable',
+      averageProgress: averageOf(
+        own.map((record) => toPercent(record.progressPercentage)),
+      ),
+      completedModules: statuses.filter((status) => status === 'Completed')
+        .length,
+      totalModules: own.length,
+      status: overallStatus(statuses),
+    }
+  }).sort((a, b) => a.name.localeCompare(b.name))
 }
 
 export async function getMentorLearningPlans(
@@ -314,7 +343,7 @@ export async function getMentorLearningPlans(
   const progressRecords =
     progressAvailable && progressResult.status === 'fulfilled'
       ? progressResult.value
-      : []
+      : null
 
   if (!progressAvailable) {
     warnings.push(
@@ -419,7 +448,7 @@ export async function getMentorLearningPlans(
 
     currentSessions.push(
       ...result.value.map((session) =>
-        mapSession(session, moduleTitle),
+        mapSession(session, cohort, moduleTitle),
       ),
     )
 
@@ -432,9 +461,9 @@ export async function getMentorLearningPlans(
       hasValidTrainingModule,
     )
 
-    const progress = progressAvailable
-      ? getCohortProgress(cohort.id, progressRecords)
-      : null
+    const activeIds = getActiveMenteeIds(cohort)
+    const records = getActiveRecords(cohort, activeIds, progressRecords)
+    const mentees = records && getPlanMentees(records)
 
     const sessions = sessionsByCohort.get(cohort.id) ?? []
 
@@ -461,14 +490,17 @@ export async function getMentorLearningPlans(
       status: mapCohortStatus(cohort.status),
       description: cohort.description ?? null,
       modules: assignments
-        .map(mapModule)
+        .map((assignment) => mapModule(assignment, records))
         .filter((module): module is MentorApiLearningPlanModule =>
           module !== null,
         ),
       sessions,
-      averageMenteeProgress: progress?.average ?? null,
-      menteesCount: getActiveMenteeCount(cohort),
-      progressRecordsCount: progress?.recordsCount ?? null,
+      mentees,
+      averageMenteeProgress: mentees
+        ? averageOf(mentees.map((mentee) => mentee.averageProgress))
+        : null,
+      menteesCount: activeIds?.size ?? null,
+      progressRecordsCount: records?.length ?? null,
       modulesAvailable: assignmentGroup?.modulesAvailable ?? false,
       sessionsAvailable:
         sessionsAvailability.get(cohort.id) ?? false,
