@@ -16,6 +16,7 @@ vi.mock('../components/accounts/CreateMentorMenteeModal', () => ({ default: () =
 import { backendRequest } from '../../../../../app/auth/services/authApi.ts'
 import { answer } from './countyTestData'
 import CohortsPage from './CohortsPage'
+import FacilitiesPage from './FacilitiesPage'
 import MenteesPage from './MenteesPage'
 import MentorsPage from './MentorsPage'
 
@@ -134,5 +135,26 @@ describe('CohortsPage', () => {
     render(<CohortsPage title="Cohorts" />)
     await waitFor(() => expect(screen.getByText('Not allowed')).toBeTruthy())
     expect(screen.queryByRole('table')).toBeNull()
+  })
+})
+
+describe('FacilitiesPage', () => {
+  it('lists every facility in the county, even with no cohort', async () => {
+    render(<FacilitiesPage title="Facilities" />)
+    const table = await screen.findByRole('table', { name: 'Facilities' })
+    expect(names(table)).toEqual(['Not reached yet', 'Test Facility'])
+    const row = within(table).getByText('Not reached yet').closest('tr') as HTMLElement
+    expect(within(row).getByText('No cohort yet')).toBeTruthy()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Test Facility' }))
+    expect(names(screen.getByRole('table', { name: 'Cohorts' }))).toEqual(['Cohort empty', 'Cohort high', 'Cohort low'])
+  })
+
+  it('says so when only the facilities with a cohort could be loaded', async () => {
+    request.mockImplementation(((path: string) =>
+      path.startsWith('/facilities') ? Promise.reject(new Error('Not allowed')) : answer(path)) as typeof backendRequest)
+    render(<FacilitiesPage title="Facilities" />)
+    expect(await screen.findByText('Some facilities are missing')).toBeTruthy()
+    expect(names(screen.getByRole('table', { name: 'Facilities' }))).toEqual(['Test Facility'])
   })
 })
