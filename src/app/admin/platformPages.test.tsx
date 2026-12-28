@@ -324,6 +324,24 @@ describe('deleting a user permanently', () => {
     expect(router.state.location.pathname).toBe('/platform/users/u1');
   });
 
+  // The backend answers 404 for a deactivated account but still lists it.
+  it('opens a deactivated account the backend no longer finds, so it can be deleted or restored', async () => {
+    mocked.getUser.mockRejectedValue(new AuthError(404, 'User with ID u1 not found'));
+    mocked.listUsers.mockResolvedValue([admin, { ...reporter, status: 'DEACTIVATED' }]);
+    renderAt('/platform/users/u1', deleter);
+    expect(await screen.findByRole('button', { name: 'Delete account' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Restore account' })).toBeTruthy();
+    // These need the account to be restored first.
+    expect(screen.queryByRole('button', { name: 'Edit details' })).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'Roles' })).toBeNull();
+  });
+
+  it('still says when the account does not exist', async () => {
+    mocked.getUser.mockRejectedValue(new AuthError(404, 'User with ID u1 not found'));
+    renderAt('/platform/users/u1', deleter);
+    expect(await screen.findByText('User with ID u1 not found')).toBeTruthy();
+  });
+
   it('is not offered without the permission', async () => {
     mocked.getUser.mockResolvedValue({ ...reporter, status: 'DEACTIVATED' });
     renderAt('/platform/users/u1');
