@@ -132,7 +132,7 @@ function mapSessionStatus(
 ): MentorApiLearningSessionStatus {
   switch (status) {
     case 'PLANNED':
-      return 'Scheduled'
+      return 'Planned'
     case 'IN_PROGRESS':
       return 'In Progress'
     case 'COMPLETED':
@@ -200,16 +200,21 @@ function mapModule(
 
 function mapSession(
   session: ApiTrainingSession,
+  cohort: ApiCohort,
   moduleTitle: string,
 ): MentorApiLearningPlanSession {
   return {
     id: session.id,
     title: session.title,
     moduleTitle,
+    cohortId: cohort.id,
+    cohortName: cohort.name,
     sessionType: mapSessionType(session.trainingType),
-    scheduledDate: session.startDate,
-    startTime: session.startTime,
-    endTime: session.endTime,
+    scheduledDate: session.startDate.slice(0, 10),
+    // Times come back as HH:MM:SS.
+    startTime: session.startTime.slice(0, 5),
+    endDate: session.endDate.slice(0, 10),
+    endTime: session.endTime.slice(0, 5),
     location: session.venue,
     status: mapSessionStatus(session.status),
   }
@@ -443,7 +448,7 @@ export async function getMentorLearningPlans(
 
     currentSessions.push(
       ...result.value.map((session) =>
-        mapSession(session, moduleTitle),
+        mapSession(session, cohort, moduleTitle),
       ),
     )
 
