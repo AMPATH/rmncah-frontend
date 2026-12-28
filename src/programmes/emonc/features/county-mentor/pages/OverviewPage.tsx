@@ -31,7 +31,7 @@ import {
 import { useAuth } from '../../../../../app/auth/hooks/useAuth'
 import { getCountyTransferRequests } from '../../../services/workflow.service'
 import { formatDate, formatLabel } from '../components/shared/labels'
-import { ProgressValue } from '../components/shared/PageParts'
+import { ProgressValue, StatusTag } from '../components/shared/PageParts'
 import { getCountyDirectory } from '../services/county-directory.api'
 import type { CountyMentor } from '../services/county-directory.api'
 import { countyOverviewApi } from '../services/county-overview.api'
@@ -51,6 +51,7 @@ const paths = {
   transfers: '/county-mentor/mentees?tab=transfers',
   cohorts: '/county-mentor/cohorts',
   feedback: '/county-mentor/feedback',
+  challenges: '/county-mentor/feedback?tab=challenges',
   reports: '/county-mentor/reports',
 }
 
@@ -59,19 +60,6 @@ const UPDATES_SHOWN = 6
 
 const openChallengeStatuses = ['REPORTED', 'UNDER_REVIEW', 'ACKNOWLEDGED', 'IN_PROGRESS']
 const openFeedbackStatuses = ['SUBMITTED', 'UNDER_REVIEW']
-
-type TagType = 'blue' | 'cyan' | 'gray' | 'green' | 'purple' | 'red' | 'teal'
-
-const statusTags: Record<string, TagType> = {
-  SUBMITTED: 'blue',
-  REPORTED: 'blue',
-  UNDER_REVIEW: 'cyan',
-  ACKNOWLEDGED: 'cyan',
-  IN_PROGRESS: 'purple',
-  RESPONDED: 'green',
-  RESOLVED: 'green',
-  REJECTED: 'red',
-}
 
 // Each request can fail on its own. A null value means that one could not be loaded.
 async function loadOverview(assignmentId: string, countyId: string, userId: string) {
@@ -82,7 +70,7 @@ async function loadOverview(assignmentId: string, countyId: string, userId: stri
     orNull(getCountyTransferRequests(assignmentId)),
     orNull(countyOverviewApi.getFeedback()),
     orNull(countyOverviewApi.getChallenges()),
-    orNull(countyOverviewApi.getActionsToReview()),
+    orNull(countyOverviewApi.getChallengesWithActionsToReview()),
   ])
 
   return { directory, transfers, feedback, challenges, actions, updatedAt: new Date() }
@@ -121,14 +109,14 @@ function getActionItems(data: OverviewData): ActionItem[] {
       detail: 'Reported problems that are not resolved',
       total: data.challenges?.filter((item) => openChallengeStatuses.includes(item.status)).length ?? null,
       icon: WarningAlt,
-      path: paths.feedback,
+      path: paths.challenges,
     },
     {
       label: 'Follow-up actions to check',
       detail: 'Finished work sent to you for review',
-      total: data.actions,
+      total: data.actions?.length ?? null,
       icon: TaskComplete,
-      path: paths.feedback,
+      path: paths.challenges,
     },
   ]
 }
@@ -372,7 +360,7 @@ function RecentUpdates({ data, onNavigate }: { data: OverviewData; onNavigate: (
                 <strong>{item.title}</strong>
                 <span>{item.kind} · {item.detail} · {formatDate(item.date)}</span>
               </div>
-              <Tag type={statusTags[item.status] ?? 'gray'} size="sm">{formatLabel(item.status)}</Tag>
+              <StatusTag status={item.status} />
             </li>
           ))}
         </ul>
