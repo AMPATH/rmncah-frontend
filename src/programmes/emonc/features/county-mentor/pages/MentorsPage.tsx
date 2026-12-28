@@ -13,6 +13,7 @@ import {
   TableHead,
   TableHeader,
   TableRow,
+  Tag,
 } from '@carbon/react'
 
 import {
@@ -36,6 +37,10 @@ import {
   countyMentorsApi,
 } from '../services/county-mentors.api.ts'
 
+import {
+  getAcceptedMentors,
+} from '../services/pending-invitations.api.ts'
+
 import type {
   CountyMentorRecord,
   CountyMentorsResponse,
@@ -45,6 +50,37 @@ import '../styles/county-mentor-mentors.scss'
 
 interface MentorsPageProps {
   title: string
+}
+
+// Adds the mentors this county mentor invited who have no cohort yet, so are not in the report.
+function withInvitedMentors(
+  reported: CountyMentorRecord[],
+  invited: Awaited<ReturnType<typeof getAcceptedMentors>>,
+): CountyMentorRecord[] {
+  const reportedIds = new Set(reported.map((record) => record.mentor.id))
+
+  const missing = invited
+    .filter((person) => !reportedIds.has(person.userId))
+    .map((person) => ({
+      mentor: {
+        id: person.userId,
+        firstName: person.firstName,
+        lastName: person.lastName,
+        email: person.email,
+        isDeactivated: false,
+      },
+      totalCohorts: 0,
+      activeCohorts: 0,
+      completedCohorts: 0,
+      totalMentees: 0,
+      activeMentees: 0,
+      completedMentees: 0,
+      totalAssessmentAttempts: 0,
+      passedAttempts: 0,
+      failedAttempts: 0,
+    }))
+
+  return [...missing, ...reported]
 }
 
 interface MentorReportState {
@@ -83,6 +119,7 @@ function MentorsPage({ title }: MentorsPageProps) {
       ? state.user
       : null
 
+  const userId = user?.id ?? ''
   const countyAssignmentId = findCountyAssignmentId(user)
 
   const [reportState, setReportState] =
@@ -116,14 +153,20 @@ function MentorsPage({ title }: MentorsPageProps) {
 
     async function loadMentors() {
       try {
-        const response: CountyMentorsResponse =
-          await countyMentorsApi.getMentors(assignmentId)
+        const [response, invited]: [
+          CountyMentorsResponse,
+          Awaited<ReturnType<typeof getAcceptedMentors>>,
+        ] = await Promise.all([
+          countyMentorsApi.getMentors(assignmentId),
+          // The report still shows if this extra list can't be loaded.
+          getAcceptedMentors(userId).catch(() => []),
+        ])
 
         if (cancelled) return
 
         setReportState({
           requestKey: currentRequestKey,
-          mentors: response.mentors,
+          mentors: withInvitedMentors(response.mentors, invited),
           countyName: response.county.name,
           error: '',
         })
@@ -144,7 +187,7 @@ function MentorsPage({ title }: MentorsPageProps) {
     return () => {
       cancelled = true
     }
-  }, [countyAssignmentId, reloadKey])
+  }, [countyAssignmentId, userId, reloadKey])
 
   // Only use data belonging to the current request.
   const currentReport =
@@ -290,7 +333,8 @@ function MentorsPage({ title }: MentorsPageProps) {
             <h2>Mentor directory</h2>
 
             <p>
-              Mentors represented in the county cohort reports.
+              Mentors with a cohort in your county, and mentors you
+              invited who do not have one yet.
             </p>
           </div>
 
@@ -375,6 +419,10 @@ function MentorsPage({ title }: MentorsPageProps) {
                             {fullName || 'Unnamed mentor'}
                           </strong>
 
+                          {record.totalCohorts === 0 && (
+                            <Tag size="sm" type="blue">No cohort yet</Tag>
+                          )}
+
                           <span>
                             {mentor.email || '—'}
                           </span>
@@ -445,7 +493,7 @@ function MentorsPage({ title }: MentorsPageProps) {
 
                         <span>
                           {mentors.length === 0
-                            ? 'No mentors are currently represented in the county cohort reports.'
+                            ? 'Mentors appear here when they accept your invitation or have a cohort in your county.'
                             : 'Try changing your search or filters.'}
                         </span>
                       </div>
