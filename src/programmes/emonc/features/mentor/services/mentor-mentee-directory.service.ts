@@ -39,6 +39,7 @@ function toModules(
     completedAt: item.completedAt,
     attempts: item.assessments.map((attempt) => ({
       id: attempt.id,
+      assessmentId: attempt.assessmentId,
       title: attempt.title || 'Assessment',
       type: attempt.type,
       attemptNumber: attempt.attemptNumber,
