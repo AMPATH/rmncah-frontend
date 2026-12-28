@@ -38,12 +38,15 @@ export const countyOverviewApi = {
     )
   },
 
-  // How many follow-up actions are waiting for this county mentor's review.
-  async getActionsToReview(): Promise<number> {
-    const actions = await requestArray<{ status: string }>(
+  // The challenges that have a follow-up action waiting for this county mentor's review.
+  // A challenge is in the list once for each action.
+  async getChallengesWithActionsToReview(): Promise<string[]> {
+    const actions = await requestArray<{ status: string; challengeId: string }>(
       '/emonc/challenges/actions/created-by-me',
     )
 
-    return actions.filter((action) => action.status === 'SUBMITTED_FOR_REVIEW').length
+    return actions
+      .filter((action) => action.status === 'SUBMITTED_FOR_REVIEW')
+      .map((action) => action.challengeId)
   },
 }
