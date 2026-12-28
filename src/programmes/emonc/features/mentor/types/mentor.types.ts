@@ -77,7 +77,7 @@ export type MentorApiLearningSessionType =
   | 'Combined'
 
 export type MentorApiLearningSessionStatus =
-  | 'Scheduled'
+  | 'Planned'
   | 'In Progress'
   | 'Completed'
   | 'Postponed'
@@ -112,8 +112,11 @@ export interface MentorApiLearningPlanSession {
   title: string
   moduleTitle: string
   sessionType: MentorApiLearningSessionType
+  cohortId: string
+  cohortName: string
   scheduledDate: string
   startTime: string
+  endDate: string
   endTime: string
   location: string | null
   status: MentorApiLearningSessionStatus
@@ -272,6 +275,7 @@ export interface MentorMenteeModule {
 
 export interface MentorMenteeAttempt {
   id: string
+  assessmentId: string
   title: string
   type: string | null
   attemptNumber: number
@@ -290,9 +294,12 @@ export interface MentorMenteeAttempt {
  * Uploaded E-books and Slides are retrieved through the authenticated
  * backend download endpoint. Their private file URLs are never exposed.
  *
+ * Module sections are the PDFs the mentees read in a module.
+ *
  * Videos use their external URL.
  */
 export type MentorLearningResourceType =
+  | 'Module section'
   | 'E-book'
   | 'Slides'
   | 'Video'
@@ -306,5 +313,8 @@ export interface MentorLearningResource {
   fileName: string
   fileSize: string
   externalUrl: string
-  canDownload: boolean
+  // The backend path of the file; null when there is nothing to download.
+  downloadPath: string | null
+  // The backend gives out section PDFs only while a cohort with the module is active.
+  needsActiveCohort: boolean
 }
