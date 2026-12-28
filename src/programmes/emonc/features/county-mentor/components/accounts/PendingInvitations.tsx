@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Button, InlineNotification, Stack } from '@carbon/react'
+import { Button, InlineNotification, SkeletonText } from '@carbon/react'
 import { Email } from '@carbon/icons-react'
 
 import { useAuth } from '../../../../../../app/auth/hooks/useAuth'
@@ -9,28 +9,25 @@ import { resendInvitation } from '../../../../../../app/admin/services/platformA
 import { getPendingInvitations } from '../../services/pending-invitations.api.ts'
 import type { InvitedRole, PendingInvitation } from '../../services/pending-invitations.api.ts'
 
-import '../../../../styles/workflow.scss'
+import { formatDate } from '../shared/labels'
+
+import '../../styles/county-mentor.scss'
 
 interface Props {
   roleCode: InvitedRole
   // Change this number to load the list again, e.g. after someone is added.
   reloadKey: number
+  // Tells the page how many there are, for the tab.
+  onCount?: (count: number) => void
 }
 
-function formatDate(value: string): string {
-  const date = new Date(value)
-  return Number.isNaN(date.getTime())
-    ? 'date not recorded'
-    : new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }).format(date)
-}
-
-// County Mentor / RH: people they invited who have not accepted yet. Hidden when there are none.
-function PendingInvitations({ roleCode, reloadKey }: Props) {
+// County Mentor / RH: people they invited who have not accepted yet.
+function PendingInvitations({ roleCode, reloadKey, onCount }: Props) {
   const { state } = useAuth()
   const userId = state.status === 'signedIn' ? state.user.id : ''
   const people = roleCode === 'MENTOR' ? 'mentors' : 'mentees'
 
-  const [invitations, setInvitations] = useState<PendingInvitation[]>([])
+  const [invitations, setInvitations] = useState<PendingInvitation[] | null>(null)
   const [loadError, setLoadError] = useState('')
   const [sendingId, setSendingId] = useState('')
   const [result, setResult] = useState<{ kind: 'success' | 'error'; title: string; text: string } | null>(null)
@@ -43,6 +40,7 @@ function PendingInvitations({ roleCode, reloadKey }: Props) {
       .then((list) => {
         if (cancelled) return
         setInvitations(list)
+        onCount?.(list.length)
         setLoadError('')
       })
       .catch((error: unknown) => {
@@ -52,7 +50,7 @@ function PendingInvitations({ roleCode, reloadKey }: Props) {
     return () => {
       cancelled = true
     }
-  }, [userId, roleCode, reloadKey])
+  }, [userId, roleCode, reloadKey, onCount])
 
   async function handleResend(person: PendingInvitation) {
     setSendingId(person.userId)
@@ -83,42 +81,37 @@ function PendingInvitations({ roleCode, reloadKey }: Props) {
     )
   }
 
-  if (invitations.length === 0) return null
+  if (!invitations) return <SkeletonText paragraph lineCount={3} />
 
   return (
-    <section className="wf-block" aria-labelledby="pending-invitations-heading">
-      <div className="wf-heading">
-        <div>
-          <h3 id="pending-invitations-heading">Pending invitations</h3>
-          <p>
-            These {people} have not accepted your invitation yet. Links stop working after 24 hours, so send a new one
-            if needed.
+    <section aria-label="Pending invitations">
+      {result && (
+        <InlineNotification
+          kind={result.kind}
+          role={result.kind === 'error' ? 'alert' : 'status'}
+          lowContrast
+          title={result.title}
+          subtitle={result.text}
+          onCloseButtonClick={() => setResult(null)}
+        />
+      )}
+
+      {invitations.length === 0 ? (
+        <p className="county-page__empty">No pending invitations. Everyone you invited has accepted.</p>
+      ) : (
+        <>
+          <p className="county-page__intro">
+            These {people} have not accepted your invitation yet. Links stop working after 24 hours, so send a new one if
+            needed.
           </p>
-        </div>
-        <span className="wf-count">{invitations.length}</span>
-      </div>
-
-      <Stack gap={4}>
-        {result && (
-          <InlineNotification
-            kind={result.kind}
-            role={result.kind === 'error' ? 'alert' : 'status'}
-            lowContrast
-            title={result.title}
-            subtitle={result.text}
-            onCloseButtonClick={() => setResult(null)}
-          />
-        )}
-
-        <ul className="wf-list">
-          {invitations.map((person) => (
-            <li key={person.userId} className="wf-item" aria-label={`Invitation for ${person.name}`}>
-              <div className="wf-item-head">
+          <ul className="county-page__list">
+            {invitations.map((person) => (
+              <li key={person.userId} aria-label={`Invitation for ${person.name}`}>
                 <div>
                   <strong>{person.name}</strong>
-                  <span className="wf-meta">
+                  <p>
                     {person.email} · Added {formatDate(person.addedAt)}
-                  </span>
+                  </p>
                 </div>
                 <Button
                   kind="tertiary"
@@ -129,11 +122,11 @@ function PendingInvitations({ roleCode, reloadKey }: Props) {
                 >
                   {sendingId === person.userId ? 'Sending...' : 'Resend invitation'}
                 </Button>
-              </div>
-            </li>
-          ))}
-        </ul>
-      </Stack>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
     </section>
   )
 }
