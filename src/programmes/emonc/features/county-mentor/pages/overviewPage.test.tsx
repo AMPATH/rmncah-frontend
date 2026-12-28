@@ -13,39 +13,15 @@ vi.mock('../../../../../app/auth/hooks/useAuth', () => ({
 }))
 
 import { backendRequest } from '../../../../../app/auth/services/authApi.ts'
+import { answer, countyPlace } from './countyTestData'
 import OverviewPage from './OverviewPage'
 
-const countyPlace = {
-  organizationAssignmentId: 'county-place',
-  level: 'COUNTY',
-  place: { id: 'county', name: 'Test' },
-  roles: [{ code: 'COUNTY_MENTOR_RH', module: 'EMONC' }],
-  permissions: [],
-}
-
-const mentor = (id: string, firstName: string) => ({
-  mentor: { id, firstName, lastName: 'Mentor', email: `${id}@example.org` },
-  totalCohorts: 1,
-  totalMentees: 2,
-})
-
-const answers: Record<string, unknown> = {
-  '/emonc/reports/county/summary': {
-    county: {},
-    summary: { totalCohorts: 3, activeCohorts: 2, completedCohorts: 1, totalModules: 4, completedModules: 1, averageProgressPercentage: 40 },
-  },
-  '/emonc/reports/county/mentors': { county: {}, mentors: [mentor('m1', 'High'), mentor('m2', 'Low')] },
-  '/emonc/reports/county/mentees': { county: {}, mentees: [{ id: 'a' }, { id: 'a' }, { id: 'b' }] },
-  '/emonc/progress/county': {
-    mentorSummaries: [{ mentorId: 'm1', averageProgress: 90 }, { mentorId: 'm2', averageProgress: 10 }],
-  },
-  '/mentors': [{ id: 'm3', firstName: 'New', lastName: 'Mentor', status: 'ACTIVE', createdBy: 'county-1' }],
+const overviewAnswers: Record<string, unknown> = {
   '/emonc/cohorts/transfers/county': [{ id: 't1' }],
   '/emonc/feedback/county': [
     { id: 'f1', subject: 'Open feedback', status: 'SUBMITTED', category: 'TRAINING', createdAt: '2026-12-01' },
     { id: 'f2', subject: 'Old feedback', status: 'CLOSED', category: 'TRAINING', createdAt: '2026-11-01' },
   ],
-  '/emonc/challenges/county': [],
   '/emonc/challenges/actions/created-by-me': [{ status: 'SUBMITTED_FOR_REVIEW' }, { status: 'PENDING' }],
 }
 
@@ -53,8 +29,7 @@ function openPage(failing: string[] = []) {
   auth.places = [countyPlace]
   vi.mocked(backendRequest).mockImplementation(((path: string) => {
     if (failing.includes(path)) return Promise.reject(new Error('failed'))
-    if (path.startsWith('/emonc/mentees')) return Promise.resolve({ data: { data: [] } })
-    return Promise.resolve({ data: answers[path] })
+    return path in overviewAnswers ? Promise.resolve({ data: overviewAnswers[path] }) : answer(path)
   }) as typeof backendRequest)
   const onNavigate = vi.fn()
   render(<OverviewPage title="Overview" onNavigate={onNavigate} />)
@@ -70,21 +45,21 @@ describe('County Mentor OverviewPage', () => {
     expect(await screen.findByText('3 waiting')).toBeTruthy()
 
     fireEvent.click(screen.getByRole('button', { name: /Transfer requests/ }))
-    expect(onNavigate).toHaveBeenCalledWith('/county-mentor/mentees')
+    expect(onNavigate).toHaveBeenCalledWith('/county-mentor/mentees?tab=transfers')
   })
 
   it('counts mentors with no cohort, and counts each mentee once', async () => {
     openPage()
     const totals = within(await screen.findByRole('region', { name: 'County totals' }))
-    expect(totals.getByRole('link', { name: /Mentors/ }).textContent).toBe('Mentors31 with no cohort yet')
-    expect(totals.getByRole('link', { name: /Mentees/ }).textContent).toContain('Mentees2')
+    expect(totals.getByRole('link', { name: /Mentors/ }).textContent).toBe('Mentors41 with no cohort yet')
+    expect(totals.getByRole('link', { name: /Mentees/ }).textContent).toBe('Mentees31 with no cohort yet')
   })
 
   it('lists mentors with the lowest progress first and no cohort last', async () => {
     openPage()
     const table = within(await screen.findByRole('table'))
     const names = table.getAllByRole('row').slice(1).map((row) => within(row).getAllByRole('cell')[0].textContent)
-    expect(names).toEqual(['Low Mentor', 'High Mentor', 'New Mentor'])
+    expect(names).toEqual(['Low Mentor', 'High Mentor', 'Deactivated mentor', 'New Invited'])
   })
 
   it('never shows failed information as zero or as all done', async () => {
