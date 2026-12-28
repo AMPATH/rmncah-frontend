@@ -4,8 +4,6 @@ export type InvitedRole = 'MENTOR' | 'MENTEE'
 
 export interface PendingInvitation {
   userId: string
-  firstName: string
-  lastName: string
   name: string
   email: string
   addedAt: string
@@ -49,35 +47,36 @@ async function getMenteeIds(status: InvitedStatus): Promise<Set<string>> {
 // Replace both with a county list when the backend has one.
 async function getInvitedPeople(
   invitedByUserId: string,
-  role: InvitedRole,
   status: InvitedStatus,
-): Promise<PendingInvitation[]> {
+): Promise<{ mentors: PendingInvitation[]; mentees: PendingInvitation[] }> {
   const [{ data: users }, menteeIds] = await Promise.all([
     backendRequest<ApiUser[]>('/mentors'),
     getMenteeIds(status),
   ])
 
-  return users
-    .filter(
-      (user) =>
-        user.status === status &&
-        user.createdBy === invitedByUserId &&
-        menteeIds.has(user.id) === (role === 'MENTEE'),
-    )
+  const people = users
+    .filter((user) => user.status === status && user.createdBy === invitedByUserId)
     .map((user) => ({
       userId: user.id,
-      firstName: user.firstName ?? '',
-      lastName: user.lastName ?? '',
       name: `${user.firstName ?? ''} ${user.lastName ?? ''}`.trim() || 'Unnamed',
       email: user.email ?? '',
       addedAt: user.createdAt ?? '',
     }))
     .sort((a, b) => b.addedAt.localeCompare(a.addedAt))
+
+  return {
+    mentors: people.filter((person) => !menteeIds.has(person.userId)),
+    mentees: people.filter((person) => menteeIds.has(person.userId)),
+  }
 }
 
-export const getPendingInvitations = (invitedByUserId: string, role: InvitedRole) =>
-  getInvitedPeople(invitedByUserId, role, 'PENDING')
+export async function getPendingInvitations(
+  invitedByUserId: string,
+  role: InvitedRole,
+): Promise<PendingInvitation[]> {
+  const people = await getInvitedPeople(invitedByUserId, 'PENDING')
+  return role === 'MENTOR' ? people.mentors : people.mentees
+}
 
-// Mentors who accepted. The county report leaves them out until they have a cohort.
-export const getAcceptedMentors = (invitedByUserId: string) =>
-  getInvitedPeople(invitedByUserId, 'MENTOR', 'ACTIVE')
+// People who accepted. The county report leaves them out until they have a cohort.
+export const getAcceptedPeople = (invitedByUserId: string) => getInvitedPeople(invitedByUserId, 'ACTIVE')
