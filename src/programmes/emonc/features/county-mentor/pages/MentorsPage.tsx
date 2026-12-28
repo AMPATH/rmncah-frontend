@@ -25,6 +25,7 @@ import { useAuth } from '../../../../../app/auth/hooks/useAuth'
 
 import MentorSummary from '../components/mentors/MentorSummary'
 import CreateMentorMenteeModal from '../components/accounts/CreateMentorMenteeModal'
+import PendingInvitations from '../components/accounts/PendingInvitations'
 import DeactivateMentor from '../../../components/workflow/DeactivateMentor'
 
 import {
@@ -90,6 +91,7 @@ function MentorsPage({ title }: MentorsPageProps) {
   const [reloadKey, setReloadKey] = useState(0)
 
   const [isCreateOpen, setIsCreateOpen] = useState(false)
+  const [invitationsKey, setInvitationsKey] = useState(0)
 
   const [searchTerm, setSearchTerm] = useState('')
   const [cohortFilter, setCohortFilter] = useState('all')
@@ -267,6 +269,13 @@ function MentorsPage({ title }: MentorsPageProps) {
           </Button>
         </div>
       )}
+
+      {/* PENDING INVITATIONS */}
+
+      <PendingInvitations
+        roleCode="MENTOR"
+        reloadKey={invitationsKey}
+      />
 
       {/* SUMMARY */}
 
@@ -468,13 +477,15 @@ function MentorsPage({ title }: MentorsPageProps) {
             </div>
 
             <div className="county-mentor-details__actions">
-              <DeactivateMentor
-                key={selectedMentor.mentor.id}
-                mentorId={selectedMentor.mentor.id}
-                mentorName={`${selectedMentor.mentor.firstName} ${selectedMentor.mentor.lastName}`}
-                assignmentId={countyAssignmentId}
-                onDeactivated={() => setReloadKey((key) => key + 1)}
-              />
+              {!selectedMentor.mentor.isDeactivated && (
+                <DeactivateMentor
+                  key={selectedMentor.mentor.id}
+                  mentorId={selectedMentor.mentor.id}
+                  mentorName={`${selectedMentor.mentor.firstName} ${selectedMentor.mentor.lastName}`}
+                  assignmentId={countyAssignmentId}
+                  onDeactivated={() => setReloadKey((key) => key + 1)}
+                />
+              )}
 
               <Button
                 kind="ghost"
@@ -573,7 +584,11 @@ function MentorsPage({ title }: MentorsPageProps) {
       <CreateMentorMenteeModal
         open={isCreateOpen}
         roleCode="MENTOR"
-        onClose={() => setIsCreateOpen(false)}
+        onClose={() => {
+          setIsCreateOpen(false)
+          // Also after a failed email: the account exists by then, so it shows as pending.
+          setInvitationsKey((current) => current + 1)
+        }}
         onCreated={() => {
           setIsCreateOpen(false)
           refreshMentors()
