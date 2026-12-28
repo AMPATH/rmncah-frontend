@@ -1,435 +1,165 @@
+import { useState } from 'react'
+import { Button, InlineNotification, Tag } from '@carbon/react'
+import { Download, Launch } from '@carbon/icons-react'
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Button } from '@carbon/react'
+import { saveFile } from '../../mentee/services/mentee.service.ts'
+import { RecordLink } from '../../county-mentor/components/shared/DetailParts'
+import { PageHeader, StatTiles } from '../../county-mentor/components/shared/PageParts'
+import RecordTable from '../../county-mentor/components/shared/RecordTable'
+import MentorPageStatus from '../components/shared/MentorPageStatus'
+import { useMentorData } from '../hooks/useMentorData'
+import { downloadMentorLearningResource, getMentorLearningResources } from '../services/mentor-resource.service'
+import type { MentorLearningResource, MentorLearningResourceType } from '../types/mentor.types'
 
-import {
-  downloadMentorLearningResource,
-  getMentorLearningResources,
-} from '../services/mentor-resource.service'
-
-import type { MentorLearningResource } from '../types/mentor.types'
-
-import ResourceSummary from '../components/resources/ResourceSummary'
-import ResourceFilters from '../components/resources/ResourceFilters'
-import ResourceList from '../components/resources/ResourceList'
-import MentorResourceDetails from '../components/resources/MentorResourceDetails'
-
-import '../styles/mentor-resources.scss'
-
-interface ResourcesPageProps {
-  title: string
+const TYPE_TAGS: Record<MentorLearningResourceType, 'blue' | 'purple' | 'teal' | 'cyan'> = {
+  'Module section': 'blue',
+  'E-book': 'cyan',
+  Slides: 'purple',
+  Video: 'teal',
 }
 
-function getErrorMessage(
-  error: unknown,
-  fallback: string,
-): string {
-  return error instanceof Error && error.message
-    ? error.message
-    : fallback
-}
+const isWebLink = (value: string) => /^https?:\/\//i.test(value)
 
-function isSafeExternalUrl(value: string): boolean {
-  try {
-    const url = new URL(value)
+// A browser can show a PDF. Slides and Word files are downloaded instead.
+const isPdf = (resource: MentorLearningResource) => resource.fileName.toLowerCase().endsWith('.pdf')
 
-    return url.protocol === 'https:' || url.protocol === 'http:'
-  } catch {
-    return false
-  }
-}
+// The learning materials of the modules given to the Mentor's cohorts.
+function ResourcesPage({ title }: { title: string }) {
+  const { assignmentId, data, error, loading, reload } = useMentorData(getMentorLearningResources)
+  const [busyId, setBusyId] = useState<string | null>(null)
+  const [fileError, setFileError] = useState('')
 
-function triggerFileDownload(
-  blob: Blob,
-  fileName: string,
-): void {
-  const objectUrl = URL.createObjectURL(blob)
-  const link = document.createElement('a')
+  const resources = data?.resources ?? []
+  const count = (type: MentorLearningResourceType) => resources.filter((resource) => resource.type === type).length
 
-  link.href = objectUrl
-  link.download = fileName || 'learning-material'
-
-  document.body.appendChild(link)
-  link.click()
-  link.remove()
-
-  window.setTimeout(() => {
-    URL.revokeObjectURL(objectUrl)
-  }, 60_000)
-}
-
-export default function ResourcesPage({ title }: ResourcesPageProps) {
-  const [resources, setResources] = useState<MentorLearningResource[]>([])
-  const [warnings, setWarnings] = useState<string[]>([])
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
-
-  const [searchTerm, setSearchTerm] = useState('')
-  const [selectedModule, setSelectedModule] = useState('All modules')
-  const [selectedType, setSelectedType] = useState('All types')
-
-  const [selectedResource, setSelectedResource] =
-    useState<MentorLearningResource | null>(null)
-
-  const [downloadingResourceId, setDownloadingResourceId] =
-    useState<string | null>(null)
-
-  const [resourceActionError, setResourceActionError] =
-    useState<string | null>(null)
-
-  const mountedRef = useRef(false)
-  const loadingRequestRef = useRef(false)
-  const actionRequestRef = useRef(false)
-
-  const loadResources = useCallback(async () => {
-    if (loadingRequestRef.current) {
-      return
-    }
-
-    loadingRequestRef.current = true
-    setLoading(true)
-    setError(null)
-    setWarnings([])
-
+  async function getFile(resource: MentorLearningResource, action: 'open' | 'download') {
+    if (!resource.downloadPath || busyId) return
+    setBusyId(resource.id)
+    setFileError('')
+    // The tab has to open on the click itself, or the browser blocks it.
+    const tab = action === 'open' ? window.open('', '_blank') : null
     try {
-      const result = await getMentorLearningResources()
-
-      if (!mountedRef.current) {
-        return
-      }
-
-      setResources(result.resources)
-      setWarnings(result.warnings)
-    } catch (err) {
-      if (!mountedRef.current) {
-        return
-      }
-
-      setResources([])
-      setWarnings([])
-      setError(
-        getErrorMessage(
-          err,
-          'Unable to load learning resources. Please try again.',
-        ),
-      )
-    } finally {
-      loadingRequestRef.current = false
-
-      if (mountedRef.current) {
-        setLoading(false)
-      }
-    }
-  }, [])
-
-useEffect(() => {
-  mountedRef.current = true
-
-  const initialLoad = Promise.resolve().then(() => {
-    if (mountedRef.current) {
-      void loadResources()
-    }
-  })
-
-  return () => {
-    mountedRef.current = false
-    void initialLoad
-  }
-}, [loadResources])
-
-  const moduleOptions = useMemo(
-    () =>
-      Array.from(
-        new Set(resources.map((resource) => resource.moduleTitle)),
-      )
-        .filter(Boolean)
-        .sort(),
-    [resources],
-  )
-
-  const filteredResources = useMemo(() => {
-    const normalizedSearch = searchTerm.trim().toLowerCase()
-
-    return resources.filter((resource) => {
-      const matchesSearch =
-        normalizedSearch === '' ||
-        resource.title.toLowerCase().includes(normalizedSearch) ||
-        resource.description.toLowerCase().includes(normalizedSearch) ||
-        resource.moduleTitle.toLowerCase().includes(normalizedSearch) ||
-        resource.fileName.toLowerCase().includes(normalizedSearch)
-
-      const matchesModule =
-        selectedModule === 'All modules' ||
-        resource.moduleTitle === selectedModule
-
-      const matchesType =
-        selectedType === 'All types' ||
-        resource.type === selectedType
-
-      return matchesSearch && matchesModule && matchesType
-    })
-  }, [resources, searchTerm, selectedModule, selectedType])
-
-  function clearFilters() {
-    setSearchTerm('')
-    setSelectedModule('All modules')
-    setSelectedType('All types')
-  }
-
-  function closeResourceDetails() {
-    if (actionRequestRef.current) {
-      return
-    }
-
-    setSelectedResource(null)
-    setResourceActionError(null)
-  }
-
-  function openExternalVideo(resource: MentorLearningResource) {
-    if (!isSafeExternalUrl(resource.externalUrl)) {
-      setResourceActionError(
-        'This video does not have a valid external viewing link.',
-      )
-      return
-    }
-
-    const openedWindow = window.open(
-      resource.externalUrl,
-      '_blank',
-      'noopener,noreferrer',
-    )
-
-    if (!openedWindow) {
-      setResourceActionError(
-        'The video could not be opened. Please allow pop-ups and try again.',
-      )
-    }
-  }
-
-  async function retrieveFile(
-    resource: MentorLearningResource,
-    mode: 'open' | 'download',
-  ) {
-    if (actionRequestRef.current) {
-      return
-    }
-
-    if (!resource.canDownload) {
-      setResourceActionError(
-        'This learning material does not have an available file.',
-      )
-      return
-    }
-
-    actionRequestRef.current = true
-    setDownloadingResourceId(resource.id)
-    setResourceActionError(null)
-
-    let popup: Window | null = null
-
-    if (mode === 'open') {
-      popup = window.open('', '_blank')
-
-      if (popup) {
-        popup.opener = null
-      }
-    }
-
-    try {
-      const blob = await downloadMentorLearningResource(resource.id)
-
-      if (!mountedRef.current) {
-        popup?.close()
-        return
-      }
-
-      if (mode === 'download' || !popup) {
-        triggerFileDownload(
-          blob,
-          resource.fileName || 'learning-material',
-        )
-
-        if (mode === 'open' && !popup) {
-          setResourceActionError(
-            'A new tab could not be opened. The file has been downloaded instead.',
-          )
-        }
+      const file = await downloadMentorLearningResource(resource.downloadPath)
+      if (tab) {
+        const address = URL.createObjectURL(file)
+        tab.location.href = address
+        window.setTimeout(() => URL.revokeObjectURL(address), 60_000)
       } else {
-        const objectUrl = URL.createObjectURL(blob)
-
-        popup.location.href = objectUrl
-
-        window.setTimeout(() => {
-          URL.revokeObjectURL(objectUrl)
-        }, 60_000)
+        saveFile(file, resource.fileName)
       }
     } catch (err) {
-      popup?.close()
-
-      if (mountedRef.current) {
-        setResourceActionError(
-          getErrorMessage(
-            err,
-            mode === 'open'
-              ? 'Unable to open this learning material.'
-              : 'Unable to download this learning material.',
-          ),
-        )
-      }
+      tab?.close()
+      setFileError(err instanceof Error ? err.message : 'Please try again.')
     } finally {
-      actionRequestRef.current = false
-
-      if (mountedRef.current) {
-        setDownloadingResourceId(null)
-      }
+      setBusyId(null)
     }
   }
 
-  async function openLearningResource(
-    resource: MentorLearningResource,
-  ) {
+  function renderActions(resource: MentorLearningResource) {
     if (resource.type === 'Video') {
-      openExternalVideo(resource)
-      return
+      return isWebLink(resource.externalUrl) ? (
+        <Button
+          kind="ghost"
+          size="sm"
+          renderIcon={Launch}
+          href={resource.externalUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label={`Watch ${resource.title}`}
+        >
+          Watch
+        </Button>
+      ) : (
+        <span className="county-page__muted">No link added</span>
+      )
     }
-
-    await retrieveFile(resource, 'open')
-  }
-
-  async function downloadLearningResource(
-    resource: MentorLearningResource,
-  ) {
-    await retrieveFile(resource, 'download')
+    if (!resource.downloadPath) {
+      return <span className="county-page__muted">{resource.needsActiveCohort ? 'Needs an active cohort' : 'No file added'}</span>
+    }
+    return (
+      <Button
+        kind="ghost"
+        size="sm"
+        renderIcon={Download}
+        disabled={busyId !== null}
+        aria-label={`Download ${resource.title}`}
+        onClick={() => void getFile(resource, 'download')}
+      >
+        {busyId === resource.id ? 'Loading...' : 'Download'}
+      </Button>
+    )
   }
 
   return (
-    <section className="mentor-resources">
-      <div className="mentor-resources__header">
-        <div>
-          <span className="mentor-resources__eyebrow">
-            MENTOR WORKSPACE
-          </span>
-
-          <h1>{title}</h1>
-
-          <p>
-            Access learning materials assigned to your training modules
-            to support your training sessions and mentee development.
-          </p>
-        </div>
-      </div>
-
-      {error && (
-        <div className="mentor-resources__feedback" role="alert">
-          <p>{error}</p>
-
-          <Button
-            kind="tertiary"
-            size="sm"
-            disabled={loading}
-            onClick={() => void loadResources()}
-          >
-            {loading ? 'Retrying...' : 'Retry'}
-          </Button>
-        </div>
+    <div className="county-page">
+      <PageHeader
+        title={title}
+        description="Reading, slides and videos of your cohorts' modules. Click the name of a PDF to read it."
+        loading={loading}
+        onRefresh={reload}
+      />
+      <MentorPageStatus assignmentId={assignmentId} error={error} hasData={data !== null} warnings={data?.warnings} />
+      {fileError && (
+        <InlineNotification
+          kind="error"
+          lowContrast
+          title="The file could not be opened"
+          subtitle={fileError}
+          onCloseButtonClick={() => setFileError('')}
+        />
       )}
-
-      {!loading && !error && (
+      {data && (
         <>
-          {warnings.length > 0 && (
-            <div className="mentor-resources__feedback" role="status">
-              <p>
-                Some learning materials could not be loaded. The
-                available results are shown below.
-              </p>
-
-              <ul>
-                {warnings.map((warning, index) => (
-                  <li key={`${warning}-${index}`}>{warning}</li>
-                ))}
-              </ul>
-
-              <Button
-                kind="tertiary"
-                size="sm"
-                disabled={loading}
-                onClick={() => void loadResources()}
-              >
-                Retry
-              </Button>
-            </div>
-          )}
-
-          <ResourceSummary
-            resources={resources}
-            isIncomplete={warnings.length > 0}
+          <StatTiles
+            label="Resource totals"
+            stats={[
+              { label: 'Module sections', value: count('Module section'), detail: 'What your mentees read' },
+              { label: 'E-books', value: count('E-book'), detail: 'Extra reading' },
+              { label: 'Slides', value: count('Slides'), detail: 'For your sessions' },
+              { label: 'Videos', value: count('Video'), detail: 'To watch online' },
+            ]}
           />
-
-          <section className="resource-directory">
-            <div className="resource-directory__header">
-              <div>
-                <h2>Learning resource library</h2>
-                <p>
-                  Browse active learning materials assigned to your
-                  training modules.
-                </p>
-              </div>
-
-              <span className="resource-directory__count">
-                {filteredResources.length}{' '}
-                {filteredResources.length === 1 ? 'resource' : 'resources'}
-              </span>
-            </div>
-
-            <ResourceFilters
-              searchTerm={searchTerm}
-              selectedModule={selectedModule}
-              selectedType={selectedType}
-              moduleOptions={moduleOptions}
-              onSearchChange={setSearchTerm}
-              onModuleChange={setSelectedModule}
-              onTypeChange={setSelectedType}
-              onClear={clearFilters}
-            />
-
-            <ResourceList
-              resources={filteredResources}
-              hasResources={resources.length > 0}
-              isIncomplete={warnings.length > 0}
-              onView={(resource) => {
-                setResourceActionError(null)
-                setSelectedResource(resource)
-              }}
-            />
-          </section>
+          <RecordTable
+            title="Resources"
+            rows={resources}
+            rowId={(resource) => resource.id}
+            searchText={(resource) => `${resource.title} ${resource.description} ${resource.moduleTitle} ${resource.fileName}`}
+            filters={[
+              { key: 'module', all: 'All modules', value: (resource) => resource.moduleTitle },
+              { key: 'type', all: 'All types', value: (resource) => resource.type },
+            ]}
+            empty="No resources yet. They show here after you give a module to a cohort."
+            columns={[
+              {
+                key: 'title',
+                header: 'Resource',
+                value: (resource) => resource.title,
+                cell: (resource) => (
+                  <div className="county-table__name">
+                    {resource.downloadPath && isPdf(resource) ? (
+                      <RecordLink onClick={() => void getFile(resource, 'open')}>{resource.title}</RecordLink>
+                    ) : (
+                      resource.title
+                    )}
+                    {resource.description && <span>{resource.description}</span>}
+                  </div>
+                ),
+              },
+              { key: 'module', header: 'Module', value: (resource) => resource.moduleTitle },
+              {
+                key: 'type',
+                header: 'Type',
+                value: (resource) => resource.type,
+                cell: (resource) => <Tag size="sm" type={TYPE_TAGS[resource.type]}>{resource.type}</Tag>,
+              },
+              { key: 'size', header: 'Size', value: (resource) => resource.fileSize || null, cell: (resource) => resource.fileSize || '–', notSortable: true },
+              { key: 'actions', header: 'File', onPhone: true, notSortable: true, value: () => null, cell: renderActions },
+            ]}
+          />
         </>
       )}
-
-      {loading && (
-        <div className="resource-empty" aria-live="polite">
-          <p>Loading learning materials...</p>
-        </div>
-      )}
-
-      {selectedResource && (
-        <div className="resource-details-overlay">
-          <button
-            type="button"
-            className="resource-details-overlay__backdrop"
-            aria-label="Close resource details"
-            onClick={closeResourceDetails}
-          />
-
-          <MentorResourceDetails
-            resource={selectedResource}
-            onClose={closeResourceDetails}
-            onOpen={() => void openLearningResource(selectedResource)}
-            onDownload={() => void downloadLearningResource(selectedResource)}
-            downloading={downloadingResourceId === selectedResource.id}
-            actionError={resourceActionError}
-          />
-        </div>
-      )}
-    </section>
+    </div>
   )
 }
+
+export default ResourcesPage
