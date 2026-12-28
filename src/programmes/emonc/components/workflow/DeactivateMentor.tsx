@@ -1,8 +1,7 @@
 import { useState } from 'react'
+import { Button, InlineNotification, Modal } from '@carbon/react'
 
 import { deactivateMentor } from '../../services/workflow.service.ts'
-
-import '../../styles/workflow.scss'
 
 interface DeactivateMentorProps {
   mentorId: string
@@ -34,42 +33,36 @@ function DeactivateMentor({ mentorId, mentorName, assignmentId, onDeactivated }:
   }
 
   if (done) {
-    return (
-      <p className="wf-notice wf-notice--success" role="status">
-        {mentorName}'s account is deactivated.
-      </p>
-    )
+    return <p role="status">{mentorName}'s account is deactivated.</p>
   }
 
   return (
     <>
-      <button type="button" className="wf-button wf-button--danger" onClick={() => setConfirming(true)}>
+      <Button kind="danger--tertiary" size="md" onClick={() => setConfirming(true)}>
         Deactivate account
-      </button>
+      </Button>
 
       {confirming && (
-        <div className="wf-overlay" role="presentation">
-          <div className="wf-dialog" role="alertdialog" aria-modal="true" aria-labelledby="deactivate-mentor-heading">
-            <h3 id="deactivate-mentor-heading">Deactivate {mentorName}?</h3>
-            <p>
-              They will no longer be able to sign in. Their cohorts, assessments and history are kept. Only a system
-              administrator can turn the account back on.
-            </p>
-            {error && (
-              <p className="wf-notice wf-notice--error" role="alert">
-                {error}
-              </p>
-            )}
-            <div className="wf-dialog-actions">
-              <button type="button" className="wf-button" disabled={saving} onClick={() => setConfirming(false)}>
-                Go back
-              </button>
-              <button type="button" className="wf-button wf-button--primary" disabled={saving} onClick={() => void handleDeactivate()}>
-                {saving ? 'Deactivating...' : 'Deactivate'}
-              </button>
-            </div>
-          </div>
-        </div>
+        <Modal
+          open
+          danger
+          alert
+          size="sm"
+          modalHeading={`Deactivate ${mentorName}?`}
+          primaryButtonText={saving ? 'Deactivating...' : 'Deactivate'}
+          secondaryButtonText="Go back"
+          primaryButtonDisabled={saving}
+          onRequestClose={() => setConfirming(false)}
+          onRequestSubmit={() => void handleDeactivate()}
+        >
+          <p>
+            They will no longer be able to sign in. Their cohorts, assessments and history are kept. Only a system
+            administrator can turn the account back on.
+          </p>
+          {error && (
+            <InlineNotification kind="error" lowContrast hideCloseButton title="The account was not deactivated" subtitle={error} />
+          )}
+        </Modal>
       )}
     </>
   )
