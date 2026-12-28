@@ -1,7 +1,8 @@
 import { Tag } from '@carbon/react'
 
-import type { CountyCohort, CountyMentee, CountyMentor } from '../../services/county-directory.api'
+import type { CountyCohort, CountyFacility, CountyMentee, CountyMentor } from '../../services/county-directory.api'
 import type { CountyMenteeRecord } from '../../services/county-mentees.api'
+import { RecordLink } from '../shared/DetailParts'
 import { formatDate, formatLabel } from '../shared/labels'
 import { ProgressValue, StatusTag } from '../shared/PageParts'
 import RecordTable from '../shared/RecordTable'
@@ -10,6 +11,7 @@ import RecordTable from '../shared/RecordTable'
 export type OpenRecord =
   | { kind: 'mentor'; id: string }
   | { kind: 'cohort'; id: string }
+  | { kind: 'facility'; id: string }
   | { kind: 'mentee'; id: string; membershipId?: string }
 
 interface ListProps<Item> {
@@ -24,7 +26,7 @@ interface ListProps<Item> {
 function NameLink({ name, detail, onClick }: { name: string; detail?: string; onClick: () => void }) {
   return (
     <span className="county-table__name">
-      <button type="button" className="cds--link" onClick={onClick}>{name || 'Unnamed'}</button>
+      <RecordLink onClick={onClick}>{name || 'Unnamed'}</RecordLink>
       {detail && <span>{detail}</span>}
     </span>
   )
@@ -124,6 +126,59 @@ export function CohortList({ items, onOpen, title = 'Cohorts', showMentor = true
           onPhone: true,
           value: (cohort) => formatLabel(cohort.status),
           cell: (cohort) => <StatusTag status={cohort.status} />,
+        },
+      ]}
+    />
+  )
+}
+
+const facilityStatus = (facility: CountyFacility) =>
+  facility.activeCohorts > 0 ? 'Active cohort' : facility.cohorts.length > 0 ? 'No active cohort' : NO_COHORT
+
+export function FacilityList({ items, onOpen, title = 'Facilities', ...text }: ListProps<CountyFacility>) {
+  return (
+    <RecordTable
+      {...text}
+      title={title}
+      rows={items}
+      rowId={(facility) => facility.id}
+      searchText={(facility) => `${facility.name} ${facility.mflCode} ${facility.subCounty}`}
+      filters={[
+        { key: 'sub-county', all: 'All sub-counties', value: (facility) => facility.subCounty },
+        { key: 'level', all: 'All levels', value: (facility) => (facility.level ? formatLabel(facility.level) : '') },
+        { key: 'status', all: 'Any mentorship', value: facilityStatus },
+      ]}
+      columns={[
+        {
+          key: 'name',
+          header: 'Facility',
+          value: (facility) => facility.name,
+          cell: (facility) => (
+            <NameLink
+              name={facility.name}
+              detail={[facility.level && formatLabel(facility.level), facility.subCounty].filter(Boolean).join(' · ')}
+              onClick={() => onOpen({ kind: 'facility', id: facility.id })}
+            />
+          ),
+        },
+        { key: 'cohorts', header: 'Cohorts', value: (facility) => facility.cohorts.length },
+        { key: 'mentors', header: 'Mentors', value: (facility) => facility.mentorCount },
+        { key: 'mentees', header: 'Mentees', value: (facility) => facility.menteeCount },
+        {
+          key: 'progress',
+          header: 'Progress',
+          value: (facility) => facility.progress,
+          cell: (facility) => <ProgressValue name={facility.name} value={facility.progress} />,
+        },
+        {
+          key: 'status',
+          header: 'Mentorship',
+          onPhone: true,
+          value: facilityStatus,
+          cell: (facility) => {
+            const status = facilityStatus(facility)
+            return <Tag size="sm" type={status === 'Active cohort' ? 'green' : status === NO_COHORT ? 'blue' : 'gray'}>{status}</Tag>
+          },
         },
       ]}
     />
