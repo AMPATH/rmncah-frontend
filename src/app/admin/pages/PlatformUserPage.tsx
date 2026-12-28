@@ -15,6 +15,7 @@ import {
   deleteUserPermanently,
   getUser,
   listRoles,
+  listUsers,
   orgAssignmentsOf,
   resendInvitation,
   restoreUser,
@@ -29,6 +30,7 @@ import {
 import { describeHeld, fullName, heldRoles, levelLabels, levelOfRole, moduleLabels, type HeldRole } from '../utils/roleRules';
 import { messageOf, useAsync } from '../hooks/useAsync';
 import { useAuth } from '../../auth/hooks/useAuth';
+import { AuthError } from '../../auth/services/authApi';
 import PlacePicker from '../components/PlacePicker';
 import StatusTag from '../components/StatusTag';
 import AdminBackButton from '../components/AdminBackButton';
@@ -43,8 +45,16 @@ interface Loaded {
 }
 
 async function load(id: string): Promise<Loaded> {
-  const [user, roles, roleAssignments, orgs] = await Promise.all([getUser(id), listRoles(), roleAssignmentsOf(id), orgAssignmentsOf(id)]);
-  return { user, roles, held: heldRoles(roleAssignments, roles, orgs) };
+  try {
+    const [user, roles, roleAssignments, orgs] = await Promise.all([getUser(id), listRoles(), roleAssignmentsOf(id), orgAssignmentsOf(id)]);
+    return { user, roles, held: heldRoles(roleAssignments, roles, orgs) };
+  } catch (error) {
+    // The backend answers 404 for a deactivated account, but still has it in the full list.
+    if (!(error instanceof AuthError) || error.status !== 404) throw error;
+    const user = (await listUsers()).find((item) => item.id === id && item.status === 'DEACTIVATED');
+    if (!user) throw error;
+    return { user, roles: [], held: [] };
+  }
 }
 
 function when(iso: string | null) {
@@ -113,6 +123,8 @@ function PlatformUserPage() {
   if (!user) return null;
 
   const isMe = user.id === myId;
+  // The backend refuses changes to a deactivated account until it is restored.
+  const isDeactivated = user.status === 'DEACTIVATED';
   // The backend deletes only deactivated or pending accounts, never your own.
   const canDelete = canDeletePermanently && !isMe && (user.status === 'DEACTIVATED' || user.status === 'PENDING');
 
@@ -142,7 +154,7 @@ function PlatformUserPage() {
 
       <div className="platform-card">
         <h2>Details</h2>
-        {editing ? (
+        {editing && !isDeactivated ? (
           <Stack gap={5}>
             <TextInput id="edit-first" labelText="First name" value={draft.firstName} onChange={(event) => setDraft({ ...draft, firstName: event.target.value })} />
             <TextInput id="edit-last" labelText="Last name" value={draft.lastName} onChange={(event) => setDraft({ ...draft, lastName: event.target.value })} />
@@ -190,16 +202,18 @@ function PlatformUserPage() {
               <dt>Added</dt>
               <dd>{when(user.createdAt)}</dd>
             </dl>
-            <Button
-              kind="tertiary"
-              size="sm"
-              onClick={() => {
-                setDraft({ firstName: user.firstName, lastName: user.lastName, phoneNumber: user.phoneNumber ?? '' });
-                setEditing(true);
-              }}
-            >
-              Edit details
-            </Button>
+            {!isDeactivated && (
+              <Button
+                kind="tertiary"
+                size="sm"
+                onClick={() => {
+                  setDraft({ firstName: user.firstName, lastName: user.lastName, phoneNumber: user.phoneNumber ?? '' });
+                  setEditing(true);
+                }}
+              >
+                Edit details
+              </Button>
+            )}
           </>
         )}
       </div>
@@ -209,7 +223,9 @@ function PlatformUserPage() {
         {user.status === 'PENDING' && (
           <p className="platform__hint">They haven't set a password yet. A new invitation replaces the old link.</p>
         )}
-        {user.status === 'DEACTIVATED' && <p className="platform__hint">This account can't sign in. Restoring it lets them sign in again.</p>}
+        {isDeactivated && (
+          <p className="platform__hint">This account can't sign in. Restore it to let them sign in again, or to see and change their details and roles.</p>
+        )}
         {isMe && <p className="platform__hint">This is your own account, so you can't deactivate it here.</p>}
         {canDeletePermanently && !isMe && user.status === 'ACTIVE' && (
           <p className="platform__hint">To delete this account permanently, deactivate it first.</p>
@@ -244,96 +260,98 @@ function PlatformUserPage() {
         </div>
       </div>
 
-      <div className="platform-card">
-        <h2>Roles</h2>
-        {data.held.length === 0 && <p className="platform__muted">No roles yet. They can sign in but can't open any programme.</p>}
-        <ul className="platform-roles">
-          {data.held.map((held) => (
-            <li key={held.assignmentId}>
-              <span>
-                <strong>{moduleLabels[held.role.module]}</strong> · {describeHeld(held)}
-              </span>
-              <Button
-                kind="ghost"
-                size="sm"
-                aria-label={`Remove ${describeHeld(held)}`}
-                disabled={busy === held.assignmentId}
-                onClick={() => setRemoving(held)}
+      {!isDeactivated && (
+        <div className="platform-card">
+          <h2>Roles</h2>
+          {data.held.length === 0 && <p className="platform__muted">No roles yet. They can sign in but can't open any programme.</p>}
+          <ul className="platform-roles">
+            {data.held.map((held) => (
+              <li key={held.assignmentId}>
+                <span>
+                  <strong>{moduleLabels[held.role.module]}</strong> · {describeHeld(held)}
+                </span>
+                <Button
+                  kind="ghost"
+                  size="sm"
+                  aria-label={`Remove ${describeHeld(held)}`}
+                  disabled={busy === held.assignmentId}
+                  onClick={() => setRemoving(held)}
+                >
+                  Remove
+                </Button>
+              </li>
+            ))}
+          </ul>
+
+          <h3>Give a role</h3>
+          <Stack gap={5}>
+            <div className="platform-role-form">
+              <Select
+                id="give-module"
+                labelText="Programme"
+                value={module}
+                onChange={(event) => {
+                  setModule(event.target.value as ModuleCode);
+                  setRoleId('');
+                  setPlace(null);
+                }}
               >
-                Remove
-              </Button>
-            </li>
-          ))}
-        </ul>
-
-        <h3>Give a role</h3>
-        <Stack gap={5}>
-          <div className="platform-role-form">
-            <Select
-              id="give-module"
-              labelText="Programme"
-              value={module}
-              onChange={(event) => {
-                setModule(event.target.value as ModuleCode);
-                setRoleId('');
-                setPlace(null);
-              }}
-            >
-              {(Object.keys(moduleLabels) as ModuleCode[]).map((code) => (
-                <SelectItem key={code} value={code} text={moduleLabels[code]} />
-              ))}
-            </Select>
-            <Select
-              id="give-role"
-              labelText="Role"
-              value={roleId}
-              onChange={(event) => {
-                setRoleId(event.target.value);
-                setPlace(null);
-              }}
-            >
-              <SelectItem value="" text="Choose a role" />
-              {data.roles
-                .filter((item) => item.module === module)
-                .map((item) => (
-                  <SelectItem key={item.id} value={item.id} text={item.name} />
+                {(Object.keys(moduleLabels) as ModuleCode[]).map((code) => (
+                  <SelectItem key={code} value={code} text={moduleLabels[code]} />
                 ))}
-            </Select>
-          </div>
-          {role && roleLevel && (
-            <>
-              <p className="platform__hint">This role covers one {levelLabels[roleLevel].toLowerCase()}.</p>
-              <PlacePicker key={role.id} level={roleLevel} onChange={setPlace} />
-            </>
-          )}
-          {role && !roleLevel && (
-            <p className="platform__hint">
-              {role.scopeType === 'ROLE_ONLY' ? "This role isn't given at a place." : 'This role covers the whole programme.'}
-            </p>
-          )}
-          <div>
-            <BusyButton busy={busy === 'give'} busyText="Giving role..."
-              size="md"
-              disabled={!canGive || busy === 'give'}
-              onClick={() =>
-                void act(
-                  'give',
-                  async () => {
-                    await assignRole(user.id, roleId, roleLevel ? place : null);
-                    setRoleId('');
-                    setPlace(null);
-                  },
-                  `${role?.name ?? 'Role'} given.`,
-                )
-              }
-            >
-              Give role
-            </BusyButton>
-          </div>
-        </Stack>
-      </div>
+              </Select>
+              <Select
+                id="give-role"
+                labelText="Role"
+                value={roleId}
+                onChange={(event) => {
+                  setRoleId(event.target.value);
+                  setPlace(null);
+                }}
+              >
+                <SelectItem value="" text="Choose a role" />
+                {data.roles
+                  .filter((item) => item.module === module)
+                  .map((item) => (
+                    <SelectItem key={item.id} value={item.id} text={item.name} />
+                  ))}
+              </Select>
+            </div>
+            {role && roleLevel && (
+              <>
+                <p className="platform__hint">This role covers one {levelLabels[roleLevel].toLowerCase()}.</p>
+                <PlacePicker key={role.id} level={roleLevel} onChange={setPlace} />
+              </>
+            )}
+            {role && !roleLevel && (
+              <p className="platform__hint">
+                {role.scopeType === 'ROLE_ONLY' ? "This role isn't given at a place." : 'This role covers the whole programme.'}
+              </p>
+            )}
+            <div>
+              <BusyButton busy={busy === 'give'} busyText="Giving role..."
+                size="md"
+                disabled={!canGive || busy === 'give'}
+                onClick={() =>
+                  void act(
+                    'give',
+                    async () => {
+                      await assignRole(user.id, roleId, roleLevel ? place : null);
+                      setRoleId('');
+                      setPlace(null);
+                    },
+                    `${role?.name ?? 'Role'} given.`,
+                  )
+                }
+              >
+                Give role
+              </BusyButton>
+            </div>
+          </Stack>
+        </div>
+      )}
 
-      {canReadPermissions && (
+      {canReadPermissions && !isDeactivated && (
         <UserPermissions
           key={user.id}
           userId={user.id}
