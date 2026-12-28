@@ -4,6 +4,10 @@ import {
 } from '../../../../../app/auth/services/authApi.ts'
 
 import {
+  requestFile,
+} from '../../mentee/services/mentee.service.ts'
+
+import {
   getProgramLeadTrainingModules,
 } from './program-lead-training-modules.service'
 
@@ -200,6 +204,15 @@ export async function uploadProgramLeadSectionPdf(
     method: 'POST',
     body,
   })
+}
+
+// The backend serves a section's PDF only once its module is published.
+export function downloadProgramLeadSectionPdf(
+  sectionId: string,
+): Promise<Blob> {
+  return requestFile(
+    `/emonc/module-sections/${encodeURIComponent(sectionId)}/pdf/download`,
+  )
 }
 
 export async function removeProgramLeadSectionPdf(
