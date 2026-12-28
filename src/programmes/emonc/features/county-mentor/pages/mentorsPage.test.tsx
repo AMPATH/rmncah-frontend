@@ -35,20 +35,38 @@ const counts = {
   failedAttempts: 0,
 }
 
+const report = {
+  generatedAt: '',
+  county: { id: 'county', name: 'Test County', code: null },
+  mentors: [
+    { mentor: { id: 'm1', firstName: 'Test', lastName: 'Mentor', email: 'mentor@example.org' }, ...counts },
+    { mentor: { id: 'm2' }, ...counts },
+  ],
+}
+
+const invited = (id: string, firstName: string, extra = {}) => ({
+  id,
+  firstName,
+  lastName: 'Invited',
+  email: `${id}@example.org`,
+  status: 'ACTIVE',
+  createdBy: 'county-1',
+  ...extra,
+})
+
+function respond(accounts: () => Promise<unknown> = () => Promise.resolve({ data: [] })) {
+  vi.mocked(backendRequest).mockImplementation(((path: string) => {
+    if (path === '/mentors') return accounts()
+    if (path.startsWith('/emonc/mentees')) return Promise.resolve({ data: { data: [{ id: 'm5' }] } })
+    return Promise.resolve({ data: report })
+  }) as typeof backendRequest)
+}
+
 afterEach(cleanup)
 
 describe('MentorsPage', () => {
   it('still opens when a deactivated mentor comes back without a name', async () => {
-    vi.mocked(backendRequest).mockResolvedValue({
-      data: {
-        generatedAt: '',
-        county: { id: 'county', name: 'Test County', code: null },
-        mentors: [
-          { mentor: { id: 'm1', firstName: 'Test', lastName: 'Mentor', email: 'mentor@example.org' }, ...counts },
-          { mentor: { id: 'm2' }, ...counts },
-        ],
-      },
-    })
+    respond()
     render(<MentorsPage title="Mentors" />)
 
     const open = async (name: string) => {
@@ -61,5 +79,31 @@ describe('MentorsPage', () => {
 
     await open('Deactivated mentor')
     expect(screen.queryByRole('button', { name: 'Deactivate account' })).toBeNull()
+  })
+  it('adds mentors who accepted but have no cohort yet', async () => {
+    respond(() =>
+      Promise.resolve({
+        data: [
+          invited('m1', 'Already'),
+          invited('m3', 'New'),
+          invited('m4', 'Pending', { status: 'PENDING' }),
+          invited('m5', 'Mentee'),
+          invited('m6', 'Elsewhere', { createdBy: 'county-2' }),
+        ],
+      }),
+    )
+    render(<MentorsPage title="Mentors" />)
+
+    const row = (await screen.findByText('New Invited')).closest('tr') as HTMLElement
+    expect(within(row).getByText('No cohort yet')).toBeTruthy()
+    expect(screen.getByText('3 of 3 mentors')).toBeTruthy()
+    expect(screen.getAllByText('No cohort yet')).toHaveLength(1)
+  })
+
+  it('still shows the report when the invited mentors cannot be loaded', async () => {
+    respond(() => Promise.reject(new Error('Not allowed')))
+    render(<MentorsPage title="Mentors" />)
+    expect(await screen.findByText('Test Mentor')).toBeTruthy()
+    expect(screen.getByText('2 of 2 mentors')).toBeTruthy()
   })
 })
