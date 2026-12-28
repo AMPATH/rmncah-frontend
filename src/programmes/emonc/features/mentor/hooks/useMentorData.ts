@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 
 import { useAuth } from '../../../../../app/auth/hooks/useAuth'
 import { findMentorAssignmentId } from '../services/mentor-cohort.service'
@@ -18,6 +18,7 @@ export function useMentorData<Data>(load: (assignmentId: string) => Promise<Data
 
   const [reloadKey, setReloadKey] = useState(0)
   const [loaded, setLoaded] = useState<Loaded<Data> | null>(null)
+  const reload = useCallback(() => setReloadKey((key) => key + 1), [])
   const requestKey = `${assignmentId}:${reloadKey}`
 
   useEffect(() => {
@@ -46,6 +47,6 @@ export function useMentorData<Data>(load: (assignmentId: string) => Promise<Data
     data: loaded?.data ?? null,
     error: loaded?.error ?? '',
     loading: Boolean(assignmentId) && loaded?.key !== requestKey,
-    reload: () => setReloadKey((key) => key + 1),
+    reload,
   }
 }
