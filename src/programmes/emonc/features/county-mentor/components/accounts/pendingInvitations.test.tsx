@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 
 vi.mock('../../../../../../app/auth/services/authApi.ts', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../../../../../app/auth/services/authApi.ts')>()),
@@ -86,11 +86,10 @@ describe('PendingInvitations', () => {
     expect((screen.getByRole('button', { name: 'Resend invitation' }) as HTMLButtonElement).disabled).toBe(false)
   })
 
-  it('shows nothing when no one is pending, and loads again when asked', async () => {
+  it('says so when no one is pending, and loads again when asked', async () => {
     const all = accounts.splice(0)
     const { rerender } = render(<PendingInvitations roleCode="MENTOR" reloadKey={0} />)
-    await waitFor(() => expect(request).toHaveBeenCalledTimes(3))
-    expect(screen.queryByText('Pending invitations')).toBeNull()
+    expect(await screen.findByText(/No pending invitations/)).toBeTruthy()
 
     accounts.push(...all)
     rerender(<PendingInvitations roleCode="MENTOR" reloadKey={1} />)
