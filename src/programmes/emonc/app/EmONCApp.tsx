@@ -165,7 +165,7 @@ function App() {
     ).find((role) =>
       navigationByRole[role].groups
         .flatMap((group) => group.items)
-        .some((item) => item.path === path),
+        .some((item) => item.path === path.split('?')[0]),
     )
 
     if (!targetRole || !availableRoles.includes(targetRole)) {
