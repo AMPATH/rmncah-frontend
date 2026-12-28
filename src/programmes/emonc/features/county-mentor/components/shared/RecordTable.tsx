@@ -24,6 +24,8 @@ export interface Column<Row> {
   // Used for sorting, and shown as it is when there is no cell.
   value: (row: Row) => string | number | null
   cell?: (row: Row) => ReactNode
+  // For columns that hold buttons.
+  notSortable?: boolean
   // Other columns are hidden on phones.
   onPhone?: boolean
 }
@@ -144,7 +146,7 @@ function RecordTable<Row>({ title, description, rows, rowId, columns, filters = 
                 <TableHeader
                   key={column.key}
                   className={phoneClass(column, index)}
-                  isSortable
+                  isSortable={!column.notSortable}
                   isSortHeader={sort?.key === column.key}
                   sortDirection={sort?.key === column.key ? sort.direction : 'NONE'}
                   onClick={() => handleSort(column.key)}
