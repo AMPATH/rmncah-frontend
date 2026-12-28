@@ -35,6 +35,7 @@ import {
 
 import {
   countyMentorsApi,
+  withInvitedMentors,
 } from '../services/county-mentors.api.ts'
 
 import {
@@ -50,37 +51,6 @@ import '../styles/county-mentor-mentors.scss'
 
 interface MentorsPageProps {
   title: string
-}
-
-// Adds the mentors this county mentor invited who have no cohort yet, so are not in the report.
-function withInvitedMentors(
-  reported: CountyMentorRecord[],
-  invited: Awaited<ReturnType<typeof getAcceptedMentors>>,
-): CountyMentorRecord[] {
-  const reportedIds = new Set(reported.map((record) => record.mentor.id))
-
-  const missing = invited
-    .filter((person) => !reportedIds.has(person.userId))
-    .map((person) => ({
-      mentor: {
-        id: person.userId,
-        firstName: person.firstName,
-        lastName: person.lastName,
-        email: person.email,
-        isDeactivated: false,
-      },
-      totalCohorts: 0,
-      activeCohorts: 0,
-      completedCohorts: 0,
-      totalMentees: 0,
-      activeMentees: 0,
-      completedMentees: 0,
-      totalAssessmentAttempts: 0,
-      passedAttempts: 0,
-      failedAttempts: 0,
-    }))
-
-  return [...missing, ...reported]
 }
 
 interface MentorReportState {
