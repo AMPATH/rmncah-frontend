@@ -5,7 +5,7 @@ export const countyPlace = {
   level: 'COUNTY',
   place: { id: 'county', name: 'Test' },
   roles: [{ code: 'COUNTY_MENTOR_RH', module: 'EMONC' }],
-  permissions: [],
+  permissions: ['emonc.reports.read', 'emonc.reports.export'],
 }
 
 const cohort = (id: string, name: string, mentorId: string, mentorName: string | null, subCountyId = 'sub-1') => ({
@@ -13,7 +13,7 @@ const cohort = (id: string, name: string, mentorId: string, mentorName: string |
   name,
   status: 'ACTIVE',
   mentorId,
-  facility: { name: 'Test Facility', subCountyId },
+  facility: { id: `facility-${subCountyId}`, name: 'Test Facility', subCountyId },
   ...(mentorName ? { mentor: { firstName: mentorName, lastName: 'Mentor', email: `${mentorId}@example.org` } } : {}),
 })
 
@@ -52,6 +52,10 @@ const invited = (id: string, name: string, extra = {}) => ({
 })
 
 export const answers: Record<string, unknown> = {
+  '/facilities/emonc': [
+    { id: 'facility-sub-1', name: 'Test Facility', subCountyId: 'sub-1', level: 'LEVEL_4' },
+    { id: 'facility-new', name: 'Not reached yet', subCountyId: 'sub-1', level: 'LEVEL_3' },
+  ],
   '/sub-counties': [{ id: 'sub-1', name: 'Test sub-county' }],
   '/emonc/cohorts': [
     cohort('high', 'Cohort high', 'm1', 'High'),
