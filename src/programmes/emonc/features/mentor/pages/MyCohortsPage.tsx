@@ -27,7 +27,11 @@ function MyCohortsPage({ title }: { title: string }) {
   const [reloadKey, setReloadKey] = useState(0)
   const [loadedKey, setLoadedKey] = useState(-1)
   const [creating, setCreating] = useState(false)
-  const [opened, setOpened] = useState<{ id: string; notice: string } | null>(null)
+  // The learning plans page links here with the cohort to open.
+  const [opened, setOpened] = useState<{ id: string; notice: string } | null>(() => {
+    const id = new URLSearchParams(window.location.search).get('cohort')
+    return id ? { id, notice: '' } : null
+  })
 
   useEffect(() => {
     if (!assignmentId) return
