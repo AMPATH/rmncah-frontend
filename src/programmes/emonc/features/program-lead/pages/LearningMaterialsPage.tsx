@@ -31,7 +31,10 @@ import {
   Edit,
   TrashCan,
   Video,
+  View,
 } from '@carbon/icons-react'
+
+import MaterialViewer from '../../mentee/components/MaterialViewer'
 
 import type {
   ProgramLeadTrainingModule,
@@ -50,6 +53,15 @@ import type {
   ProgramLeadLearningMaterial,
 } from '../services/program-lead-learning-materials.service'
 
+import {
+  downloadProgramLeadSectionPdf,
+} from '../services/program-lead-module-sections.service'
+
+import type {
+  ProgramLeadModuleSection,
+} from '../services/program-lead-module-sections.service'
+
+import '../../mentee/styles/mentee-ui.scss'
 import '../styles/program-lead-learning-materials.scss'
 
 interface LearningMaterialsPageProps {
@@ -74,6 +86,9 @@ const materialTypes: {
   { value: 'SLIDES', label: 'Slides' },
   { value: 'VIDEO', label: 'Video' },
 ]
+
+// Filter value for PDFs that belong to module sections.
+const SECTION_PDF_TYPE = 'SECTION_PDF'
 
 const tableHeaders = [
   'Resource',
@@ -169,6 +184,9 @@ const LearningMaterialsPage = ({
   const [modules, setModules] = useState<ProgramLeadTrainingModule[]>([])
   const [materials, setMaterials] = useState<ProgramLeadLearningMaterial[]>([])
 
+  const [sectionPdfs, setSectionPdfs] =
+    useState<ProgramLeadModuleSection[] | null>(null)
+
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
@@ -182,6 +200,9 @@ const LearningMaterialsPage = ({
 
   const [editingMaterial, setEditingMaterial] =
     useState<ProgramLeadLearningMaterial | null>(null)
+
+  const [sectionToView, setSectionToView] =
+    useState<ProgramLeadModuleSection | null>(null)
 
   const [materialToDelete, setMaterialToDelete] =
     useState<ProgramLeadLearningMaterial | null>(null)
@@ -200,6 +221,7 @@ const LearningMaterialsPage = ({
 
         setModules(result.modules)
         setMaterials(result.materials)
+        setSectionPdfs(result.sectionPdfs)
         setLoadError(null)
       } catch (error) {
         if (cancelled) return
@@ -233,6 +255,7 @@ const LearningMaterialsPage = ({
 
       setModules(result.modules)
       setMaterials(result.materials)
+      setSectionPdfs(result.sectionPdfs)
     } catch (error) {
       setLoadError(
         error instanceof Error
@@ -286,6 +309,32 @@ const LearningMaterialsPage = ({
       return matchesSearch && matchesModule && matchesType
     })
   }, [materials, modules, searchTerm, moduleFilter, typeFilter])
+
+  const filteredSectionPdfs = useMemo(() => {
+    const normalizedSearch = searchTerm.trim().toLowerCase()
+
+    return (sectionPdfs ?? []).filter((section) => {
+      const module = modules.find(
+        (item) => item.id === section.trainingModuleId,
+      )
+
+      const matchesSearch = [
+        section.title,
+        section.pdf?.fileName,
+        section.id,
+        module?.title,
+      ].some((text) => text?.toLowerCase().includes(normalizedSearch))
+
+      const matchesModule =
+        moduleFilter === 'all' ||
+        section.trainingModuleId === moduleFilter
+
+      const matchesType =
+        typeFilter === 'all' || typeFilter === SECTION_PDF_TYPE
+
+      return matchesSearch && matchesModule && matchesType
+    })
+  }, [sectionPdfs, modules, searchTerm, moduleFilter, typeFilter])
 
   const statistics = useMemo(
     () => ({
@@ -648,6 +697,12 @@ const LearningMaterialsPage = ({
         </p>
       )}
 
+      {!loading && !loadError && sectionPdfs === null && (
+        <p role="alert">
+          Section PDFs could not be loaded, so they are not listed below.
+        </p>
+      )}
+
       {actionError && !isModalOpen && !materialToDelete && (
         <p role="alert">{actionError}</p>
       )}
@@ -696,6 +751,17 @@ const LearningMaterialsPage = ({
             <strong>{statistics.videos}</strong>
           </div>
         </div>
+
+        <div className="program-learning-materials__stat-card">
+          <div className="program-learning-materials__stat-icon program-learning-materials__stat-icon--pdf">
+            <Document size={20} />
+          </div>
+
+          <div>
+            <span>Section PDFs</span>
+            <strong>{sectionPdfs?.length ?? '—'}</strong>
+          </div>
+        </div>
       </section>
 
       <section className="program-learning-materials__directory">
@@ -709,7 +775,8 @@ const LearningMaterialsPage = ({
           </div>
 
           <span className="program-learning-materials__record-count">
-            {filteredMaterials.length} of {materials.length} materials
+            {filteredMaterials.length + filteredSectionPdfs.length} of{' '}
+            {materials.length + (sectionPdfs?.length ?? 0)} items
           </span>
         </div>
 
@@ -765,6 +832,8 @@ const LearningMaterialsPage = ({
                   text={type.label}
                 />
               ))}
+
+              <SelectItem value={SECTION_PDF_TYPE} text="Section PDF" />
             </Select>
           </div>
         </div>
@@ -900,7 +969,58 @@ const LearningMaterialsPage = ({
                 </TableRow>
               ))}
 
-              {filteredMaterials.length === 0 && (
+              {filteredSectionPdfs.map((section) => (
+                <TableRow key={`section-${section.id}`}>
+                  <TableCell>
+                    <div className="program-learning-materials__resource">
+                      <strong>{section.title}</strong>
+                      <span>{section.id}</span>
+                    </div>
+                  </TableCell>
+
+                  <TableCell>
+                    <span className="program-learning-materials__module-name">
+                      {getModuleTitle(section.trainingModuleId)}
+                    </span>
+                  </TableCell>
+
+                  <TableCell>
+                    <Tag type="red">Section PDF</Tag>
+                  </TableCell>
+
+                  <TableCell>
+                    <div className="program-learning-materials__file">
+                      <span>{section.pdf?.fileName}</span>
+                      <small>
+                        {formatFileSize(section.pdf?.fileSize ?? null)}
+                      </small>
+                    </div>
+                  </TableCell>
+
+                  <TableCell>
+                    {formatDate(section.updatedAt)}
+                  </TableCell>
+
+                  <TableCell>
+                    <div className="program-learning-materials__actions">
+                      {getModule(section.trainingModuleId)?.status === 'Published' ? (
+                        <Button
+                          kind="ghost"
+                          size="sm"
+                          renderIcon={View}
+                          onClick={() => setSectionToView(section)}
+                        >
+                          View
+                        </Button>
+                      ) : (
+                        <Tag type="gray">Publish module to view</Tag>
+                      )}
+                    </div>
+                  </TableCell>
+                </TableRow>
+              ))}
+
+              {filteredMaterials.length + filteredSectionPdfs.length === 0 && (
                 <TableRow>
                   <TableCell colSpan={tableHeaders.length}>
                     <div className="program-learning-materials__empty">
@@ -949,6 +1069,21 @@ const LearningMaterialsPage = ({
           </Table>
         </div>
       </section>
+
+      {sectionToView?.pdf && (
+        <MaterialViewer
+          key={sectionToView.id}
+          material={{
+            id: sectionToView.id,
+            title: sectionToView.title,
+            hasFile: true,
+            fileName: sectionToView.pdf.fileName,
+            externalUrl: null,
+          }}
+          loadFile={() => downloadProgramLeadSectionPdf(sectionToView.id)}
+          onClose={() => setSectionToView(null)}
+        />
+      )}
 
       <Modal
         open={isModalOpen}
