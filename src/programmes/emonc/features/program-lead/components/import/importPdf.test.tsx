@@ -99,6 +99,31 @@ describe('ImportPdfModal', () => {
     expect(plan.videos).toEqual([])
   })
 
+  it('selects and clears all section slides at once', async () => {
+    vi.mocked(readPdfPages).mockResolvedValue(pages)
+    render(<ImportPdfModal open onClose={() => {}} onImported={() => {}} />)
+
+    fireEvent.change(screen.getByLabelText('Slides PDF'), { target: { files: [await buildPdf(4)] } })
+    const selectAll = (await screen.findByLabelText('Select all slides (0 of 3 selected)')) as HTMLInputElement
+    const slides = ['Risk factors for cord prolapse (slide 2)', 'Diagnosis (slide 3)', 'Videos (slide 4)'].map(
+      (label) => screen.getByLabelText(label) as HTMLInputElement,
+    )
+
+    fireEvent.click(slides[0])
+    expect(selectAll.checked).toBe(false)
+    expect(selectAll.indeterminate).toBe(true)
+
+    fireEvent.click(selectAll)
+    expect(slides.every((slide) => slide.checked)).toBe(true)
+    expect(selectAll.checked).toBe(true)
+    expect(selectAll.indeterminate).toBe(false)
+    expect(screen.getByText('(slides 1–2)')).toBeTruthy()
+
+    fireEvent.click(selectAll)
+    expect(slides.some((slide) => slide.checked)).toBe(false)
+    expect(screen.getByLabelText('Select all slides (0 of 3 selected)')).toBeTruthy()
+  })
+
   it('asks for a PDF when another kind of file is chosen', async () => {
     render(<ImportPdfModal open onClose={() => {}} onImported={() => {}} />)
     fireEvent.change(screen.getByLabelText('Slides PDF'), { target: { files: [new File(['x'], 'Module 4.pptx')] } })
