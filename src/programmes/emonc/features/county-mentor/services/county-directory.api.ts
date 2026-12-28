@@ -16,6 +16,7 @@ export interface CountyCohort {
   status: string
   startDate: string
   endDate: string
+  facilityId: string
   facility: string
   mentorId: string
   mentorName: string
@@ -46,11 +47,35 @@ export interface CountyMentee {
   cohort: CountyCohort | null
 }
 
+export interface CountyFacility {
+  id: string
+  name: string
+  mflCode: string
+  level: string
+  subCounty: string
+  cohorts: CountyCohort[]
+  activeCohorts: number
+  mentorCount: number
+  menteeCount: number
+  progress: number | null
+}
+
 export interface CountyDirectory {
   cohorts: CountyCohort[]
+  facilities: CountyFacility[]
+  // false when only the facilities that have a cohort could be loaded.
+  hasAllFacilities: boolean
   mentors: CountyMentor[]
   mentees: CountyMentee[]
   progress: number | null
+}
+
+export interface ApiFacility {
+  id: string
+  name: string
+  subCountyId: string
+  mflCode?: string | null
+  level?: string | null
 }
 
 export interface ApiCohort {
@@ -61,7 +86,7 @@ export interface ApiCohort {
   startDate?: string | null
   endDate?: string | null
   mentorId: string
-  facility?: { name: string; subCountyId: string } | null
+  facility?: ApiFacility | null
   // Missing when the mentor's account was deactivated.
   mentor?: { firstName: string; lastName: string; email: string } | null
 }
@@ -95,6 +120,9 @@ export function buildDirectory(
   cohortList: ApiCohort[],
   records: CountyMenteeRecord[],
   accepted: { mentors: PendingInvitation[]; mentees: PendingInvitation[] },
+  // null when the full list could not be loaded.
+  facilityList: ApiFacility[] | null,
+  subCounties: { id: string; name: string }[],
 ): CountyDirectory {
   const cohorts = cohortList
     .map((cohort): CountyCohort => {
@@ -106,6 +134,7 @@ export function buildDirectory(
         status: cohort.status,
         startDate: cohort.startDate ?? '',
         endDate: cohort.endDate ?? '',
+        facilityId: cohort.facility?.id ?? '',
         facility: cohort.facility?.name ?? '',
         mentorId: cohort.mentorId,
         mentorName: cohort.mentor ? `${cohort.mentor.firstName} ${cohort.mentor.lastName}`.trim() : 'Deactivated mentor',
@@ -163,12 +192,46 @@ export function buildDirectory(
       mentees.push({ id: person.userId, name: person.name, email: person.email, record: null, cohort: null }),
     )
 
+  const facilities = new Map<string, CountyFacility>()
+  // The full list has active facilities only. One that was closed still shows if it has a cohort.
+  ;[...(facilityList ?? []), ...cohortList.map((cohort) => cohort.facility)].forEach((facility) => {
+    if (!facility || facilities.has(facility.id)) return
+    const own = cohorts.filter((cohort) => cohort.facilityId === facility.id)
+    const members = own.flatMap((cohort) => cohort.members)
+    facilities.set(facility.id, {
+      id: facility.id,
+      name: facility.name,
+      mflCode: facility.mflCode ?? '',
+      level: facility.level ?? '',
+      subCounty: subCounties.find((item) => item.id === facility.subCountyId)?.name ?? '',
+      cohorts: own,
+      activeCohorts: own.filter((cohort) => cohort.status === 'ACTIVE').length,
+      mentorCount: new Set(own.map((cohort) => cohort.mentorId)).size,
+      menteeCount: countCurrent(members),
+      progress: averageProgress(members),
+    })
+  })
+
   return {
     cohorts,
+    facilities: [...facilities.values()].sort(byName),
+    hasAllFacilities: facilityList !== null,
     mentors: [...mentors.values()].sort(byName),
     mentees: mentees.sort(byName),
     progress: averageProgress(records),
   }
+}
+
+// Every active facility in the county, whether or not it has a cohort.
+async function getActiveFacilities(assignmentId: string): Promise<ApiFacility[]> {
+  const getPage = (page: number) =>
+    backendRequest<ApiFacility[]>(`/facilities/emonc?page=${page}&limit=100`, {
+      headers: { 'x-organization-assignment-id': assignmentId },
+    })
+  const first = await getPage(1)
+  const totalPages = first.meta?.totalPages ?? 1
+  const rest = await Promise.all(Array.from({ length: totalPages - 1 }, (_, index) => getPage(index + 2)))
+  return [first, ...rest].flatMap((reply) => reply.data)
 }
 
 export async function getCountyDirectory(
@@ -176,17 +239,18 @@ export async function getCountyDirectory(
   countyId: string,
   userId: string,
 ): Promise<CountyDirectory> {
-  const [{ data: allCohorts }, subCounties, report, accepted] = await Promise.all([
+  const [{ data: allCohorts }, subCounties, report, accepted, facilities] = await Promise.all([
     backendRequest<ApiCohort[]>('/emonc/cohorts'),
     listSubCounties(countyId),
     countyMenteesApi.getMentees(assignmentId),
-    // The pages still work if this extra list can't be loaded.
+    // The pages still work if these two extra lists can't be loaded.
     getAcceptedPeople(userId).catch(() => ({ mentors: [], mentees: [] })),
+    getActiveFacilities(assignmentId).catch(() => null),
   ])
 
   // The backend returns the cohorts of every county, so keep only those in this county.
   const subCountyIds = new Set(subCounties.map((item) => item.id))
   const cohorts = allCohorts.filter((cohort) => cohort.facility && subCountyIds.has(cohort.facility.subCountyId))
 
-  return buildDirectory(cohorts, report.mentees, accepted)
+  return buildDirectory(cohorts, report.mentees, accepted, facilities, subCounties)
 }
