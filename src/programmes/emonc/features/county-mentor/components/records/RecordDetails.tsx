@@ -1,8 +1,6 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import {
-  Breadcrumb,
-  BreadcrumbItem,
   InlineNotification,
   SkeletonText,
   Tab,
@@ -16,9 +14,10 @@ import {
 import DeactivateMentor from '../../../../components/workflow/DeactivateMentor'
 import { getMenteeHistory } from '../../../../services/workflow.service'
 import type { HistoryEntry } from '../../../../services/workflow.service'
-import type { CountyCohort, CountyDirectory, CountyMentor } from '../../services/county-directory.api'
+import type { CountyCohort, CountyDirectory, CountyFacility, CountyMentor } from '../../services/county-directory.api'
 import { hasLeft } from '../../services/county-directory.api'
 import type { CountyMenteeRecord } from '../../services/county-mentees.api'
+import { DetailHeader, Facts, RecordLink, Trail } from '../shared/DetailParts'
 import { formatDate, formatLabel } from '../shared/labels'
 import { ProgressValue, StatTiles, StatusTag } from '../shared/PageParts'
 import RecordTable from '../shared/RecordTable'
@@ -26,39 +25,6 @@ import { CohortList, MemberList } from './RecordLists'
 import type { OpenRecord } from './RecordLists'
 
 const percent = (value: number | null) => (value === null ? '–' : `${value}%`)
-
-function Facts({ facts }: { facts: [string, ReactNode][] }) {
-  return (
-    <dl className="county-page__facts">
-      {facts.map(([label, value]) => (
-        <div key={label}>
-          <dt>{label}</dt>
-          <dd>{value || 'Not recorded'}</dd>
-        </div>
-      ))}
-    </dl>
-  )
-}
-
-function DetailHeader({ title, subtitle, tag, action }: { title: string; subtitle?: string; tag?: ReactNode; action?: ReactNode }) {
-  const heading = useRef<HTMLHeadingElement>(null)
-
-  // Start at the top, and let a screen reader say what was opened.
-  useEffect(() => heading.current?.focus(), [])
-
-  return (
-    <header className="county-page__header">
-      <div>
-        <div className="county-page__title">
-          <h1 ref={heading} tabIndex={-1}>{title}</h1>
-          {tag}
-        </div>
-        {subtitle && <p>{subtitle}</p>}
-      </div>
-      {action}
-    </header>
-  )
-}
 
 function assessmentStat(members: CountyMenteeRecord[]) {
   const attempts = members.reduce((sum, member) => sum + member.summary.totalAssessmentAttempts, 0)
@@ -142,16 +108,49 @@ function CohortDetails({ cohort, onOpen }: { cohort: CountyCohort; onOpen: (reco
         facts={[
           [
             'Mentor',
-            <button key="mentor" type="button" className="cds--link" onClick={() => onOpen({ kind: 'mentor', id: cohort.mentorId })}>
+            <RecordLink key="mentor" onClick={() => onOpen({ kind: 'mentor', id: cohort.mentorId })}>
               {cohort.mentorName}
-            </button>,
+            </RecordLink>,
           ],
-          ['Facility', cohort.facility],
+          [
+            'Facility',
+            <RecordLink key="facility" onClick={() => onOpen({ kind: 'facility', id: cohort.facilityId })}>
+              {cohort.facility}
+            </RecordLink>,
+          ],
           ['Starts', formatDate(cohort.startDate)],
           ['Ends', formatDate(cohort.endDate)],
         ]}
       />
       <MemberList items={cohort.members} onOpen={onOpen} empty="This cohort has no mentees yet." />
+    </>
+  )
+}
+
+// ---- Facility ----
+
+function FacilityDetails({ facility, onOpen }: { facility: CountyFacility; onOpen: (record: OpenRecord) => void }) {
+  const members = facility.cohorts.flatMap((cohort) => cohort.members)
+
+  return (
+    <>
+      <DetailHeader
+        title={facility.name}
+        subtitle={[facility.level && formatLabel(facility.level), facility.subCounty, facility.mflCode && `MFL code ${facility.mflCode}`]
+          .filter(Boolean)
+          .join(' · ')}
+      />
+      <StatTiles
+        label="Facility totals"
+        stats={[
+          { label: 'Cohorts', value: facility.cohorts.length, detail: `${facility.activeCohorts} active` },
+          { label: 'Mentors', value: facility.mentorCount, detail: 'With a cohort here' },
+          { label: 'Mentees', value: facility.menteeCount, detail: 'In cohorts here' },
+          { label: 'Average progress', value: percent(facility.progress), detail: 'Of mentees here' },
+        ]}
+      />
+      <CohortList items={facility.cohorts} onOpen={onOpen} empty="No mentor has started a cohort at this facility yet." />
+      <MemberList items={members} onOpen={onOpen} empty="No mentees at this facility yet." />
     </>
   )
 }
@@ -259,16 +258,16 @@ function MenteeDetails({ id, name, email, record, cohort, onOpen }: MenteeDetail
         facts={[
           [
             'Cohort',
-            <button key="cohort" type="button" className="cds--link" onClick={() => onOpen({ kind: 'cohort', id: record.cohort.id })}>
+            <RecordLink key="cohort" onClick={() => onOpen({ kind: 'cohort', id: record.cohort.id })}>
               {record.cohort.name}
-            </button>,
+            </RecordLink>,
           ],
           [
             'Mentor',
             cohort && (
-              <button key="mentor" type="button" className="cds--link" onClick={() => onOpen({ kind: 'mentor', id: cohort.mentorId })}>
+              <RecordLink key="mentor" onClick={() => onOpen({ kind: 'mentor', id: cohort.mentorId })}>
                 {cohort.mentorName}
-              </button>
+              </RecordLink>
             ),
           ],
           ['Facility', record.facility?.name],
@@ -376,6 +375,9 @@ function RecordDetails({ rootTitle, directory, assignmentId, trail, onTrailChang
     } else if (open.kind === 'cohort') {
       const cohort = directory.cohorts.find((item) => item.id === open.id)
       if (cohort) return { name: cohort.name, view: <CohortDetails cohort={cohort} onOpen={handleOpen} /> }
+    } else if (open.kind === 'facility') {
+      const facility = directory.facilities.find((item) => item.id === open.id)
+      if (facility) return { name: facility.name, view: <FacilityDetails facility={facility} onOpen={handleOpen} /> }
     } else {
       const mentee = directory.mentees.find((item) => item.id === open.id)
       if (mentee) {
@@ -394,22 +396,12 @@ function RecordDetails({ rootTitle, directory, assignmentId, trail, onTrailChang
 
   return (
     <>
-      <Breadcrumb noTrailingSlash aria-label="Way back">
-        <BreadcrumbItem>
-          <button type="button" className="cds--link" onClick={() => onTrailChange([])}>{rootTitle}</button>
-        </BreadcrumbItem>
-        {trail.map((item, index) => (
-          <BreadcrumbItem key={`${item.kind}-${item.id}`} isCurrentPage={index === trail.length - 1}>
-            {index === trail.length - 1 ? (
-              find(item).name
-            ) : (
-              <button type="button" className="cds--link" onClick={() => onTrailChange(trail.slice(0, index + 1))}>
-                {find(item).name}
-              </button>
-            )}
-          </BreadcrumbItem>
-        ))}
-      </Breadcrumb>
+      <Trail
+        steps={[
+          { label: rootTitle, onClick: () => onTrailChange([]) },
+          ...trail.map((item, index) => ({ label: find(item).name, onClick: () => onTrailChange(trail.slice(0, index + 1)) })),
+        ]}
+      />
       <div className="county-page__details" key={`${open.kind}-${open.id}`}>{find(open).view}</div>
     </>
   )
