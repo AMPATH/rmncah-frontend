@@ -37,4 +37,13 @@ export const countyOverviewApi = {
       '/emonc/feedback/county',
     )
   },
+
+  // How many follow-up actions are waiting for this county mentor's review.
+  async getActionsToReview(): Promise<number> {
+    const actions = await requestArray<{ status: string }>(
+      '/emonc/challenges/actions/created-by-me',
+    )
+
+    return actions.filter((action) => action.status === 'SUBMITTED_FOR_REVIEW').length
+  },
 }
