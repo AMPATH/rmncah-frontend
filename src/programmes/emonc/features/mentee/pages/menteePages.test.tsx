@@ -991,10 +991,14 @@ describe('Notifications bell', () => {
   it('shows the unread count, marks read and deletes', async () => {
     notesMock.getUnreadCount.mockResolvedValue(2)
     notesMock.getNotifications.mockResolvedValue(list)
-    notesMock.markNotificationRead.mockResolvedValue()
-    notesMock.markAllNotificationsRead.mockResolvedValue()
-    notesMock.deleteNotification.mockResolvedValue()
-    render(<NotificationsBell />)
+    // The bell asks the backend for the count again after each change.
+    notesMock.markNotificationRead.mockImplementation(async () => {
+      notesMock.getUnreadCount.mockResolvedValue(1)
+    })
+    notesMock.deleteNotification.mockImplementation(async () => {
+      notesMock.getUnreadCount.mockResolvedValue(0)
+    })
+    render(<NotificationsBell onNavigate={() => {}} />)
 
     const bell = await screen.findByRole('button', { name: 'Notifications, 2 unread' })
     fireEvent.click(bell)
