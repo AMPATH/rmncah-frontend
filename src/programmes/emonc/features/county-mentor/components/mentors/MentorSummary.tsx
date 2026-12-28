@@ -44,7 +44,7 @@ export default function MentorSummary({
     {
       label: 'Mentors represented',
       value: totalMentors,
-      description: 'Mentors linked to county cohorts',
+      description: 'With a cohort, or invited by you',
       icon: UserMultiple,
     },
     {
