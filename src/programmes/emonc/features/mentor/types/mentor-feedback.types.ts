@@ -41,5 +41,15 @@ export interface MentorFeedbackRecord {
 
   reviewedBy?: {
     id: string
+    firstName?: string
+    lastName?: string
   } | null
+}
+
+export interface MentorFeedbackInput {
+  category: MentorFeedbackCategory
+  subject: string
+  description: string
+  cohortId: string
+  trainingModuleId: string
 }
