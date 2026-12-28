@@ -268,9 +268,43 @@
       }
     }
 
+    // The menu button stays beside the text on phones.
+    &__list > .county-page__menu-row {
+      flex-wrap: nowrap;
+
+      > div:first-child {
+        flex-basis: 0;
+      }
+    }
+
     &__buttons {
       display: flex;
       gap: 8px;
+    }
+
+    // ---- Choosing something to add ----
+
+    &__add {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      gap: 8px;
+      margin-bottom: 16px;
+      padding: 16px;
+      border: $border;
+      background: #fff;
+
+      > div:first-child {
+        flex: 1 1 240px;
+        min-width: 0;
+        max-width: 480px;
+      }
+
+      p {
+        flex-basis: 100%;
+        color: $muted;
+        font-size: 12px;
+      }
     }
 
     &__intro {
