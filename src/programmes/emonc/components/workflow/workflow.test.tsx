@@ -35,6 +35,9 @@ import FeedbackChallengesReport from './FeedbackChallengesReport'
 
 const mocked = vi.mocked(service)
 
+// Carbon's dialog uses this, which the test browser does not have.
+vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} })
+
 afterEach(() => {
   cleanup()
   vi.clearAllMocks()
@@ -83,8 +86,11 @@ describe('TransferRequests', () => {
   it('approves a request by moving the mentee to another open cohort', async () => {
     mocked.getCountyTransferRequests.mockResolvedValueOnce([request]).mockResolvedValueOnce([])
     mocked.getOpenCohorts.mockResolvedValue([
-      { id: 'cohort-1', name: 'Test Cohort A', facility: '', mentor: '', status: 'ACTIVE' },
-      { id: 'cohort-2', name: 'Test Cohort B', facility: '', mentor: 'Other Mentor', status: 'ACTIVE' },
+      { id: 'cohort-1', name: 'Test Cohort A', facilityId: 'f1', facility: '', mentorId: 'm1', mentor: '', status: 'ACTIVE' },
+      { id: 'cohort-2', name: 'Test Cohort B', facilityId: 'f1', facility: '', mentorId: 'm2', mentor: 'Other Mentor', status: 'ACTIVE' },
+      // The backend refuses these two: the same mentor, and another facility.
+      { id: 'cohort-3', name: 'Test Cohort C', facilityId: 'f1', facility: '', mentorId: 'm1', mentor: '', status: 'ACTIVE' },
+      { id: 'cohort-4', name: 'Test Cohort D', facilityId: 'f2', facility: '', mentorId: 'm3', mentor: '', status: 'ACTIVE' },
     ])
     mocked.reviewTransferRequest.mockResolvedValue(undefined)
     render(<TransferRequests assignmentId="county-place" />)
