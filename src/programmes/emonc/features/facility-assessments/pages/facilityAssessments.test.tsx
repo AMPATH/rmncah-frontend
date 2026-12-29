@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 
 const auth = vi.hoisted(() => ({
@@ -72,22 +72,47 @@ describe('choosing a facility', () => {
   }
 
   it('fills in the only facility and starts with it', async () => {
+    vi.mocked(client.getBackendFacilityAssessmentHistory).mockResolvedValue([])
     vi.mocked(client.createBackendAssessment).mockResolvedValue(draft)
     await show()
-    expect(screen.getByRole<HTMLSelectElement>('combobox').value).toBe('x')
-    expect(screen.getByRole('option').textContent).toBe('Test Facility (your facility)')
+    expect(screen.queryByLabelText('Facility')).toBeNull()
+    expect(screen.getByText('Test Facility')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Start assessment' }))
     await wait()
     expect(client.createBackendAssessment).toHaveBeenCalledWith('x', 'o1')
   })
 
+  it('offers the unfinished assessment first and asks before starting another', async () => {
+    vi.mocked(client.createBackendAssessment).mockResolvedValue(draft)
+    await show()
+    expect(screen.getByRole('button', { name: 'Continue assessment' })).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Start another' }))
+    expect(client.createBackendAssessment).not.toHaveBeenCalled()
+    fireEvent.click(within(screen.getByRole('dialog', { name: 'Start another assessment?' })).getByRole('button', { name: 'Start another' }))
+    await wait()
+    expect(client.createBackendAssessment).toHaveBeenCalledTimes(1)
+  })
+
+  it('compares the latest score with the visit before', async () => {
+    const visit = (id: string, startedAt: string, score: string) =>
+      ({ ...draft, id, startedAt, submittedAt: startedAt, status: 'SUBMITTED', overallScore: score }) as unknown as BackendFacilityAssessment
+    vi.mocked(client.getBackendFacilityAssessmentHistory).mockResolvedValue([
+      visit('old', '2026-10-01T06:00:00Z', '50.00'), visit('new', '2026-12-01T06:00:00Z', '58.16'),
+    ])
+    await show()
+    const totals = within(screen.getByRole('region', { name: 'Assessment totals' }))
+    expect(totals.getByText('58.16%')).toBeTruthy()
+    expect(totals.getByText('+8.16')).toBeTruthy()
+  })
+
   it('asks a mentor with several facilities to choose', async () => {
+    vi.mocked(client.getBackendFacilityAssessmentHistory).mockResolvedValue([])
     const one = auth.state.user
     auth.state.user = { places: [...one.places, { ...one.places[0], organizationAssignmentId: 'o2', place: { id: 'y', name: 'Second Facility' } }] }
     await show()
     auth.state.user = one
     expect(screen.getByRole('button', { name: 'Start assessment' }).hasAttribute('disabled')).toBe(true)
-    fireEvent.change(screen.getByRole('combobox'), { target: { value: 'y' } })
+    fireEvent.change(screen.getByLabelText('Facility'), { target: { value: 'y' } })
     expect(screen.getByRole('button', { name: 'Start assessment' }).hasAttribute('disabled')).toBe(false)
   })
 })
