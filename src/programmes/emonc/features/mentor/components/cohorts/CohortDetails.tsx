@@ -11,6 +11,7 @@ import { formatDate } from '../../../county-mentor/components/shared/labels'
 import CohortForm from './CohortForm'
 import CohortMentees from './CohortMentees'
 import CohortModules from './CohortModules'
+import CohortSubmission from './CohortSubmission'
 import ConfirmDialog from './ConfirmDialog'
 import { hasPassedEnd, isOpen } from './cohortHelpers'
 
@@ -106,6 +107,8 @@ function CohortDetails({ cohort, assignmentId, rootTitle, notice, onBack, onChan
           ['Expected end date', formatDate(cohort.endDate)],
         ]}
       />
+
+      {status === 'COMPLETED' && <CohortSubmission cohort={cohort} assignmentId={assignmentId} />}
 
       <Tabs>
         <TabList aria-label="Parts of the cohort">
