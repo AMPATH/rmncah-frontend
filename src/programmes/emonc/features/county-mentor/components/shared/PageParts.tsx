@@ -94,15 +94,20 @@ const statusTags: Record<string, 'blue' | 'cyan' | 'gray' | 'green' | 'purple' |
   COMPLETED: 'blue',
   RESPONDED: 'green',
   RESOLVED: 'green',
+  APPROVED: 'green',
+  CERTIFIED: 'green',
   SUBMITTED: 'blue',
   REPORTED: 'blue',
   UNDER_REVIEW: 'cyan',
   ACKNOWLEDGED: 'cyan',
+  REQUESTED: 'cyan',
   IN_PROGRESS: 'purple',
   FAILED: 'red',
   REMOVED: 'red',
   CANCELLED: 'red',
   REJECTED: 'red',
+  RETURNED: 'red',
+  NOT_CERTIFIED: 'red',
 }
 
 export function StatusTag({ status }: { status: string }) {
