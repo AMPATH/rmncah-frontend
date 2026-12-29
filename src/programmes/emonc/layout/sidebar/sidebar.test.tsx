@@ -1,6 +1,12 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+
+const user = vi.hoisted(() => ({ firstName: 'Amina', lastName: 'Test' }))
+
+vi.mock('../../../../app/auth/hooks/useAuth', () => ({
+  useAuth: () => ({ state: { status: 'signedIn', user } }),
+}))
 
 import Sidebar from './Sidebar'
 
@@ -16,6 +22,12 @@ const sidebar = (mobileOpen: boolean) => (
 afterEach(cleanup)
 
 describe('Sidebar', () => {
+  it('shows who is signed in, with their role', () => {
+    render(sidebar(false))
+    expect(screen.getByText('Amina Test')).toBeTruthy()
+    expect(screen.getByText('Mentor')).toBeTruthy()
+  })
+
   it('shows the wording in the phone menu even when it was collapsed before', () => {
     const { rerender } = render(sidebar(false))
     fireEvent.click(screen.getByRole('button', { name: 'Collapse sidebar' }))
