@@ -5,9 +5,10 @@ import { Button, InlineNotification, Modal, Tag, Tile } from "@carbon/react";
 import { ArrowRight } from "@carbon/icons-react";
 
 import { useAuth } from "../../../../../app/auth/hooks/useAuth";
+import { PageHeader, PageStatus } from "../../county-mentor/components/shared/PageParts";
 
 import AssessmentSectionDispatcher from "../components/AssessmentSectionDispatcher";
-import AssessmentHistory from "../components/AssessmentHistory";
+import AssessmentsHome from "../components/AssessmentsHome";
 import DeleteDraftAssessmentModal from "../components/DeleteDraftAssessmentModal";
 import AssessmentFindingsPage from "../features/findings/pages/AssessmentFindingsPage";
 
@@ -420,6 +421,9 @@ export default function FacilityAssessmentsPage({
 
   const [loading, setLoading] = useState(true);
   const [loadingAssessment, setLoadingAssessment] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+  // Changes when the page has to load everything again.
+  const [loadKey, setLoadKey] = useState(0);
   const [saving, setSaving] = useState(false);
 
   const [autosaveStatus, setAutosaveStatus] =
@@ -736,7 +740,7 @@ export default function FacilityAssessmentsPage({
     return () => {
       active = false;
     };
-  }, [user, activeFacilities, loadHistory, clearIssues]);
+  }, [user, activeFacilities, loadHistory, clearIssues, loadKey]);
 
   async function openAssessment(
     assessment: BackendFacilityAssessment,
@@ -1281,31 +1285,28 @@ export default function FacilityAssessmentsPage({
     }
   }
 
-  if (loading) {
+  if (loading || loadingAssessment || !template) {
     return (
-      <main className="facility-assessments">
-        <p>Loading Facility Assessments...</p>
-      </main>
-    );
-  }
-
-  if (!template) {
-    return (
-      <main className="facility-assessments">
-        <h1>{title}</h1>
-
-        <p role="alert">
-          {error || "The active assessment template is unavailable."}
-        </p>
-      </main>
-    );
-  }
-
-  if (loadingAssessment) {
-    return (
-      <main className="facility-assessments">
-        <p>Loading assessment responses...</p>
-      </main>
+      <div className="county-page">
+        <PageHeader
+          title={title}
+          description={
+            loadingAssessment
+              ? "Opening the assessment and its saved answers."
+              : "Check how ready a facility is for obstetric and newborn emergencies."
+          }
+          loading={loading || loadingAssessment}
+          onRefresh={() => setLoadKey((key) => key + 1)}
+        />
+        <PageStatus
+          error={
+            loading || loadingAssessment
+              ? ""
+              : error || "The assessment questions are not available."
+          }
+          hasData={false}
+        />
+      </div>
     );
   }
 
@@ -1660,93 +1661,24 @@ export default function FacilityAssessmentsPage({
   }
 
   return (
-    <main className="facility-assessments">
-      <header className="facility-assessments__header">
-        <div>
-          <p className="facility-assessments__eyebrow">
-            MENTOR WORKSPACE
-          </p>
-
-          <h1>{title}</h1>
-
-          <p>
-            Conduct and review facility assessments using the active
-            EmONC Mentorship Assessment Tool.
-          </p>
-        </div>
-      </header>
-
-      <section className="facility-assessments__start">
-        <div>
-          <h2>Start a facility assessment</h2>
-
-          <p>
-            Select a facility assigned to your EmONC Mentor account.
-          </p>
-        </div>
-
-        <div className="facility-assessments__start-fields">
-          <label>
-            Facility
-
-            <select
-              value={facilityId}
-              onChange={(event) =>
-                setChosenFacilityId(event.target.value)
-              }
-            >
-              {!onlyFacility && (
-                <option value="">Select a facility</option>
-              )}
-
-              {activeFacilities.map((facility) => (
-                <option
-                  value={facility.id}
-                  key={facility.id}
-                >
-                  {facility.name}
-                  {onlyFacility ? " (your facility)" : ""}
-                </option>
-              ))}
-            </select>
-          </label>
-
-          <Button
-            disabled={saving || !facilityId}
-            onClick={() => void startAssessment()}
-          >
-            {saving ? "Starting..." : "Start assessment"}
-          </Button>
-        </div>
-      </section>
-
-      {activeFacilities.length === 0 && (
-        <p
-          className="facility-assessments__notice"
-          role="status"
-        >
-          No EmONC Mentor facility assignments are available on your
-          account.
-        </p>
-      )}
-
-      {error && (
-        <p
-          className="facility-assessments__error"
-          role="alert"
-        >
-          {error}
-        </p>
-      )}
-
-      <AssessmentHistory
+    <>
+      <AssessmentsHome
+        title={title}
         assessments={assessments}
         facilities={activeFacilities}
-        loadingAssessment={loadingAssessment}
+        facilityId={facilityId}
+        error={error}
         historyError={historyError}
-        canDeleteAssessment={canDeleteAssessment}
+        busy={saving || refreshing}
+        canDelete={canDeleteAssessment}
+        onChooseFacility={setChosenFacilityId}
+        onStart={startAssessment}
         onOpen={(assessment) => void openAssessment(assessment)}
         onDelete={requestDeleteAssessment}
+        onRefresh={() => {
+          setRefreshing(true);
+          void refreshHistory().finally(() => setRefreshing(false));
+        }}
       />
 
       <DeleteDraftAssessmentModal
@@ -1757,6 +1689,6 @@ export default function FacilityAssessmentsPage({
         onClose={closeDeleteModal}
         onConfirm={() => void confirmDeleteAssessment()}
       />
-    </main>
+    </>
   );
 }
