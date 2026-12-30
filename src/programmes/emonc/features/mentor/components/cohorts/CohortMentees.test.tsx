@@ -33,7 +33,6 @@ const histories: Record<string, { status: string }[]> = {
   m4: [{ status: 'COMPLETED' }, { status: 'REMOVED' }],
 }
 
-// Carbon's dialog and menu use this, which the test browser does not have.
 vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} })
 
 afterEach(() => {
