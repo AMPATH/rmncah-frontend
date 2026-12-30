@@ -1,6 +1,8 @@
 import { useState } from 'react'
-import { Button, InlineNotification, Modal, Stack, TextArea } from '@carbon/react'
+import { Button, InlineNotification, TextArea } from '@carbon/react'
+import { Reply } from '@carbon/icons-react'
 
+import ConfirmDialog from '../../../mentor/components/cohorts/ConfirmDialog'
 import { countyFeedbackApi } from '../../services/county-feedback.api'
 import type { CountyFeedbackRecord } from '../../types/feedback.types'
 import { DetailHeader, Facts } from '../shared/DetailParts'
@@ -41,19 +43,16 @@ function FeedbackDetails({ record, onSaved }: FeedbackDetailsProps) {
     setDialog(next)
   }
 
-  function handleSubmit() {
+  // The dialog shows the error when this fails.
+  async function handleSubmit() {
     if (dialog === 'close') {
-      void save(() => countyFeedbackApi.close(record.id), 'The feedback is closed.')
-      return
+      await countyFeedbackApi.close(record.id)
+    } else {
+      if (!response.trim()) throw new Error('Write a response first.')
+      await countyFeedbackApi.review(record.id, { status: 'RESPONDED', response: response.trim() })
     }
-    if (!response.trim()) {
-      setError('Write a response first.')
-      return
-    }
-    void save(
-      () => countyFeedbackApi.review(record.id, { status: 'RESPONDED', response: response.trim() }),
-      'Your response was sent.',
-    )
+    setDialog(null)
+    onSaved(dialog === 'close' ? 'The feedback is closed.' : 'Your response was sent.')
   }
 
   const errorNotice = error && (
@@ -108,34 +107,28 @@ function FeedbackDetails({ record, onSaved }: FeedbackDetailsProps) {
       />
 
       {dialog && (
-        <Modal
-          open
-          size="sm"
-          modalHeading={dialog === 'close' ? 'Close this feedback?' : `Respond to ${personName(record.submittedBy) || 'this feedback'}`}
-          primaryButtonText={saving ? 'Saving...' : dialog === 'close' ? 'Close feedback' : 'Send response'}
-          secondaryButtonText="Go back"
-          primaryButtonDisabled={saving}
-          onRequestClose={() => setDialog(null)}
-          onRequestSubmit={handleSubmit}
+        <ConfirmDialog
+          title={dialog === 'close' ? 'Close this feedback?' : `Respond to ${personName(record.submittedBy) || 'this feedback'}`}
+          action={dialog === 'close' ? 'Close feedback' : 'Send response'}
+          icon={dialog === 'close' ? undefined : Reply}
+          onClose={() => setDialog(null)}
+          onConfirm={handleSubmit}
         >
-          <Stack gap={5}>
-            {errorNotice}
-            {dialog === 'close' ? (
-              <p>
-                {isWaiting && 'It has no response yet. '}
-                Closed feedback cannot be answered or opened again.
-              </p>
-            ) : (
-              <TextArea
-                id="feedback-response"
-                labelText="Your response"
-                rows={5}
-                value={response}
-                onChange={(event) => setResponse(event.target.value)}
-              />
-            )}
-          </Stack>
-        </Modal>
+          {dialog === 'close' ? (
+            <p>
+              {isWaiting && 'It has no response yet. '}
+              Closed feedback cannot be answered or opened again.
+            </p>
+          ) : (
+            <TextArea
+              id="feedback-response"
+              labelText="Your response"
+              rows={5}
+              value={response}
+              onChange={(event) => setResponse(event.target.value)}
+            />
+          )}
+        </ConfirmDialog>
       )}
     </>
   )
