@@ -8,7 +8,6 @@ interface MenteeSummaryProps {
 }
 
 export default function MenteeSummary({ mentees, totalCohorts }: MenteeSummaryProps) {
-  // Counts would be too low if some progress did not load, so show none.
   const complete = mentees.every((mentee) => mentee.progressAvailable)
   const count = (status: MentorAssignedMentee['status']) =>
     complete ? mentees.filter((mentee) => mentee.status === status).length : '—'
