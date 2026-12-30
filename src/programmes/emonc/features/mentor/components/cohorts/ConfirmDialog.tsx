@@ -1,24 +1,29 @@
 import { useState } from 'react'
 import type { ReactNode } from 'react'
-import { InlineNotification, Modal, Stack } from '@carbon/react'
+import { Button, InlineNotification, Modal, Stack } from '@carbon/react'
+import { Help, WarningAlt } from '@carbon/icons-react'
+import type { CarbonIconType } from '@carbon/icons-react'
 
 import { errorText } from './cohortHelpers'
+import '../../styles/confirm-dialog.scss'
 
 interface ConfirmDialogProps {
   title: string
   // The text of the button that goes ahead.
   action: string
   danger?: boolean
+  icon?: CarbonIconType
   children: ReactNode
   // Close the dialog here once it has worked. An error is shown in the dialog.
   onConfirm: () => Promise<unknown>
   onClose: () => void
 }
 
-// Asks before doing something.
-function ConfirmDialog({ title, action, danger, children, onConfirm, onClose }: ConfirmDialogProps) {
+// Asks before doing something. It looks like the sign-out question in the top bar.
+function ConfirmDialog({ title, action, danger, icon, children, onConfirm, onClose }: ConfirmDialogProps) {
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
+  const Icon = icon ?? (danger ? WarningAlt : Help)
 
   async function handleConfirm() {
     setSaving(true)
@@ -34,19 +39,36 @@ function ConfirmDialog({ title, action, danger, children, onConfirm, onClose }: 
   return (
     <Modal
       open
-      size="sm"
-      danger={danger}
-      modalHeading={title}
-      primaryButtonText={saving ? 'Saving...' : action}
-      secondaryButtonText="Go back"
-      primaryButtonDisabled={saving}
-      onRequestClose={onClose}
-      onRequestSubmit={() => void handleConfirm()}
+      passiveModal
+      size="xs"
+      className={`emonc-confirm${danger ? ' emonc-confirm--danger' : ''}`}
+      aria-label={title}
+      // Start at the first field, or at "Go back" when there is none.
+      selectorPrimaryFocus="select, textarea, [data-modal-primary-focus]"
+      modalHeading={
+        <>
+          <span className="emonc-confirm__icon" aria-hidden="true">
+            <Icon size={24} />
+          </span>
+          {title}
+        </>
+      }
+      onRequestClose={() => {
+        if (!saving) onClose()
+      }}
     >
       <Stack gap={5}>
         {error && <InlineNotification kind="error" lowContrast hideCloseButton title="Not saved" subtitle={error} />}
         {children}
       </Stack>
+      <div className="emonc-confirm__actions">
+        <Button kind="tertiary" size="md" data-modal-primary-focus disabled={saving} onClick={onClose}>
+          Go back
+        </Button>
+        <Button kind={danger ? 'danger' : 'primary'} size="md" disabled={saving} onClick={() => void handleConfirm()}>
+          {saving ? 'Saving...' : action}
+        </Button>
+      </div>
     </Modal>
   )
 }
