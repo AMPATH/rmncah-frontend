@@ -1,0 +1,79 @@
+// A small centred card, like the sign-out question in the top bar.
+.emonc-app .emonc-confirm {
+  .cds--modal-container {
+    width: calc(100% - 2.5rem);
+    max-width: 27rem;
+    height: auto;
+    max-height: calc(100% - 2.5rem);
+    padding: 1.75rem;
+    border-radius: 8px;
+    background: #ffffff;
+    box-shadow: 0 12px 36px rgba(0, 0, 0, 0.12);
+    inset-block-start: auto;
+  }
+
+  .cds--modal-header {
+    margin: 0;
+    padding: 0;
+  }
+
+  .cds--modal-header__heading {
+    padding: 0;
+    color: #263238;
+    font-size: 1.125rem;
+    font-weight: 600;
+    line-height: 1.4;
+    text-wrap: balance;
+    text-align: center;
+  }
+
+  .cds--modal-content {
+    margin: 0;
+    padding: 0.5rem 0 0;
+    background: #ffffff;
+
+    p {
+      color: #525f6b;
+      font-size: 0.875rem;
+      line-height: 1.6;
+      text-align: center;
+    }
+  }
+
+  &__icon {
+    display: grid;
+    place-items: center;
+    width: 3rem;
+    height: 3rem;
+    margin: 0 auto 1rem;
+    border-radius: 50%;
+    background: #f1f3f2;
+    color: #525f6b;
+  }
+
+  &--danger .emonc-confirm__icon {
+    background: #fdecea;
+    color: #b42318;
+  }
+
+  &__actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.625rem;
+    margin-top: 1.5rem;
+
+    .cds--btn {
+      justify-content: center;
+      min-width: 7rem;
+      padding-inline: 1.125rem;
+      border-radius: 4px;
+    }
+
+    // "Go back" has the focus when the dialog opens. Keep it white, so the two buttons look different.
+    .cds--btn--tertiary:focus:not(:hover, :active) {
+      background: #ffffff;
+      color: #0f62fe;
+    }
+  }
+}
