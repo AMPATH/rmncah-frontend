@@ -1,7 +1,3 @@
-// Reads the text lines, the title and the links of every page of a PDF with
-// pdf.js. Kept apart from pdfImport.ts so the import logic can be tested
-// without a browser.
-
 import type { PdfPageContent } from './pdfImport.ts'
 
 interface TextPiece {
@@ -13,7 +9,6 @@ interface TextPiece {
 }
 
 export async function readPdfPages(file: Blob): Promise<PdfPageContent[]> {
-  // Loaded only when needed, so pages that never show a PDF stay light.
   const [pdfjs, { default: workerUrl }] = await Promise.all([
     import('pdfjs-dist'),
     import('pdfjs-dist/build/pdf.worker.min.mjs?url'),
@@ -40,7 +35,6 @@ export async function readPdfPages(file: Blob): Promise<PdfPageContent[]> {
         pieces.push({ text: item.str, x, y, size: Math.hypot(c, d) || Math.hypot(a, b), width: item.width })
       }
 
-      // Pieces on the same height form a line; lines run from the top down.
       const rows: TextPiece[][] = []
       for (const piece of [...pieces].sort((first, second) => second.y - first.y || first.x - second.x)) {
         const row = rows.find((line) => Math.abs(line[0].y - piece.y) < Math.max(2, piece.size * 0.4))
@@ -58,7 +52,6 @@ export async function readPdfPages(file: Blob): Promise<PdfPageContent[]> {
         )
         .filter(Boolean)
 
-      // The title is the text in the largest letters.
       const largest = Math.max(0, ...pieces.map((piece) => piece.size))
       const title = rows
         .filter((row) => row.some((piece) => piece.size >= largest - 1))
@@ -67,7 +60,6 @@ export async function readPdfPages(file: Blob): Promise<PdfPageContent[]> {
         .replace(/\s+/g, ' ')
         .trim()
 
-      // Link areas, named by the words that sit inside them.
       const links: PdfPageContent['links'] = []
       for (const annotation of await page.getAnnotations()) {
         if (annotation.subtype !== 'Link' || typeof annotation.url !== 'string') continue
