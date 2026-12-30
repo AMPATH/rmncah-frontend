@@ -4,7 +4,6 @@ import type { MenteeOverview } from '../services/mentee.service.ts'
 import { formatDate, formatSessionTime } from './ui/menteeFormat'
 import { Empty, Panel, Status } from './ui/MenteeUi'
 
-// "30 days left", from a date such as 2027-01-29.
 function timeLeft(endDate: string): string {
   const end = new Date(`${endDate.slice(0, 10)}T00:00:00`).getTime()
   const days = Math.round((end - new Date().setHours(0, 0, 0, 0)) / 86_400_000)
@@ -13,8 +12,6 @@ function timeLeft(endDate: string): string {
   return days === 1 ? '1 day left' : `${days} days left`
 }
 
-// The cohort the mentee is in now: who runs it, where and when.
-// overview is null when it could not be loaded.
 function CohortDetails({ overview }: { overview: MenteeOverview | null }) {
   const cohort = overview?.cohort
   if (!overview || !cohort) {
