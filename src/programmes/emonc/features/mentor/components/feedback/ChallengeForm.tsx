@@ -10,7 +10,6 @@ import CohortModuleFields from './CohortModuleFields'
 import { CHALLENGE_CATEGORIES, PRIORITIES } from './supportHelpers'
 
 interface ChallengeFormProps {
-  // The challenge to change. Leave out to report a new one.
   record?: MentorChallengeRecord
   facilities: { id: string; name: string }[]
   cohorts: SupportCohort[]
@@ -106,7 +105,6 @@ function ChallengeForm({ record, facilities, cohorts, assignmentId, onSaved, onC
         <Select
           id="challenge-facility"
           labelText="Facility"
-          // The backend checks the old cohort first, so a report cannot move to another facility.
           disabled={Boolean(record)}
           value={form.facilityId}
           onChange={(event) => setForm({ ...form, facilityId: event.target.value, cohortId: '', trainingModuleId: '' })}
@@ -122,7 +120,6 @@ function ChallengeForm({ record, facilities, cohorts, assignmentId, onSaved, onC
           moduleId={form.trainingModuleId}
           onChange={(cohortId, trainingModuleId) => setForm({ ...form, cohortId, trainingModuleId })}
         />
-        {/* At the end, beside the button that was pressed. */}
         {error && <InlineNotification kind="error" lowContrast hideCloseButton title="Not saved" subtitle={error} />}
       </Stack>
     </Modal>
