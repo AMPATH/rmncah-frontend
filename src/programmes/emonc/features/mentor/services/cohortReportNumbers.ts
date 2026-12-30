@@ -1,14 +1,10 @@
 import type { MentorCohortReport, MentorCohortReportMentee, MentorCohortReportMenteeModule } from './mentor-cohort-report.service'
 import { averageOf, toPercent } from './progressSummary.ts'
 
-// The averages in the backend report are 100 times too high, so they are worked
-// out here from the progress of each module, which is correct.
-
 export function menteeProgress(mentee: MentorCohortReportMentee): number | null {
   return averageOf(mentee.modules.map((module) => toPercent(module.progressPercentage)))
 }
 
-// People still in the cohort, once each: someone who left and came back is in the report twice.
 export function currentMentees(report: MentorCohortReport): MentorCohortReportMentee[] {
   const current = report.mentees.filter((mentee) => !['REMOVED', 'TRANSFERRED'].includes(mentee.membership.status))
   return [...new Map(current.map((mentee) => [mentee.id, mentee])).values()]
