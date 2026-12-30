@@ -21,7 +21,6 @@ Element.prototype.scrollIntoView = () => {}
 
 afterEach(cleanup)
 
-// The lists load first, so wait until the dropdown can be used.
 async function choose(name: RegExp, option: string) {
   const box = screen.getByRole<HTMLInputElement>('combobox', { name })
   await vi.waitFor(() => expect(box.disabled).toBe(false))
