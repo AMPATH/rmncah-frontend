@@ -28,7 +28,6 @@ function Breakdown({ title, items }: { title: string; items: CountCount[] }) {
   )
 }
 
-// County Mentor / RH: feedback, challenges and follow-up actions in the county.
 function FeedbackChallengesReport({ assignmentId, canExport }: FeedbackChallengesReportProps) {
   const [startDate, setStartDate] = useState('')
   const [endDate, setEndDate] = useState('')
