@@ -14,7 +14,6 @@ interface EmONCTopbarProps {
   pageTitle: string
   onMenuClick: () => void
   mobileMenuOpen: boolean
-  // Replaces the notifications button, for roles that have notifications.
   notifications?: ReactNode
 }
 
