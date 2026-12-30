@@ -1,8 +1,5 @@
 import { requestData } from './mentee.service.ts'
 
-// Support requests: problems a mentee reports, which the county mentor
-// follows up. The backend calls them challenges.
-
 export type SupportCategory =
   | 'TRAINING'
   | 'MENTORSHIP'
@@ -56,7 +53,6 @@ export interface SupportRequest {
   priority: SupportPriority
   status: SupportStatus
   stage: SupportStage
-  // Only requests nobody has picked up yet can be changed.
   editable: boolean
   facilityId: string
   facilityName: string
@@ -154,10 +150,6 @@ export async function updateSupportRequest(id: string, request: NewSupportReques
   )
 }
 
-// ---------------------------------------------------------------------------
-// Tasks: follow-up work a county mentor gives the mentee on a request
-// ---------------------------------------------------------------------------
-
 type ApiTaskStatus = 'PENDING' | 'IN_PROGRESS' | 'SUBMITTED_FOR_REVIEW' | 'NEEDS_REVISION' | 'COMPLETED' | 'CANCELLED'
 
 interface ApiTask {
@@ -186,9 +178,7 @@ export interface SupportTask {
   expectedOutcome: string | null
   dueDate: string
   status: TaskStatus
-  // The mentee can send it for review in these states.
   canSubmit: boolean
-  // Past its due date and not finished.
   overdue: boolean
   givenBy: string | null
   completionNotes: string | null
@@ -230,7 +220,6 @@ export async function getSupportTasks(): Promise<SupportTask[]> {
   return (await requestData<ApiTask[]>('/emonc/challenges/actions/assigned-to-me')).map((item) => toSupportTask(item))
 }
 
-// Sends a task for the county mentor to check, with what was done.
 export async function submitSupportTask(id: string, completionNotes: string): Promise<SupportTask> {
   return toSupportTask(
     await requestData<ApiTask>(`/emonc/challenges/actions/${encodeURIComponent(id)}/submit`, {
