@@ -88,7 +88,6 @@ const materialTypes: {
   { value: 'VIDEO', label: 'Video' },
 ]
 
-// Filter value for PDFs that belong to module sections.
 const SECTION_PDF_TYPE = 'SECTION_PDF'
 
 const tableHeaders = [
@@ -210,7 +209,6 @@ const LearningMaterialsPage = ({
 
   const [form, setForm] = useState<MaterialFormState>(emptyForm)
 
-  // Initial load: state updates happen only after the asynchronous request.
   useEffect(() => {
     let cancelled = false
 
@@ -246,7 +244,6 @@ const LearningMaterialsPage = ({
     }
   }, [])
 
-  // Used by Retry, Save and Delete actions.
   const loadData = useCallback(async () => {
     setLoading(true)
     setLoadError(null)
