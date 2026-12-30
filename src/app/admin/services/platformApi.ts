@@ -204,7 +204,8 @@ export const orgAssignmentsOf = (userId: string) => get<OrgAssignment[]>(`/user-
 export async function createUser(user: NewUser) {
   const body: NewUser = { firstName: user.firstName.trim(), lastName: user.lastName.trim(), email: user.email.trim() };
   if (user.phoneNumber?.trim()) body.phoneNumber = user.phoneNumber.trim();
-  return (await backendRequest<BackendUser>('/users', { method: 'POST', ...json(body) })).data;
+  // invitationSent is false when the account was saved but the email failed.
+  return (await backendRequest<BackendUser & { invitationSent?: boolean }>('/users', { method: 'POST', ...json(body) })).data;
 }
 
 export async function updateUser(id: string, changes: Partial<NewUser>) {
