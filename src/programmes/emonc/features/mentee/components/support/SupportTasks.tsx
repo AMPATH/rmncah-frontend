@@ -21,7 +21,6 @@ const taskTone: Record<TaskStatus, Tone> = {
   Cancelled: 'gray',
 }
 
-// Tasks the county mentor gave the mentee to help resolve their requests.
 function SupportTasks({ tasks, onSubmit }: SupportTasksProps) {
   const [openId, setOpenId] = useState<string | null>(null)
   const [notes, setNotes] = useState('')
