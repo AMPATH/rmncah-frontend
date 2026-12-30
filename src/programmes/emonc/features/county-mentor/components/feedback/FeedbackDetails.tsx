@@ -77,7 +77,7 @@ function FeedbackDetails({ record, onSaved }: FeedbackDetailsProps) {
                 Mark as under review
               </Button>
             )}
-            {record.status !== 'CLOSED' && (
+            {record.status !== 'CLOSED' && record.response?.trim() && (
               <Button kind="tertiary" size="md" disabled={saving} onClick={() => openDialog('close')}>Close feedback</Button>
             )}
             {isWaiting && <Button size="md" disabled={saving} onClick={() => openDialog('respond')}>Respond</Button>}
@@ -115,10 +115,7 @@ function FeedbackDetails({ record, onSaved }: FeedbackDetailsProps) {
           onConfirm={handleSubmit}
         >
           {dialog === 'close' ? (
-            <p>
-              {isWaiting && 'It has no response yet. '}
-              Closed feedback cannot be answered or opened again.
-            </p>
+            <p>Closed feedback cannot be answered or opened again.</p>
           ) : (
             <TextArea
               id="feedback-response"
