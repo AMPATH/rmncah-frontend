@@ -1,4 +1,3 @@
-// The first page of facility assessments. The shared page styles are in county-mentor.scss.
 .emonc-app {
   .assessments-home__start {
     display: flex;
@@ -44,7 +43,6 @@
     display: flex;
     flex-wrap: wrap;
 
-    // Lines the button text up with the column heading.
     margin-inline-start: -16px;
   }
 }
