@@ -34,6 +34,7 @@ import {
   View,
 } from '@carbon/icons-react'
 
+import ConfirmDialog from '../../mentor/components/cohorts/ConfirmDialog'
 import MaterialViewer from '../../mentee/components/MaterialViewer'
 
 import type {
@@ -1271,33 +1272,28 @@ const LearningMaterialsPage = ({
         </div>
       </Modal>
 
-      <Modal
-        open={Boolean(materialToDelete)}
-        modalHeading="Delete learning material?"
-        primaryButtonText={
-          isSaving ? 'Deleting...' : 'Delete material'
-        }
-        secondaryButtonText="Cancel"
-        primaryButtonDisabled={isSaving}
-        danger
-        onRequestClose={() => {
-          if (!isSaving) {
+      {materialToDelete && (
+        <ConfirmDialog
+          danger
+          title="Delete learning material?"
+          action="Delete material"
+          onClose={() => {
             setMaterialToDelete(null)
             setActionError(null)
-          }
-        }}
-        onRequestSubmit={handleDeleteMaterial}
-      >
-        <p>
-          Are you sure you want to delete{' '}
-          <strong>{materialToDelete?.title}</strong>? This action
-          permanently removes the learning material and its uploaded file.
-        </p>
+          }}
+          onConfirm={handleDeleteMaterial}
+        >
+          <p>
+            Are you sure you want to delete{' '}
+            <strong>{materialToDelete.title}</strong>? This action
+            permanently removes the learning material and its uploaded file.
+          </p>
 
-        {actionError && (
-          <p role="alert">{actionError}</p>
-        )}
-      </Modal>
+          {actionError && (
+            <p role="alert">{actionError}</p>
+          )}
+        </ConfirmDialog>
+      )}
     </div>
   )
 }
