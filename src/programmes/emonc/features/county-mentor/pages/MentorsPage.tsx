@@ -57,7 +57,6 @@ function MentorsPage({ title }: { title: string }) {
         roleCode="MENTOR"
         onClose={() => {
           setIsAdding(false)
-          // Also after a failed email: the account exists by then, so it shows as pending.
           setInvitationsKey((key) => key + 1)
         }}
         onCreated={() => setIsAdding(false)}
