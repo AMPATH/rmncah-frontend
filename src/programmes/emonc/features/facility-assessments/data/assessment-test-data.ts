@@ -1,7 +1,5 @@
 import type { BackendAssessmentQuestion, BackendAssessmentSection } from "./assessment-backend.types";
 
-// A short questionnaire with the same structure as the real one, for tests.
-
 function question(
   sectionId: string,
   id: string,
