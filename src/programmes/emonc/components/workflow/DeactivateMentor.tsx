@@ -1,6 +1,7 @@
 import { useState } from 'react'
-import { Button, InlineNotification, Modal } from '@carbon/react'
+import { Button } from '@carbon/react'
 
+import ConfirmDialog from '../../features/mentor/components/cohorts/ConfirmDialog'
 import { deactivateMentor } from '../../services/workflow.service.ts'
 
 interface DeactivateMentorProps {
@@ -13,23 +14,13 @@ interface DeactivateMentorProps {
 // County Mentor / RH: stop a mentor from signing in. Their records are kept.
 function DeactivateMentor({ mentorId, mentorName, assignmentId, onDeactivated }: DeactivateMentorProps) {
   const [confirming, setConfirming] = useState(false)
-  const [saving, setSaving] = useState(false)
-  const [error, setError] = useState('')
   const [done, setDone] = useState(false)
 
   async function handleDeactivate() {
-    setSaving(true)
-    setError('')
-    try {
-      await deactivateMentor(mentorId, assignmentId)
-      setDone(true)
-      setConfirming(false)
-      onDeactivated()
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'The account could not be deactivated.')
-    } finally {
-      setSaving(false)
-    }
+    await deactivateMentor(mentorId, assignmentId)
+    setDone(true)
+    setConfirming(false)
+    onDeactivated()
   }
 
   if (done) {
@@ -43,26 +34,18 @@ function DeactivateMentor({ mentorId, mentorName, assignmentId, onDeactivated }:
       </Button>
 
       {confirming && (
-        <Modal
-          open
+        <ConfirmDialog
           danger
-          alert
-          size="sm"
-          modalHeading={`Deactivate ${mentorName}?`}
-          primaryButtonText={saving ? 'Deactivating...' : 'Deactivate'}
-          secondaryButtonText="Go back"
-          primaryButtonDisabled={saving}
-          onRequestClose={() => setConfirming(false)}
-          onRequestSubmit={() => void handleDeactivate()}
+          title={`Deactivate ${mentorName}?`}
+          action="Deactivate"
+          onClose={() => setConfirming(false)}
+          onConfirm={handleDeactivate}
         >
           <p>
             They will no longer be able to sign in. Their cohorts, assessments and history are kept. Only a system
             administrator can turn the account back on.
           </p>
-          {error && (
-            <InlineNotification kind="error" lowContrast hideCloseButton title="The account was not deactivated" subtitle={error} />
-          )}
-        </Modal>
+        </ConfirmDialog>
       )}
     </>
   )
