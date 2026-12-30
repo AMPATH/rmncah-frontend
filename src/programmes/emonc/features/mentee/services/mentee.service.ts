@@ -818,7 +818,7 @@ function toQuiz(data: ApiQuizStart): QuizAttempt {
   }
 }
 
-// Starts a new attempt on a quiz the mentee did not pass.
+// Starts a quiz, or continues the attempt that is still open.
 export async function startQuiz(assessment: MenteeAssessment): Promise<QuizAttempt> {
   return toQuiz(
     await requestData<ApiQuizStart>(
