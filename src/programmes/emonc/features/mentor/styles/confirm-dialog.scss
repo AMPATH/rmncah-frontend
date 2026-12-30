@@ -1,4 +1,3 @@
-// A small centred card, like the sign-out question in the top bar.
 .emonc-app .emonc-confirm {
   .cds--modal-container {
     width: calc(100% - 2.5rem);
@@ -70,7 +69,6 @@
       border-radius: 4px;
     }
 
-    // "Go back" has the focus when the dialog opens. Keep it white, so the two buttons look different.
     .cds--btn--tertiary:focus:not(:hover, :active) {
       background: #ffffff;
       color: #0f62fe;
