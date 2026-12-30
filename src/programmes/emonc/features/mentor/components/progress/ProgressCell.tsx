@@ -4,7 +4,6 @@ import type { MentorProgressStatus } from '../../types/mentor.types'
 
 import '../../styles/mentor-progress.scss'
 
-// A percentage with its bar, or a short text when there is no figure.
 export function ProgressCell({
   value,
   label,
