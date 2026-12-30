@@ -67,7 +67,6 @@ const formatDate = (date: string) => {
   })
 }
 
-// "2.4 MB", "830 KB"
 const formatSize = (bytes: number | null) => {
   if (!bytes) return ''
   return bytes >= 1024 * 1024
@@ -112,7 +111,6 @@ const ModuleSectionsPage = ({
 
   const [actionError, setActionError] = useState<string | null>(null)
 
-  // Section PDFs: the section a PDF is being chosen for, and the one saving.
   const pdfInputRef = useRef<HTMLInputElement>(null)
   const [pdfSectionId, setPdfSectionId] = useState<string | null>(null)
   const [pdfBusyId, setPdfBusyId] = useState<string | null>(null)
