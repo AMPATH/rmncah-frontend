@@ -35,7 +35,10 @@ function NewPlatformUserPage() {
       // Replace the form, so Back from the new user's page skips it.
       navigate(`/platform/users/${created.id}`, {
         replace: true,
-        state: { notice: `Invitation sent to ${created.email}. Now give them a role.` },
+        state:
+          created.invitationSent === false
+            ? { warning: `The account was created, but the email to ${created.email} was not sent. Use Resend invitation.` }
+            : { notice: `Invitation sent to ${created.email}. Now give them a role.` },
       });
     } catch (err) {
       setError(messageOf(err));
