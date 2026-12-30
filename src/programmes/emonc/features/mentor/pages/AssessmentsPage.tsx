@@ -13,7 +13,6 @@ import { useMentorData } from '../hooks/useMentorData'
 import { scoreOf, toAssessmentResults } from '../services/assessmentResults'
 import { getMentorMenteeDirectory } from '../services/mentor-mentee-directory.service'
 
-// The quizzes and exams of the Mentor's active mentees. The system marks them, so this page is for follow-up.
 function AssessmentsPage({ title }: { title: string }) {
   const { assignmentId, data, error, loading, reload } = useMentorData(getMentorMenteeDirectory)
   const [openId, setOpenId] = useState<string | null>(null)
@@ -33,12 +32,10 @@ function AssessmentsPage({ title }: { title: string }) {
   const failedMentees = new Set(failed.map((result) => result.menteeId)).size
   const mentees = data?.mentees ?? []
   const taken = new Set(results.map((result) => result.menteeId))
-  // Mentees whose progress could not be loaded are not counted as "none taken".
   const noneTaken = mentees.filter((mentee) => mentee.progressAvailable && !taken.has(mentee.id)).length
 
   return (
     <div className="county-page">
-      {/* The list stays in the page while a result is open, so its search and filters are kept. */}
       <div hidden={Boolean(openResult)}>
         <PageHeader
           title={title}
