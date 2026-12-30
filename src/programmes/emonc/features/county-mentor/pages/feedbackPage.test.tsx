@@ -71,6 +71,20 @@ describe('County FeedbackPage', () => {
     expect(sent('/emonc/feedback/county/f2/review')).toEqual({ status: 'RESPONDED', response: 'Thank you.' })
   })
 
+  it('closes feedback only after it has a response', async () => {
+    render(<FeedbackPage title="Feedback" />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Waiting' }))
+    expect(screen.queryByRole('button', { name: 'Close feedback' })).toBeNull()
+    cleanup()
+
+    answers['/emonc/feedback/county'] = [{ ...feedback('f1', 'Answered', 'RESPONDED'), response: 'Thank you.' }]
+    render(<FeedbackPage title="Feedback" />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Answered' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Close feedback' }))
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Close feedback' }))
+    expect(await screen.findByText('The feedback is closed.')).toBeTruthy()
+  })
+
   it('needs to know how a challenge was resolved', async () => {
     window.history.replaceState(null, '', '/?tab=challenges')
     render(<FeedbackPage title="Feedback" />)
