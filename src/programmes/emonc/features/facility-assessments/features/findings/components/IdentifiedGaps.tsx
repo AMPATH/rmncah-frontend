@@ -9,8 +9,6 @@ interface IdentifiedGapsProps {
   onAddOther: () => void
 }
 
-// Gaps the system read from the submitted answers. The mentor decides which
-// ones to record as findings.
 export default function IdentifiedGaps({ sections, onAddGap, onAddOther }: IdentifiedGapsProps) {
   const total = sections.reduce((count, section) => count + section.gaps.length, 0)
 
