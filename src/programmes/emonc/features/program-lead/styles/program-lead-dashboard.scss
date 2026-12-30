@@ -82,8 +82,6 @@
   }
 }
 
-// PROGRAM STATISTICS
-
 .program-statistics {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -126,8 +124,6 @@
   }
 }
 
-// SHARED PANEL
-
 .program-panel {
   min-width: 0;
   padding: 22px;
@@ -156,8 +152,6 @@
     }
   }
 }
-
-// MODULE STATUS
 
 .module-status {
   &__total {
@@ -231,8 +225,6 @@
   }
 }
 
-// CONTENT REQUIRING ATTENTION
-
 .content-attention {
   &__list {
     display: flex;
@@ -304,8 +296,6 @@
   }
 }
 
-// RECENT MODULES
-
 .recent-modules {
   min-width: 0;
   padding: 22px;
@@ -368,8 +358,6 @@
   }
 }
 
-// RECENT ACTIVITY
-
 .recent-activity {
   &__list {
     display: flex;
@@ -420,8 +408,6 @@
     font-size: 11px;
   }
 }
-
-// PROGRAMME-WIDE OVERSIGHT
 
 .programme-overview,
 .programme-curriculum {
@@ -542,8 +528,6 @@
     }
   }
 }
-
-// RESPONSIVE
 
 @media (max-width: 1100px) {
   .program-statistics,
