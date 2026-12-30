@@ -14,7 +14,6 @@ vi.mock('../services/program-lead-module-sections.service', async (importOrigina
 
 const mocked = vi.mocked(sections)
 
-// Carbon's Select measures itself; jsdom has no ResizeObserver.
 globalThis.ResizeObserver ??= class {
   observe() {}
   unobserve() {}
