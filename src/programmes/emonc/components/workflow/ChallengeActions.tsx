@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Button, InlineNotification, Modal, Select, SelectItem, SkeletonText, Stack, Tag, TextArea, TextInput } from '@carbon/react'
 
+import ConfirmDialog from '../../features/mentor/components/cohorts/ConfirmDialog'
 import { createChallengeAction, getChallengeActions, reviewChallengeAction } from '../../services/workflow.service.ts'
 import type { ChallengeAction } from '../../services/workflow.service.ts'
 
@@ -19,6 +20,12 @@ interface ChallengeActionsProps {
   canAdd: boolean
   // Called after an action is accepted or sent back.
   onReviewed?: () => void
+}
+
+interface Review {
+  action: ChallengeAction
+  status: 'COMPLETED' | 'NEEDS_REVISION'
+  notes: string
 }
 
 const STATUS_TAG: Record<string, 'blue' | 'gray' | 'green' | 'purple' | 'red'> = {
@@ -58,7 +65,7 @@ function ChallengeActions({ challengeId, assignees, assignmentId, canAdd, onRevi
   const [saving, setSaving] = useState(false)
   const [formError, setFormError] = useState('')
   const [form, setForm] = useState({ assignedToId: assignees[0]?.id ?? '', title: '', description: '', expectedOutcome: '', dueDate: '' })
-  const [reviewing, setReviewing] = useState<{ action: ChallengeAction; status: 'COMPLETED' | 'NEEDS_REVISION'; notes: string } | null>(null)
+  const [reviewing, setReviewing] = useState<Review | null>(null)
 
   const load = useCallback(async () => {
     setActions(await getChallengeActions(challengeId, assignmentId))
@@ -103,29 +110,18 @@ function ChallengeActions({ challengeId, assignees, assignmentId, canAdd, onRevi
     }
   }
 
-  async function handleReview() {
-    if (!reviewing) return
-    if (reviewing.status === 'NEEDS_REVISION' && !reviewing.notes.trim()) {
-      setFormError('Say what still needs to be done.')
-      return
+  async function handleReview(review: Review) {
+    if (review.status === 'NEEDS_REVISION' && !review.notes.trim()) {
+      throw new Error('Say what still needs to be done.')
     }
-    setSaving(true)
-    setFormError('')
-    try {
-      await reviewChallengeAction(reviewing.action.id, reviewing.status, reviewing.notes, assignmentId)
-      setMessage(reviewing.status === 'COMPLETED' ? 'Action marked as completed.' : 'Action sent back for more work.')
-      setReviewing(null)
-      onReviewed?.()
-      await load()
-    } catch (err) {
-      setFormError(err instanceof Error ? err.message : 'The review could not be saved.')
-    } finally {
-      setSaving(false)
-    }
+    await reviewChallengeAction(review.action.id, review.status, review.notes, assignmentId)
+    setMessage(review.status === 'COMPLETED' ? 'Action marked as completed.' : 'Action sent back for more work.')
+    setReviewing(null)
+    onReviewed?.()
+    await load().catch((err: unknown) => setError(err instanceof Error ? err.message : 'The actions could not be loaded.'))
   }
 
   function openReview(action: ChallengeAction, status: 'COMPLETED' | 'NEEDS_REVISION') {
-    setFormError('')
     setReviewing({ action, status, notes: '' })
   }
 
@@ -255,28 +251,21 @@ function ChallengeActions({ challengeId, assignees, assignmentId, canAdd, onRevi
       )}
 
       {reviewing && (
-        <Modal
-          open
-          size="sm"
+        <ConfirmDialog
           danger={!accepting}
-          modalHeading={`${accepting ? 'Accept' : 'Send back'} "${reviewing.action.title}"`}
-          primaryButtonText={saving ? 'Saving...' : accepting ? 'Accept action' : 'Send back'}
-          secondaryButtonText="Go back"
-          primaryButtonDisabled={saving}
-          onRequestClose={() => setReviewing(null)}
-          onRequestSubmit={() => void handleReview()}
+          title={`${accepting ? 'Accept' : 'Send back'} "${reviewing.action.title}"?`}
+          action={accepting ? 'Accept action' : 'Send back'}
+          onClose={() => setReviewing(null)}
+          onConfirm={() => handleReview(reviewing)}
         >
-          <Stack gap={5}>
-            {errorNotice}
-            <TextArea
-              id="action-review-notes"
-              labelText={accepting ? 'Notes (optional)' : 'What still needs to be done'}
-              rows={3}
-              value={reviewing.notes}
-              onChange={(event) => setReviewing({ ...reviewing, notes: event.target.value })}
-            />
-          </Stack>
-        </Modal>
+          <TextArea
+            id="action-review-notes"
+            labelText={accepting ? 'Notes (optional)' : 'What still needs to be done'}
+            rows={3}
+            value={reviewing.notes}
+            onChange={(event) => setReviewing({ ...reviewing, notes: event.target.value })}
+          />
+        </ConfirmDialog>
       )}
     </section>
   )
