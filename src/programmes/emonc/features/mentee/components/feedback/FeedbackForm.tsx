@@ -11,7 +11,6 @@ import {
 
 interface FeedbackFormProps {
   modules: MenteeModule[]
-  // Feedback being changed; empty for new feedback.
   editing?: MenteeFeedback | null
   onSend: (feedback: NewFeedback) => Promise<void>
   onCancel?: () => void
@@ -19,7 +18,6 @@ interface FeedbackFormProps {
 
 const SUBJECT_LIMIT = 200
 
-// Feedback is always about one module of one of the mentee's cohorts.
 function FeedbackForm({ modules, editing, onSend, onCancel }: FeedbackFormProps) {
   const startModule = editing
     ? modules.find((item) => item.cohortId === editing.cohortId && item.id === editing.moduleId)
