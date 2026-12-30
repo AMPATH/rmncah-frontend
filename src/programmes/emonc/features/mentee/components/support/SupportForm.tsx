@@ -16,7 +16,6 @@ interface SupportFormProps {
   facilities: MenteeFacility[]
   cohorts: MenteeCohort[]
   modules: MenteeModule[]
-  // The request being changed; empty for a new one.
   editing?: SupportRequest | null
   onSend: (request: NewSupportRequest) => Promise<void>
   onCancel?: () => void
@@ -38,7 +37,6 @@ function SupportForm({ facilities, cohorts, modules, editing, onSend, onCancel }
   const [error, setError] = useState<string | null>(null)
   const [tried, setTried] = useState(false)
 
-  // Modules given to the chosen cohort, or to any of the mentee's cohorts.
   const moduleOptions = new Map<string, string>()
   for (const module of modules) {
     if (!cohortId || module.cohortId === cohortId) moduleOptions.set(module.id, module.title)
