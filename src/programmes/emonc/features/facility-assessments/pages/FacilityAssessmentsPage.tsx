@@ -1,7 +1,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useBlocker } from "react-router";
-import { Button, InlineNotification, Modal, Tag, Tile } from "@carbon/react";
+import { Button, InlineNotification, Tag, Tile } from "@carbon/react";
 import { ArrowRight } from "@carbon/icons-react";
 
 import { useAuth } from "../../../../../app/auth/hooks/useAuth";
@@ -9,6 +9,7 @@ import { PageHeader, PageStatus } from "../../county-mentor/components/shared/Pa
 
 import AssessmentSectionDispatcher from "../components/AssessmentSectionDispatcher";
 import AssessmentsHome from "../components/AssessmentsHome";
+import ConfirmDialog from "../../mentor/components/cohorts/ConfirmDialog";
 import DeleteDraftAssessmentModal from "../components/DeleteDraftAssessmentModal";
 import AssessmentFindingsPage from "../features/findings/pages/AssessmentFindingsPage";
 
@@ -1616,29 +1617,28 @@ export default function FacilityAssessmentsPage({
           </div>
         </footer>
 
-        <Modal
-          open={
-            hasUnsavedAnswers &&
-            (confirmingLeave || blocker.state === "blocked")
-          }
-          danger
-          modalHeading="Leave without saving?"
-          primaryButtonText="Leave without saving"
-          secondaryButtonText="Stay on this page"
-          onRequestSubmit={() => {
-            if (blocker.state === "blocked") blocker.proceed();
-            else resetAssessment();
-          }}
-          onRequestClose={() => {
-            setConfirmingLeave(false);
-            if (blocker.state === "blocked") blocker.reset();
-          }}
-        >
-          <p>
-            Your latest answers have not been saved yet. If you leave now, they
-            will be lost. Answers saved earlier are kept.
-          </p>
-        </Modal>
+        {hasUnsavedAnswers &&
+          (confirmingLeave || blocker.state === "blocked") && (
+            <ConfirmDialog
+              danger
+              title="Leave without saving?"
+              action="Leave without saving"
+              backText="Stay on this page"
+              onConfirm={async () => {
+                if (blocker.state === "blocked") blocker.proceed();
+                else resetAssessment();
+              }}
+              onClose={() => {
+                setConfirmingLeave(false);
+                if (blocker.state === "blocked") blocker.reset();
+              }}
+            >
+              <p>
+                Your latest answers have not been saved yet. If you leave now,
+                they will be lost. Answers saved earlier are kept.
+              </p>
+            </ConfirmDialog>
+          )}
       </main>
     );
   }
@@ -1684,10 +1684,9 @@ export default function FacilityAssessmentsPage({
       <DeleteDraftAssessmentModal
         assessment={assessmentToDelete}
         facility={facilityForDeletion}
-        deleting={deletingAssessment}
         error={deleteError}
         onClose={closeDeleteModal}
-        onConfirm={() => void confirmDeleteAssessment()}
+        onConfirm={confirmDeleteAssessment}
       />
     </>
   );
