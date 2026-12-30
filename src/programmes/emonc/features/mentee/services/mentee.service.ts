@@ -710,7 +710,8 @@ export async function getMenteeResources(): Promise<MenteeResource[]> {
       type: 'Slides' as const,
       moduleTitle: module.title,
       hasFile: true,
-      fileName: 'section.pdf',
+      // Titles can hold characters a file name can't.
+      fileName: `${section.title.replace(/[\\/:*?"<>|]+/g, '-').trim()}.pdf`,
       externalUrl: null,
       duration: null,
       section: {
