@@ -14,11 +14,9 @@ export interface ActionAssignee {
 
 interface ChallengeActionsProps {
   challengeId: string
-  // People the action can be given to, e.g. whoever reported the challenge.
   assignees: ActionAssignee[]
   assignmentId: string | null
   canAdd: boolean
-  // Called after an action is accepted or sent back.
   onReviewed?: () => void
 }
 
@@ -56,7 +54,6 @@ function formatDate(value: string): string {
     : new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }).format(date)
 }
 
-// County Mentor / RH: follow-up actions on a challenge, given to someone and then reviewed.
 function ChallengeActions({ challengeId, assignees, assignmentId, canAdd, onReviewed }: ChallengeActionsProps) {
   const [actions, setActions] = useState<ChallengeAction[] | null>(null)
   const [error, setError] = useState('')
