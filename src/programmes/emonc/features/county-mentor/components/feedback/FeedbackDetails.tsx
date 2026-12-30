@@ -11,11 +11,9 @@ import { StatusTag } from '../shared/PageParts'
 
 interface FeedbackDetailsProps {
   record: CountyFeedbackRecord
-  // Called after a change, so the page can load the records again.
   onSaved: (message: string) => void
 }
 
-// One piece of feedback: read it, answer it, close it.
 function FeedbackDetails({ record, onSaved }: FeedbackDetailsProps) {
   const [dialog, setDialog] = useState<'respond' | 'close' | null>(null)
   const [response, setResponse] = useState('')
@@ -43,7 +41,6 @@ function FeedbackDetails({ record, onSaved }: FeedbackDetailsProps) {
     setDialog(next)
   }
 
-  // The dialog shows the error when this fails.
   async function handleSubmit() {
     if (dialog === 'close') {
       await countyFeedbackApi.close(record.id)
