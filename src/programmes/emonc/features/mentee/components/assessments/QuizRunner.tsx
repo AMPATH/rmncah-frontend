@@ -12,7 +12,6 @@ interface QuizRunnerProps {
 
 const trueFalseLabel: Record<string, string> = { TRUE: 'True', FALSE: 'False' }
 
-// One quiz attempt: every question must be answered before it can be sent.
 function QuizRunner({ quiz, onSubmit, onClose }: QuizRunnerProps) {
   const [answers, setAnswers] = useState<Record<string, string>>({})
   const [sending, setSending] = useState(false)
