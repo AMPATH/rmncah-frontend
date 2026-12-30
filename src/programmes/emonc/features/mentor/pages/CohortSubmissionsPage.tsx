@@ -11,7 +11,6 @@ import { useMentorData } from '../hooks/useMentorData'
 import { getMentorCohortReports } from '../services/mentor-cohort-report.service'
 import { getMyCohortsWithProgress } from '../services/mentor-cohort.service'
 
-// The averages in the backend report are 100 times too high, so progress comes from the progress records.
 async function loadReports(assignmentId: string) {
   const [response, cohorts] = await Promise.all([
     getMentorCohortReports(assignmentId),
@@ -24,7 +23,6 @@ async function loadReports(assignmentId: string) {
   }
 }
 
-// Reports of the Mentor's cohorts, to read here or to download.
 function CohortSubmissionsPage({ title }: { title: string }) {
   const { assignmentId, permissions, data, error, loading, reload } = useMentorData(loadReports)
   const canExport = permissions.includes('emonc.reports.export')
@@ -34,7 +32,6 @@ function CohortSubmissionsPage({ title }: { title: string }) {
 
   return (
     <div className="county-page">
-      {/* The list stays in the page while a report is open, so its search and filters are kept. */}
       <div hidden={Boolean(open)}>
         <PageHeader
           title={title}
