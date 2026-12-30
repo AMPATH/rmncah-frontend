@@ -21,7 +21,6 @@ interface CohortDetailsProps {
   cohort: MyCohort
   assignmentId: string
   rootTitle: string
-  // Shown when the cohort opens, e.g. after it was created.
   notice: string
   onBack: () => void
   onChanged: () => void
