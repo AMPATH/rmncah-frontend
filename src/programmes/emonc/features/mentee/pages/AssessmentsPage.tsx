@@ -16,7 +16,6 @@ import {
   type QuizAttempt,
 } from '../services/mentee.service.ts'
 
-// What the button says. A passed quiz has no button.
 const takeLabel: Partial<Record<MenteeAssessment['status'], string>> = {
   'Not started': 'Start',
   'In progress': 'Continue',
@@ -48,7 +47,6 @@ function AssessmentsPage({ title }: AssessmentsPageProps) {
 
   function handleClose() {
     setQuiz(null)
-    // Starting a quiz already changes its status, so reload either way.
     void reload()
   }
 
@@ -78,7 +76,6 @@ function AssessmentsPage({ title }: AssessmentsPageProps) {
   const ready = assessments.filter((assessment) => !assessment.locked && assessment.status !== 'Passed').length
   const locked = assessments.filter((assessment) => assessment.locked).length
 
-  // Unfinished first, then ready to take, locked, and passed last.
   const rank = (assessment: MenteeAssessment) =>
     assessment.status === 'Passed' ? 3 : assessment.locked ? 2 : assessment.status === 'In progress' ? 0 : 1
   const rows = [...assessments].sort((a, b) => rank(a) - rank(b))
