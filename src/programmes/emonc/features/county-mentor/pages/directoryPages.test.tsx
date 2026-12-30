@@ -25,7 +25,6 @@ const request = vi.mocked(backendRequest)
 const names = (table: HTMLElement) =>
   within(table).getAllByRole('row').slice(1).map((row) => within(row).getAllByRole('button')[0].textContent)
 
-// Carbon's tabs use these two, which the test browser does not have.
 vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} })
 vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }))
 Element.prototype.scrollIntoView = () => {}
@@ -125,7 +124,6 @@ describe('CohortsPage', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Cohort low' }))
     const totals = within(screen.getByRole('region', { name: 'Cohort totals' }))
     expect(totals.getByText('Mentees').parentElement?.textContent).toBe('Mentees1In this cohort')
-    // They stay in the list, marked as transferred.
     expect(screen.getByText('Transferred')).toBeTruthy()
   })
 
