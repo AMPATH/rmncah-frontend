@@ -68,6 +68,8 @@ function CreateMentorMenteeModal({
   const [tried, setTried] = useState(false)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
+  // The email address, when the account was saved but the invitation was not sent.
+  const [notSentTo, setNotSentTo] = useState('')
 
   // When the modal opens, load the sub-counties of the user's own county.
   useEffect(() => {
@@ -133,6 +135,7 @@ function CreateMentorMenteeModal({
     setFacilities([])
     setTried(false)
     setError('')
+    setNotSentTo('')
   }
 
   function handleClose() {
@@ -154,7 +157,7 @@ function CreateMentorMenteeModal({
     setError('')
 
     try {
-      await createMentorMentee(
+      const created = await createMentorMentee(
         {
           firstName: firstName.trim(),
           lastName: lastName.trim(),
@@ -167,6 +170,11 @@ function CreateMentorMenteeModal({
         countyAssignmentId,
       )
 
+      if (created.invitationSent === false) {
+        setNotSentTo(email.trim())
+        return
+      }
+
       reset()
       onCreated()
       onClose()
@@ -175,6 +183,20 @@ function CreateMentorMenteeModal({
     } finally {
       setSaving(false)
     }
+  }
+
+  if (notSentTo) {
+    return (
+      <Modal open={open} passiveModal modalHeading="Invitation not sent" onRequestClose={handleClose}>
+        <InlineNotification
+          kind="warning"
+          lowContrast
+          hideCloseButton
+          title={`The ${label}'s account was created, but the email to ${notSentTo} was not sent.`}
+          subtitle={'Do not add them again. Open "Pending invitations" and select "Resend invitation".'}
+        />
+      </Modal>
+    )
   }
 
   return (
