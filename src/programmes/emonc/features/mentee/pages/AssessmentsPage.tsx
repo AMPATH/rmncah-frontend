@@ -16,6 +16,13 @@ import {
   type QuizAttempt,
 } from '../services/mentee.service.ts'
 
+// What the button says. A passed quiz has no button.
+const takeLabel: Partial<Record<MenteeAssessment['status'], string>> = {
+  'Not started': 'Start',
+  'In progress': 'Continue',
+  'Not passed': 'Try again',
+}
+
 interface AssessmentsPageProps {
   title: string
 }
@@ -71,9 +78,9 @@ function AssessmentsPage({ title }: AssessmentsPageProps) {
   const ready = assessments.filter((assessment) => !assessment.locked && assessment.status !== 'Passed').length
   const locked = assessments.filter((assessment) => assessment.locked).length
 
-  // Ready to take first, then unfinished, locked, and passed last.
+  // Unfinished first, then ready to take, locked, and passed last.
   const rank = (assessment: MenteeAssessment) =>
-    assessment.status === 'Passed' ? 3 : assessment.locked ? 2 : assessment.status === 'In progress' ? 1 : 0
+    assessment.status === 'Passed' ? 3 : assessment.locked ? 2 : assessment.status === 'In progress' ? 0 : 1
   const rows = [...assessments].sort((a, b) => rank(a) - rank(b))
 
   return (
@@ -157,21 +164,15 @@ function AssessmentsPage({ title }: AssessmentsPageProps) {
                     <td className="mws-table__end">
                       {assessment.locked ? (
                         <span className="mws-row-title__meta mws-table__reason">{assessment.lockedReason}</span>
-                      ) : assessment.status === 'Not started' || assessment.status === 'Not passed' ? (
+                      ) : takeLabel[assessment.status] ? (
                         <Button
                           size="sm"
                           disabled={openingId === assessment.id || !assessment.assignmentId}
-                          aria-label={`${assessment.status === 'Not started' ? 'Start' : 'Try again'}: ${assessment.title}`}
+                          aria-label={`${takeLabel[assessment.status]}: ${assessment.title}`}
                           onClick={() => void handleTake(assessment)}
                         >
-                          {openingId === assessment.id
-                            ? 'Opening...'
-                            : assessment.status === 'Not started'
-                              ? 'Start'
-                              : 'Try again'}
+                          {openingId === assessment.id ? 'Opening...' : takeLabel[assessment.status]}
                         </Button>
-                      ) : assessment.status === 'In progress' ? (
-                        <span className="mws-row-title__meta mws-table__reason">An attempt is still open. It can&apos;t be reopened here yet.</span>
                       ) : null}
                     </td>
                   </tr>
