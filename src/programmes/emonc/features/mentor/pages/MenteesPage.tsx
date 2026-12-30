@@ -35,7 +35,6 @@ function MenteesPage({ title }: MenteesPageProps) {
   const [facility, setFacility] = useState('All facilities')
   const [status, setStatus] = useState('All statuses')
 
-  // The open mentee is kept in the address, so learning plans can link to it.
   const [searchParams, setSearchParams] = useSearchParams()
   const selectedId = searchParams.get('mentee')
 
