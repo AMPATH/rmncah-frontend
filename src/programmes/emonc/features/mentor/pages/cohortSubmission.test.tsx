@@ -13,7 +13,6 @@ import type { MyCohort } from '../services/mentor-cohort.service'
 
 const request = vi.mocked(backendRequest)
 
-// Carbon's dialogs use this, which the test browser does not have.
 vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} })
 
 const cohort = { id: 'c1', name: 'Day team', status: 'COMPLETED', progressByMentee: { m1: 100, m2: 40 } } as unknown as MyCohort
