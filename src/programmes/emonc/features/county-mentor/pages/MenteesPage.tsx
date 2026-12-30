@@ -18,7 +18,6 @@ function MenteesPage({ title }: { title: string }) {
   const [invitationsKey, setInvitationsKey] = useState(0)
   const [invitationCount, setInvitationCount] = useState(0)
   const [transferCount, setTransferCount] = useState(0)
-  // The overview links here with ?tab=transfers.
   const [tab, setTab] = useState(() =>
     new URLSearchParams(window.location.search).get('tab') === 'transfers' ? TRANSFERS_TAB : 0,
   )
@@ -72,7 +71,6 @@ function MenteesPage({ title }: { title: string }) {
         roleCode="MENTEE"
         onClose={() => {
           setIsAdding(false)
-          // Also after a failed email: the account exists by then, so it shows as pending.
           setInvitationsKey((key) => key + 1)
         }}
         onCreated={() => setIsAdding(false)}
