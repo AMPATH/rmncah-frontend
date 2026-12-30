@@ -1,5 +1,7 @@
 import { useState } from 'react'
 import { Button, InlineNotification, Tab, TabList, TabPanel, TabPanels, Tabs } from '@carbon/react'
+import { CheckmarkOutline, Rocket, WarningAlt } from '@carbon/icons-react'
+import type { CarbonIconType } from '@carbon/icons-react'
 
 import { changeCohortStatus } from '../../services/mentor-cohort-manage.service.ts'
 import type { CohortStatusChange } from '../../services/mentor-cohort-manage.service.ts'
@@ -25,19 +27,25 @@ interface CohortDetailsProps {
   onChanged: () => void
 }
 
-const STATUS_CHANGES: Record<CohortStatusChange, { action: string; body: string; done: string }> = {
+const STATUS_CHANGES: Record<CohortStatusChange, { title: string; action: string; icon: CarbonIconType; body: string; done: string }> = {
   ACTIVE: {
+    title: 'Are you sure you want to activate this cohort?',
     action: 'Activate cohort',
-    body: 'Its mentees are told by email that they are in the cohort, and they can start its modules. A cohort cannot go back to draft.',
+    icon: Rocket,
+    body: 'Its mentees will get an email and can start their modules. You cannot change the cohort back to a draft.',
     done: 'The cohort is active.',
   },
   COMPLETED: {
+    title: 'Are you sure this cohort is completed?',
     action: 'Mark as completed',
+    icon: CheckmarkOutline,
     body: 'The cohort is closed as finished and cannot be reopened. Its mentees cannot join another cohort until you remove them from this one.',
     done: 'The cohort is completed.',
   },
   CANCELLED: {
+    title: 'Are you sure you want to cancel this cohort?',
     action: 'Cancel cohort',
+    icon: WarningAlt,
     body: 'The cohort stops and cannot be reopened. Its mentees cannot join another cohort until you remove them from this one.',
     done: 'The cohort is cancelled.',
   },
@@ -145,7 +153,8 @@ function CohortDetails({ cohort, assignmentId, rootTitle, notice, onBack, onChan
       {changingTo && (
         <ConfirmDialog
           danger={changingTo === 'CANCELLED'}
-          title={`${STATUS_CHANGES[changingTo].action}?`}
+          title={STATUS_CHANGES[changingTo].title}
+          icon={STATUS_CHANGES[changingTo].icon}
           action={STATUS_CHANGES[changingTo].action}
           onClose={() => setChangingTo(null)}
           onConfirm={async () => {
