@@ -1,8 +1,5 @@
 import { PDFDocument } from 'pdf-lib'
 
-// Cuts a module's PDF into one PDF per section, using the slides the
-// Program Lead ticked as section starts.
-
 export interface SectionStart {
   title: string
   slideNumber: number
@@ -16,12 +13,9 @@ export interface PageRange {
 
 export interface SplitPlan {
   ranges: PageRange[]
-  // Why the PDF cannot be cut, when it cannot.
   problem: string | null
 }
 
-// Works out which pages each section covers: from its first slide to the
-// slide before the next section. The first section also takes the cover.
 export function planSplit(starts: SectionStart[], pageCount: number): SplitPlan {
   if (starts.length === 0) return { ranges: [], problem: null }
 
@@ -42,7 +36,6 @@ export function planSplit(starts: SectionStart[], pageCount: number): SplitPlan 
   return { ranges, problem: null }
 }
 
-// Makes one PDF file per range.
 export async function splitPdf(file: Blob, ranges: PageRange[], baseName: string): Promise<File[]> {
   const source = await PDFDocument.load(await file.arrayBuffer(), { ignoreEncryption: true })
   const files: File[] = []
