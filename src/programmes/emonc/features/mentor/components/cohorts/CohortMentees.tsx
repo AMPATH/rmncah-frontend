@@ -135,7 +135,7 @@ function CohortMentees({ cohortId, assignmentId, canChange, progressByMentee, on
             {free === null
               ? 'Loading mentees...'
               : free.length === 0
-                ? 'Every active mentee is already in a cohort.'
+                ? 'No active mentees at your facility are free to add.'
                 : 'Only mentees who are not in another cohort are listed.'}
           </p>
         </div>
