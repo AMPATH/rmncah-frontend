@@ -21,7 +21,6 @@ import '../../styles/program-lead-import.scss'
 interface ImportPdfModalProps {
   open: boolean
   onClose: () => void
-  // Called after the module is created (fully or partly), to refresh the list.
   onImported: (message: string) => void
 }
 
@@ -37,8 +36,6 @@ function megabytes(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
 }
 
-// Creates a module from its slides PDF: the title, sections and video links
-// are read from the PDF, and the PDF becomes the slides (cut per section).
 function ImportPdfModal({ open, onClose, onImported }: ImportPdfModalProps) {
   const [presentation, setPresentation] = useState<ImportedPresentation | null>(null)
   const [pdfFile, setPdfFile] = useState<File | null>(null)
@@ -161,8 +158,6 @@ function ImportPdfModal({ open, onClose, onImported }: ImportPdfModalProps) {
     setSaveError('')
     try {
       const moduleTitle = title.trim()
-      // One PDF per section: the cut parts, or the whole PDF for a module
-      // with a single section.
       let sectionPdfs: File[]
       if (cutting && split) {
         setProgress('Cutting the PDF into sections...')
