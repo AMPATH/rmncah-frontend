@@ -9,9 +9,7 @@ import '../../features/county-mentor/styles/county-mentor.scss'
 
 interface TransferRequestsProps {
   assignmentId: string | null
-  // Tells the page how many are waiting, for the tab.
   onCount?: (count: number) => void
-  // Called after a decision, so the page can load its lists again.
   onReviewed?: () => void
 }
 
@@ -34,7 +32,6 @@ function label(value: string): string {
   return lower.charAt(0).toUpperCase() + lower.slice(1)
 }
 
-// County Mentor / RH: pending requests from mentees to change mentor.
 function TransferRequests({ assignmentId, onCount, onReviewed }: TransferRequestsProps) {
   const [requests, setRequests] = useState<TransferRequest[] | null>(null)
   const [cohorts, setCohorts] = useState<CohortOption[]>([])
@@ -94,7 +91,6 @@ function TransferRequests({ assignmentId, onCount, onReviewed }: TransferRequest
     await load().catch((err: unknown) => setError(err instanceof Error ? err.message : 'The requests could not be loaded.'))
   }
 
-  // The backend only accepts a move to another mentor's cohort at the same facility.
   const current = cohorts.find((cohort) => cohort.id === review?.request.currentCohortId)
   const choices = cohorts.filter(
     (cohort) =>
