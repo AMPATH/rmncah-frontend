@@ -6,7 +6,6 @@ export interface ViewableMaterial {
   externalUrl: string | null
 }
 
-// The YouTube video id in a watch, short, embed or youtu.be link.
 export function youtubeId(url: string | null): string | null {
   if (!url) return null
   try {
@@ -28,13 +27,10 @@ export function isPdf(material: ViewableMaterial): boolean {
   return material.hasFile && material.fileName.toLowerCase().endsWith('.pdf')
 }
 
-// True when the material opens in the in-page window: any uploaded file
-// (PDFs are shown; other files get a download) or a YouTube video.
 export function canViewInPage(material: ViewableMaterial): boolean {
   return material.hasFile || youtubeId(material.externalUrl) !== null
 }
 
-// The kind of file for messages, e.g. "PowerPoint".
 export function fileKind(fileName: string): string {
   const extension = fileName.toLowerCase().split('.').pop() ?? ''
   if (['ppt', 'pptx', 'pptm'].includes(extension)) return 'PowerPoint'
