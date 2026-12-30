@@ -1,7 +1,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Button, InlineNotification, Modal, Tag } from '@carbon/react'
-import { Add, Checkmark, Edit } from '@carbon/icons-react'
+import { Button, InlineNotification, Tag } from '@carbon/react'
+import { Add, Checkmark, CheckmarkOutline, Edit } from '@carbon/icons-react'
 
 import type {
   BackendAssessmentSection,
@@ -12,6 +12,7 @@ import type {
 import { describeAnswer, findGaps } from '../../../data/assessment-gaps'
 import type { AnswersBySection, AssessmentGap } from '../../../data/assessment-gaps'
 
+import ConfirmDialog from '../../../../mentor/components/cohorts/ConfirmDialog'
 import AddFindingModal from '../components/AddFindingModal'
 import type { FindingDraft } from '../components/AddFindingModal'
 import IdentifiedGaps from '../components/IdentifiedGaps'
@@ -1147,15 +1148,13 @@ export default function AssessmentFindingsPage({
             </aside>
           </div>
 
-          {selectedFinding && (
-            <Modal
-              open={confirmingAddressed}
-              danger
-              modalHeading="Mark this finding as addressed?"
-              primaryButtonText="Mark addressed"
-              secondaryButtonText="Cancel"
-              onRequestSubmit={() => void addressFinding()}
-              onRequestClose={() => setConfirmingAddressed(false)}
+          {selectedFinding && confirmingAddressed && (
+            <ConfirmDialog
+              title="Mark this finding as addressed?"
+              action="Mark addressed"
+              icon={CheckmarkOutline}
+              onClose={() => setConfirmingAddressed(false)}
+              onConfirm={addressFinding}
             >
               <p>
                 Do this once the problem has been dealt with. It cannot be
@@ -1164,7 +1163,7 @@ export default function AssessmentFindingsPage({
                 {selectedRecommendations.length === 0 &&
                   ' It does not have a recommendation yet.'}
               </p>
-            </Modal>
+            </ConfirmDialog>
           )}
         </>
       ) : activeTab === 'recommendations' ? (
