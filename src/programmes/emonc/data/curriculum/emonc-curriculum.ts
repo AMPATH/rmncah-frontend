@@ -1,13 +1,3 @@
-/**
- * Official EmONC curriculum definition.
- *
- * This file defines the approved programme structure.
- * It is separate from editable TrainingModule records,
- * API records and demonstration data.
- *
- * Module titles and ordering follow the MNCH Mentorship Guide.
- */
-
 export interface EmONCCurriculumModule {
   id: string
   order: number
