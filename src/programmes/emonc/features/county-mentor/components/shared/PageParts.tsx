@@ -6,14 +6,11 @@ import { formatLabel } from './labels'
 
 import '../../styles/county-mentor.scss'
 
-// The parts every County Mentor page is built from.
-
 interface PageHeaderProps {
   title: string
   description: string
   loading: boolean
   onRefresh: () => void
-  // The main button of the page, e.g. "Add mentor".
   action?: ReactNode
 }
 
@@ -34,9 +31,7 @@ export function PageHeader({ title, description, loading, onRefresh, action }: P
   )
 }
 
-// What to show while there is nothing to list: no county, an error, or still loading.
 export function PageStatus({ assignmentId, error, hasData }: { assignmentId?: string | null; error: string; hasData: boolean }) {
-  // Left out by pages that do not need a county assignment.
   if (assignmentId === null) {
     return (
       <InlineNotification
