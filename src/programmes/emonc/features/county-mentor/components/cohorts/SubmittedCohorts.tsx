@@ -23,7 +23,6 @@ interface Review {
   decision: 'APPROVED' | 'RETURNED'
 }
 
-// Completed cohorts sent by mentors: approve or return them, then record the MOH certification.
 function SubmittedCohorts({ submissions, error, assignmentId, onOpenCohort, onChanged }: SubmittedCohortsProps) {
   const [review, setReview] = useState<Review | null>(null)
   const [comments, setComments] = useState('')
