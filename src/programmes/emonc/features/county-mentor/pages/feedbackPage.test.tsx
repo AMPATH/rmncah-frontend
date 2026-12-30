@@ -63,7 +63,7 @@ describe('County FeedbackPage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Respond' }))
     const dialog = within(screen.getByRole('dialog'))
     fireEvent.click(dialog.getByRole('button', { name: 'Send response' }))
-    expect(dialog.getByText('Write a response first.')).toBeTruthy()
+    expect(await dialog.findByText('Write a response first.')).toBeTruthy()
 
     fireEvent.change(dialog.getByLabelText('Your response'), { target: { value: 'Thank you.' } })
     fireEvent.click(dialog.getByRole('button', { name: 'Send response' }))
