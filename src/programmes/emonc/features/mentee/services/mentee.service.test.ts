@@ -25,8 +25,6 @@ import {
   type ApiSectionMaterial,
 } from './mentee.service.ts'
 
-// Made-up backend replies for one test mentee.
-
 const learning = {
   cohort: { id: 'cohort-1', name: 'Test Cohort A', status: 'ACTIVE' },
   modules: [
@@ -168,7 +166,6 @@ const dashboard: ApiDashboard = {
   },
 }
 
-// Answers the learning routes; materials per section, or an error.
 function backendWith(materials: Record<string, ApiSectionMaterial[] | Error>) {
   backendRequest.mockImplementation((path: string) => {
     if (path === '/emonc/mentees/me/learning') return Promise.resolve({ data: learning })
