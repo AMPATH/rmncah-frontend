@@ -11,7 +11,6 @@ interface DeactivateMentorProps {
   onDeactivated: () => void
 }
 
-// County Mentor / RH: stop a mentor from signing in. Their records are kept.
 function DeactivateMentor({ mentorId, mentorName, assignmentId, onDeactivated }: DeactivateMentorProps) {
   const [confirming, setConfirming] = useState(false)
   const [done, setDone] = useState(false)
