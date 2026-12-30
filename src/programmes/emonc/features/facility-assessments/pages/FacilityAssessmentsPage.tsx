@@ -70,9 +70,6 @@ interface MentorUser {
   places?: MentorAssignmentPlace[];
 }
 
-/**
- * Returns the current date in the Africa/Nairobi timezone.
- */
 function getKenyaDateInputValue(date = new Date()): string {
   const parts = new Intl.DateTimeFormat("en-CA", {
     timeZone: "Africa/Nairobi",
@@ -92,9 +89,6 @@ function getKenyaDateInputValue(date = new Date()): string {
   return `${year}-${month}-${day}`;
 }
 
-/**
- * Converts a date or backend timestamp into HH:mm using Kenya time.
- */
 function getKenyaTimeInputValue(value: string | Date): string {
   const date = value instanceof Date ? value : new Date(value);
 
@@ -115,16 +109,10 @@ function getKenyaTimeInputValue(value: string | Date): string {
   return `${hour}:${minute}`;
 }
 
-/**
- * Waits longer after each failed save: 5 seconds, then 10, 20, up to a minute.
- */
 function getAutosaveDelay(failures: number): number {
   return failures === 0 ? 900 : Math.min(60_000, 5_000 * 2 ** (failures - 1));
 }
 
-/**
- * Reads the problems the backend found when it refused a submission.
- */
 function getSubmissionIssues(
   error: unknown,
   sections: BackendAssessmentSection[],
@@ -217,10 +205,6 @@ function getAssessmentProgress(
   );
 }
 
-/**
- * The end date and time are filled in on submission, so they are never
- * reported missing.
- */
 function getIncompleteSections(
   sections: BackendAssessmentSection[],
   answers: AnswersBySection,
@@ -300,7 +284,6 @@ function getMentorAssignedFacilities(
       name: assignment.place!.name,
       organizationAssignmentId: assignment.organizationAssignmentId,
     }))
-    // Two assignments to one facility still count as one facility.
     .filter(
       (facility, index, all) =>
         all.findIndex((other) => other.id === facility.id) === index,
@@ -318,10 +301,6 @@ function getProfileSection(
   );
 }
 
-/**
- * Fills in the given question codes where there is no answer yet.
- * Returns whether anything was filled in.
- */
 function fillEmptyAnswers(
   section: BackendAssessmentSection,
   answers: Record<string, unknown>,
@@ -341,9 +320,6 @@ function fillEmptyAnswers(
   return filled;
 }
 
-/**
- * Persists the supplied assessment sections and answer snapshot.
- */
 async function persistSections(
   assessment: BackendFacilityAssessment,
   assignmentId: string,
@@ -409,13 +385,10 @@ export default function FacilityAssessmentsPage({
   const [workspaceView, setWorkspaceView] =
     useState<AssessmentWorkspaceView>("assessment");
 
-  // Set when this visit submitted the assessment, to confirm it on the
-  // findings page.
   const [justSubmitted, setJustSubmitted] = useState(false);
 
   const [chosenFacilityId, setChosenFacilityId] = useState("");
 
-  // The dropdown starts on the mentor's facility when there is only one.
   const onlyFacility =
     activeFacilities.length === 1 ? activeFacilities[0] : null;
   const facilityId = onlyFacility?.id ?? chosenFacilityId;
@@ -423,7 +396,6 @@ export default function FacilityAssessmentsPage({
   const [loading, setLoading] = useState(true);
   const [loadingAssessment, setLoadingAssessment] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
-  // Changes when the page has to load everything again.
   const [loadKey, setLoadKey] = useState(0);
   const [saving, setSaving] = useState(false);
 
@@ -433,12 +405,10 @@ export default function FacilityAssessmentsPage({
   const [error, setError] = useState("");
   const [historyError, setHistoryError] = useState("");
 
-  // Failed saves in a row, and why the last one failed.
   const [saveFailures, setSaveFailures] = useState(0);
   const [saveProblem, setSaveProblem] = useState("");
   const [confirmingLeave, setConfirmingLeave] = useState(false);
 
-  // Problems the backend found, and whether to show the page's own check.
   const [backendIssues, setBackendIssues] =
     useState<IncompleteSection[]>([]);
   const [showIncomplete, setShowIncomplete] = useState(false);
@@ -480,7 +450,6 @@ export default function FacilityAssessmentsPage({
     ? answersBySection[currentSection.id] ?? {}
     : {};
 
-  // Kept current while the mentor answers, so completed items drop off.
   const incompleteSections = useMemo(
     () => getIncompleteSections(sections, answersBySection),
     [sections, answersBySection],
@@ -493,8 +462,6 @@ export default function FacilityAssessmentsPage({
 
   const hasUnsavedAnswers = dirtySectionIds.size > 0;
 
-  // A save is running or about to run. After a failed save the mentor may
-  // leave, once they confirm.
   const waitingForSave =
     saving || (hasUnsavedAnswers && saveFailures === 0);
 
@@ -504,14 +471,12 @@ export default function FacilityAssessmentsPage({
       currentLocation.pathname !== nextLocation.pathname,
   );
 
-  // Continue to the other page once the answers are saved.
   useEffect(() => {
     if (blocker.state === "blocked" && !hasUnsavedAnswers) {
       blocker.proceed();
     }
   }, [blocker, hasUnsavedAnswers]);
 
-  // Warn before the tab is closed or refreshed.
   useEffect(() => {
     if (!hasUnsavedAnswers) return;
 
@@ -825,7 +790,6 @@ export default function FacilityAssessmentsPage({
           ...(loadedAnswers[profileSection.id] ?? {}),
         };
 
-        // The mentor can still change these.
         const startedAt = new Date(detailedAssessment.startedAt);
         const defaults: Record<string, string> = {
           "PROF.DATE": getKenyaDateInputValue(),
@@ -1058,10 +1022,6 @@ export default function FacilityAssessmentsPage({
     ],
   );
 
-  /**
-   * Automatically saves changed sections after the user stops editing.
-   * Autosave only persists responses; it never submits the assessment.
-   */
   useEffect(() => {
     if (
       !selectedAssessment ||
@@ -1097,7 +1057,6 @@ export default function FacilityAssessmentsPage({
       return;
     }
 
-    // The backend accepts half-answered questions and scores the blanks as No.
     if (incompleteSections.length > 0) {
       setError("");
       setShowIncomplete(true);
@@ -1237,7 +1196,6 @@ export default function FacilityAssessmentsPage({
     clearIssues();
   }
 
-  // Opens the question's section, then brings the question into view.
   function goToQuestion(sectionId: string, questionId: string) {
     const index = sections.findIndex((section) => section.id === sectionId);
     if (index < 0) return;
