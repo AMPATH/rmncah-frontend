@@ -13,6 +13,8 @@ interface ConfirmDialogProps {
   action: string
   danger?: boolean
   icon?: CarbonIconType
+  // The text of the button that closes the dialog without doing anything.
+  backText?: string
   children: ReactNode
   // Close the dialog here once it has worked. An error is shown in the dialog.
   onConfirm: () => Promise<unknown>
@@ -20,7 +22,7 @@ interface ConfirmDialogProps {
 }
 
 // Asks before doing something. It looks like the sign-out question in the top bar.
-function ConfirmDialog({ title, action, danger, icon, children, onConfirm, onClose }: ConfirmDialogProps) {
+function ConfirmDialog({ title, action, danger, icon, backText = 'Go back', children, onConfirm, onClose }: ConfirmDialogProps) {
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const Icon = icon ?? (danger ? WarningAlt : Help)
@@ -32,6 +34,7 @@ function ConfirmDialog({ title, action, danger, icon, children, onConfirm, onClo
       await onConfirm()
     } catch (err) {
       setError(errorText(err))
+    } finally {
       setSaving(false)
     }
   }
@@ -63,10 +66,10 @@ function ConfirmDialog({ title, action, danger, icon, children, onConfirm, onClo
       </Stack>
       <div className="emonc-confirm__actions">
         <Button kind="tertiary" size="md" data-modal-primary-focus disabled={saving} onClick={onClose}>
-          Go back
+          {backText}
         </Button>
         <Button kind={danger ? 'danger' : 'primary'} size="md" disabled={saving} onClick={() => void handleConfirm()}>
-          {saving ? 'Saving...' : action}
+          {saving ? 'Please wait...' : action}
         </Button>
       </div>
     </Modal>
