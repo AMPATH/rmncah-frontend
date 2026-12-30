@@ -16,7 +16,6 @@ import { errorText } from './cohortHelpers'
 interface CohortMenteesProps {
   cohortId: string
   assignmentId: string
-  // False once the cohort is completed or cancelled.
   canChange: boolean
   progressByMentee: Record<string, number | null>
   onChanged: () => void
@@ -26,7 +25,6 @@ type Dialog = { kind: 'history' | 'pause' | 'remove'; member: CohortMemberStatus
 
 const LEFT_COHORT = ['REMOVED', 'TRANSFERRED']
 
-// The people in a cohort: add, pause, resume or remove them.
 function CohortMentees({ cohortId, assignmentId, canChange, progressByMentee, onChanged }: CohortMenteesProps) {
   const [members, setMembers] = useState<CohortMemberStatus[] | null>(null)
   const [free, setFree] = useState<Mentee[] | null>(null)
@@ -44,7 +42,6 @@ function CohortMentees({ cohortId, assignmentId, canChange, progressByMentee, on
     [cohortId, assignmentId],
   )
 
-  // Checks the history of every mentee, so it takes longer than the member list.
   const loadFree = useCallback(
     async () => (canChange ? addableMentees(await getEligibleMentees(assignmentId), getMenteeHistory) : []),
     [assignmentId, canChange],
@@ -70,7 +67,6 @@ function CohortMentees({ cohortId, assignmentId, canChange, progressByMentee, on
     }
   }, [loadMembers, loadFree])
 
-  // Shows what was done, then loads both lists again.
   async function finish(done: string) {
     setDialog(null)
     setMessage(done)
@@ -85,7 +81,6 @@ function CohortMentees({ cohortId, assignmentId, canChange, progressByMentee, on
     }
   }
 
-  // For changes that are made without asking first.
   async function run(action: () => Promise<unknown>, done: string) {
     setBusy(true)
     setMessage('')
@@ -114,7 +109,6 @@ function CohortMentees({ cohortId, assignmentId, canChange, progressByMentee, on
       {canChange && (
         <div className="county-page__add">
           <ComboBox<Mentee>
-            // A new box after each change, so the typed name does not stay behind.
             key={(free ?? []).map((mentee) => mentee.id).join()}
             id="mentee-to-add"
             titleText="Add a mentee"
