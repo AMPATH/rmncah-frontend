@@ -1,5 +1,5 @@
 
-import { Modal } from "@carbon/react";
+import ConfirmDialog from "../../mentor/components/cohorts/ConfirmDialog";
 
 import type {
   MentorAssignedFacility,
@@ -9,10 +9,9 @@ import type {
 interface DeleteDraftAssessmentModalProps {
   assessment: BackendFacilityAssessment | null;
   facility?: MentorAssignedFacility;
-  deleting: boolean;
   error: string;
   onClose: () => void;
-  onConfirm: () => void;
+  onConfirm: () => Promise<void>;
 }
 
 function formatDate(value?: string | null): string {
@@ -32,58 +31,30 @@ function formatDate(value?: string | null): string {
 export default function DeleteDraftAssessmentModal({
   assessment,
   facility,
-  deleting,
   error,
   onClose,
   onConfirm,
 }: DeleteDraftAssessmentModalProps) {
+  if (!assessment) return null;
+
   return (
-    <Modal
-      open={Boolean(assessment)}
-      modalHeading="Delete unfinished assessment?"
-      primaryButtonText={deleting ? "Deleting..." : "Delete assessment"}
-      secondaryButtonText="Cancel"
-      primaryButtonDisabled={deleting}
+    <ConfirmDialog
       danger
-      onRequestClose={() => {
-        if (!deleting) onClose();
-      }}
-      onRequestSubmit={onConfirm}
+      title="Delete unfinished assessment?"
+      action="Delete assessment"
+      onClose={onClose}
+      onConfirm={onConfirm}
     >
-      <div className="facility-assessments__delete-confirmation">
-        <p>
-          You are about to permanently delete this unfinished facility
-          assessment.
+      <p>
+        The assessment of {facility?.name ?? "this facility"}, started on{" "}
+        {formatDate(assessment.startedAt)}, will be deleted with all its
+        answers, findings and recommendations. This cannot be undone.
+      </p>
+      {error && (
+        <p className="facility-assessments__error" role="alert">
+          {error}
         </p>
-
-        <dl>
-          <div>
-            <dt>Facility</dt>
-            <dd>{facility?.name ?? "Facility assignment unavailable"}</dd>
-          </div>
-
-          <div>
-            <dt>Assessment started</dt>
-            <dd>{formatDate(assessment?.startedAt)}</dd>
-          </div>
-
-          <div>
-            <dt>Status</dt>
-            <dd>Draft</dd>
-          </div>
-        </dl>
-
-        <p>
-          All responses, findings and recommendations associated with this
-          draft will also be permanently deleted. This action cannot be undone.
-        </p>
-
-        {error && (
-          <p className="facility-assessments__error" role="alert">
-            {error}
-          </p>
-        )}
-      </div>
-    </Modal>
+      )}
+    </ConfirmDialog>
   );
 }
