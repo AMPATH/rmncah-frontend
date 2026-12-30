@@ -15,7 +15,6 @@ interface AssessmentResultDetailsProps {
   onBack: () => void
 }
 
-// Every attempt of one mentee at one quiz or exam.
 function AssessmentResultDetails({ result, rootTitle, onBack }: AssessmentResultDetailsProps) {
   const [latest] = result.attempts
   const finished = result.attempts.filter((attempt) => scoreOf(attempt) !== null).length
