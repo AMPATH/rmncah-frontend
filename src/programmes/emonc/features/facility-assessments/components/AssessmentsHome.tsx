@@ -13,13 +13,11 @@ import '../styles/assessments-home.scss'
 
 interface AssessmentsHomeProps {
   title: string
-  // Newest first.
   assessments: BackendFacilityAssessment[]
   facilities: MentorAssignedFacility[]
   facilityId: string
   error: string
   historyError: string
-  // An assessment is being started or the list is loading again.
   busy: boolean
   canDelete: (assessment: BackendFacilityAssessment) => boolean
   onChooseFacility: (facilityId: string) => void
@@ -31,7 +29,6 @@ interface AssessmentsHomeProps {
 
 const isDraft = (assessment: BackendFacilityAssessment) => assessment.status === 'DRAFT'
 
-// The first page: start or continue an assessment, and see the earlier ones.
 function AssessmentsHome({
   title,
   assessments,
