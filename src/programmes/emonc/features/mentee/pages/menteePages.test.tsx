@@ -18,7 +18,6 @@ vi.mock('../services/mentee.service.ts', async (importOriginal) => ({
   startQuiz: vi.fn(),
   submitQuiz: vi.fn(),
   downloadMaterialFile: vi.fn(),
-  // Sections have no PDF of their own unless a test gives one.
   downloadSectionPdf: vi.fn(async () => null),
   completeSectionContent: vi.fn(),
   downloadMyReport: vi.fn(),
@@ -34,7 +33,6 @@ vi.mock('../services/support.service.ts', async (importOriginal) => ({
   submitSupportTask: vi.fn(),
 }))
 
-// Slides are drawn with pdf.js, which needs a real browser; draw nothing here.
 vi.mock('../services/pdfPages.ts', () => ({
   openPdf: vi.fn(async () => ({ pageCount: 3, renderPage: vi.fn(async () => {}), close: vi.fn() })),
 }))
@@ -59,7 +57,6 @@ vi.mock('../../notifications/services/notifications.service.ts', async (importOr
   deleteNotification: vi.fn(),
 }))
 
-// A test mentee at one facility.
 vi.mock('../../../../../app/auth/hooks/useAuth', () => ({
   useAuth: () => ({
     state: {
@@ -108,7 +105,6 @@ const notesMock = vi.mocked(notes)
 const transferMock = vi.mocked(transfers)
 const reportMock = vi.mocked(reports)
 
-// Carbon's text area measures itself; jsdom has no ResizeObserver.
 globalThis.ResizeObserver ??= class {
   observe() {}
   unobserve() {}
@@ -120,8 +116,6 @@ afterEach(() => {
   cleanup()
   vi.clearAllMocks()
 })
-
-// One test mentee's training, as the pages receive it.
 
 const learningModule: MenteeModule = {
   assignmentId: 'assignment-1',
@@ -330,7 +324,6 @@ describe('Overview', () => {
     expect(await screen.findByRole('heading', { name: 'Welcome back, Test' })).toBeTruthy()
     expect(screen.getByText('Your challenges could not be loaded.')).toBeTruthy()
     expect(screen.getByText('Your notifications could not be loaded.')).toBeTruthy()
-    // Without the report, the current cohort still shows.
     expect(within(screen.getByRole('region', { name: /My cohorts/ })).getByText('Test Cohort A')).toBeTruthy()
   })
 
@@ -429,7 +422,6 @@ describe('My learning', () => {
     const module = await screen.findByRole('region', { name: 'Postpartum haemorrhage' })
     expect(await within(module).findByRole('button', { name: 'Open Section 2: Management - slides' })).toBeTruthy()
     expect(within(module).queryByRole('button', { name: 'Open Section 3: Referral - slides' })).toBeNull()
-    // PDF slides show how much has been viewed instead of a Mark as done button.
     expect(within(module).queryByRole('button', { name: 'Mark as done' })).toBeNull()
     expect(within(module).getAllByText('0% viewed').length).toBeGreaterThan(0)
     expect(within(module).getByText('Locked: finish the previous section first')).toBeTruthy()
@@ -1084,7 +1076,6 @@ describe('Notifications bell', () => {
   it('shows the unread count, marks read and deletes', async () => {
     notesMock.getUnreadCount.mockResolvedValue(2)
     notesMock.getNotifications.mockResolvedValue(list)
-    // The bell asks the backend for the count again after each change.
     notesMock.markNotificationRead.mockImplementation(async () => {
       notesMock.getUnreadCount.mockResolvedValue(1)
     })
