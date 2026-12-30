@@ -395,7 +395,6 @@ const TrainingModulesPage = ({
     }
   }
 
-  // Ask before deleting; a published module is unpublished first.
   const handleDeleteModule = (module: ProgramLeadTrainingModule) => {
     if (isActing) return
 
@@ -429,8 +428,6 @@ const TrainingModulesPage = ({
         'The training module could not be deleted.',
       )
 
-      // The backend refuses while cohorts still have the module. It does
-      // not always say so, and may answer with a plain server error.
       const inUse = /cohort|foreign key|constraint|in use/i.test(message)
       const serverError = /internal server error/i.test(message)
 
