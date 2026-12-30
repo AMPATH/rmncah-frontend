@@ -209,7 +209,7 @@ describe('DeactivateMentor', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Deactivate account' }))
     expect(mocked.deactivateMentor).not.toHaveBeenCalled()
-    fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Deactivate' }))
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Deactivate' }))
 
     expect(await screen.findByText("Test Mentor's account is deactivated.")).toBeTruthy()
     expect(mocked.deactivateMentor).toHaveBeenCalledWith('mentor-1', 'county-place')
