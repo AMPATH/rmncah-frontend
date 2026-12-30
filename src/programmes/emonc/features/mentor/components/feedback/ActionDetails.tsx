@@ -15,10 +15,8 @@ interface ActionDetailsProps {
   onSaved: (message: string) => void
 }
 
-// One action from the County Mentor: read it, do it, then hand it in.
 function ActionDetails({ action, onSaved }: ActionDetailsProps) {
   const [open, setOpen] = useState(false)
-  // When it was sent back, the Mentor carries on from what they wrote before.
   const [notes, setNotes] = useState(action.completionNotes ?? '')
 
   async function handleSubmit() {
