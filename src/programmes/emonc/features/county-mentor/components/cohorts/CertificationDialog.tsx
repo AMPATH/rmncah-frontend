@@ -15,7 +15,6 @@ interface CertificationDialogProps {
 
 const EMPTY: Certification = { status: 'REQUESTED', certificateNumber: '', issuedAt: '', notes: '' }
 
-// MOH has no account in the system, so the County Mentor records its answer here.
 function CertificationDialog({ submission, assignmentId, onSaved, onClose }: CertificationDialogProps) {
   const [values, setValues] = useState(submission.certification ?? EMPTY)
   const set = (changes: Partial<Certification>) => setValues({ ...values, ...changes })
