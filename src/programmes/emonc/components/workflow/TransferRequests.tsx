@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Button, InlineNotification, Modal, Select, SelectItem, SkeletonText, Stack, TextArea } from '@carbon/react'
+import { Button, InlineNotification, Select, SelectItem, SkeletonText, TextArea } from '@carbon/react'
 
+import ConfirmDialog from '../../features/mentor/components/cohorts/ConfirmDialog'
 import { getCountyTransferRequests, getOpenCohorts, reviewTransferRequest } from '../../services/workflow.service.ts'
 import type { CohortOption, TransferRequest } from '../../services/workflow.service.ts'
 
@@ -40,8 +41,6 @@ function TransferRequests({ assignmentId, onCount, onReviewed }: TransferRequest
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
   const [review, setReview] = useState<Review | null>(null)
-  const [reviewError, setReviewError] = useState('')
-  const [saving, setSaving] = useState(false)
 
   const fetchAll = useCallback(
     () => Promise.all([getCountyTransferRequests(assignmentId), getOpenCohorts(assignmentId).catch(() => [])]),
@@ -73,37 +72,26 @@ function TransferRequests({ assignmentId, onCount, onReviewed }: TransferRequest
     }
   }, [fetchAll, onCount])
 
-  async function handleReview() {
-    if (!review) return
+  async function handleReview(review: Review) {
     if (review.decision === 'APPROVED' && !review.cohortId) {
-      setReviewError('Choose the cohort to move the mentee to.')
-      return
+      throw new Error('Choose the cohort to move the mentee to.')
     }
     if (review.decision === 'REJECTED' && !review.comments.trim()) {
-      setReviewError('Give the mentee a reason for turning the request down.')
-      return
+      throw new Error('Give the mentee a reason for turning the request down.')
     }
-    setSaving(true)
-    setReviewError('')
-    try {
-      await reviewTransferRequest(
-        review.request.id,
-        { status: review.decision, approvedCohortId: review.cohortId, reviewComments: review.comments },
-        assignmentId,
-      )
-      setMessage(
-        review.decision === 'APPROVED'
-          ? `${review.request.menteeName} was moved to the new cohort.`
-          : `The request from ${review.request.menteeName} was turned down.`,
-      )
-      setReview(null)
-      onReviewed?.()
-      await load()
-    } catch (err) {
-      setReviewError(err instanceof Error ? err.message : 'The review could not be saved.')
-    } finally {
-      setSaving(false)
-    }
+    await reviewTransferRequest(
+      review.request.id,
+      { status: review.decision, approvedCohortId: review.cohortId, reviewComments: review.comments },
+      assignmentId,
+    )
+    setMessage(
+      review.decision === 'APPROVED'
+        ? `${review.request.menteeName} was moved to the new cohort.`
+        : `The request from ${review.request.menteeName} was turned down.`,
+    )
+    setReview(null)
+    onReviewed?.()
+    await load().catch((err: unknown) => setError(err instanceof Error ? err.message : 'The requests could not be loaded.'))
   }
 
   // The backend only accepts a move to another mentor's cohort at the same facility.
@@ -117,7 +105,6 @@ function TransferRequests({ assignmentId, onCount, onReviewed }: TransferRequest
   )
 
   function openReview(request: TransferRequest, decision: Review['decision']) {
-    setReviewError('')
     setReview({ request, decision, cohortId: '', comments: '' })
   }
 
@@ -166,45 +153,36 @@ function TransferRequests({ assignmentId, onCount, onReviewed }: TransferRequest
       )}
 
       {review && (
-        <Modal
-          open
-          size="sm"
+        <ConfirmDialog
           danger={!approving}
-          modalHeading={`${approving ? 'Approve' : 'Turn down'} the request from ${review.request.menteeName}`}
-          primaryButtonText={saving ? 'Saving...' : approving ? 'Approve and move' : 'Turn down'}
-          secondaryButtonText="Go back"
-          primaryButtonDisabled={saving}
-          onRequestClose={() => setReview(null)}
-          onRequestSubmit={() => void handleReview()}
+          title={`${approving ? 'Approve' : 'Turn down'} the request from ${review.request.menteeName}?`}
+          action={approving ? 'Approve and move' : 'Turn down'}
+          onClose={() => setReview(null)}
+          onConfirm={() => handleReview(review)}
         >
-          <Stack gap={5}>
-            {reviewError && (
-              <InlineNotification kind="error" lowContrast hideCloseButton title="Not saved" subtitle={reviewError} />
-            )}
-            {approving && (
-              <Select
-                id="transfer-cohort"
-                labelText="Move to cohort"
-                helperText="Only cohorts of another mentor at the same facility."
-                value={review.cohortId}
-                onChange={(event) => setReview({ ...review, cohortId: event.target.value })}
-              >
-                <SelectItem value="" text={choices.length === 0 ? 'No other mentor has an open cohort here' : 'Choose a cohort'} />
-                {choices.map((cohort) => (
-                  <SelectItem key={cohort.id} value={cohort.id} text={[cohort.name, cohort.mentor].filter(Boolean).join(' · ')} />
-                ))}
-              </Select>
-            )}
-            <TextArea
-              id="transfer-comments"
-              labelText={approving ? 'Comments (optional)' : 'Reason'}
-              rows={3}
-              maxLength={2000}
-              value={review.comments}
-              onChange={(event) => setReview({ ...review, comments: event.target.value })}
-            />
-          </Stack>
-        </Modal>
+          {approving && (
+            <Select
+              id="transfer-cohort"
+              labelText="Move to cohort"
+              helperText="Only cohorts of another mentor at the same facility."
+              value={review.cohortId}
+              onChange={(event) => setReview({ ...review, cohortId: event.target.value })}
+            >
+              <SelectItem value="" text={choices.length === 0 ? 'No other mentor has an open cohort here' : 'Choose a cohort'} />
+              {choices.map((cohort) => (
+                <SelectItem key={cohort.id} value={cohort.id} text={[cohort.name, cohort.mentor].filter(Boolean).join(' · ')} />
+              ))}
+            </Select>
+          )}
+          <TextArea
+            id="transfer-comments"
+            labelText={approving ? 'Comments (optional)' : 'Reason'}
+            rows={3}
+            maxLength={2000}
+            value={review.comments}
+            onChange={(event) => setReview({ ...review, comments: event.target.value })}
+          />
+        </ConfirmDialog>
       )}
     </section>
   )
