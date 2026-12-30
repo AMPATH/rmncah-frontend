@@ -18,7 +18,6 @@ export interface FindingDraft {
 }
 
 interface AddFindingModalProps {
-  // Filled in from a gap, or empty for the mentor's own finding.
   initial: FindingDraft
   sections: BackendAssessmentSection[]
   onSave: (draft: FindingDraft) => Promise<void>
