@@ -32,8 +32,6 @@ function assessmentStat(members: CountyMenteeRecord[]) {
   return { label: 'Assessments passed', value: passed, detail: `Out of ${attempts.toLocaleString()} attempts` }
 }
 
-// ---- Mentor ----
-
 interface MentorDetailsProps {
   mentor: CountyMentor
   assignmentId: string | null
@@ -81,8 +79,6 @@ function MentorDetails({ mentor, assignmentId, onOpen, onDeactivated }: MentorDe
   )
 }
 
-// ---- Cohort ----
-
 function CohortDetails({ cohort, onOpen }: { cohort: CountyCohort; onOpen: (record: OpenRecord) => void }) {
   return (
     <>
@@ -127,8 +123,6 @@ function CohortDetails({ cohort, onOpen }: { cohort: CountyCohort; onOpen: (reco
   )
 }
 
-// ---- Facility ----
-
 function FacilityDetails({ facility, onOpen }: { facility: CountyFacility; onOpen: (record: OpenRecord) => void }) {
   const members = facility.cohorts.flatMap((cohort) => cohort.members)
 
@@ -155,8 +149,6 @@ function FacilityDetails({ facility, onOpen }: { facility: CountyFacility; onOpe
   )
 }
 
-// ---- Mentee ----
-
 function CohortHistory({ menteeId }: { menteeId: string }) {
   const [entries, setEntries] = useState<HistoryEntry[] | null>(null)
   const [error, setError] = useState('')
@@ -180,7 +172,6 @@ function CohortHistory({ menteeId }: { menteeId: string }) {
   }
   if (!entries) return <SkeletonText paragraph lineCount={4} />
 
-  // The last thing that happened in this cohort.
   const leftAt = (entry: HistoryEntry) => entry.completedAt || entry.transferredAt || entry.removedAt
 
   return (
@@ -341,14 +332,10 @@ function MenteeDetails({ id, name, email, record, cohort, onOpen }: MenteeDetail
   )
 }
 
-// ---- The open record, with the way back ----
-
 interface RecordDetailsProps {
-  // The page the user started from, e.g. "Mentors".
   rootTitle: string
   directory: CountyDirectory
   assignmentId: string | null
-  // Every record opened so far, e.g. a mentor, then a cohort, then a mentee.
   trail: OpenRecord[]
   onTrailChange: (trail: OpenRecord[]) => void
   onDeactivated: (name: string) => void
@@ -359,7 +346,6 @@ function RecordDetails({ rootTitle, directory, assignmentId, trail, onTrailChang
 
   function find(open: OpenRecord): { name: string; view: ReactNode } {
     const handleOpen = (next: OpenRecord) => {
-      // Opening something already in the trail goes back to it.
       const index = trail.findIndex((item) => item.kind === next.kind && item.id === next.id)
       onTrailChange(index === -1 ? [...trail, next] : [...trail.slice(0, index), next])
     }
