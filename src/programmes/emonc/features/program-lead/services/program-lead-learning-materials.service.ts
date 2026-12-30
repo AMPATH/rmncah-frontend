@@ -60,7 +60,6 @@ export interface LearningMaterialPayload {
 export interface ProgramLeadLearningMaterialsData {
   modules: ProgramLeadTrainingModule[]
   materials: ProgramLeadLearningMaterial[]
-  // Sections that have a PDF; null when they could not be loaded.
   sectionPdfs: ProgramLeadModuleSection[] | null
 }
 
@@ -148,11 +147,6 @@ async function getModuleMaterials(
   return materials
 }
 
-/**
- * Retrieves all learning materials belonging to one training module.
- *
- * This is used by Module Library and other module-specific views.
- */
 export async function getProgramLeadLearningMaterialsForModule(
   moduleId: string,
 ): Promise<ProgramLeadLearningMaterial[]> {
@@ -179,9 +173,6 @@ async function getSectionPdfs(
   }
 }
 
-/**
- * Retrieves learning materials for all Program Lead training modules.
- */
 export async function getProgramLeadLearningMaterialsData(): Promise<ProgramLeadLearningMaterialsData> {
   const modules = await getProgramLeadTrainingModules({
     includeCounts: false,
