@@ -22,7 +22,6 @@ const challenge = (id: string, title: string, status: string) => ({
 
 let answers: Record<string, unknown>
 
-// Carbon's tabs and dialogs use these two, which the test browser does not have.
 vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} })
 vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }))
 Element.prototype.scrollIntoView = () => {}
