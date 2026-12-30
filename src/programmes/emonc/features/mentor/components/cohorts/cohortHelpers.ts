@@ -7,7 +7,6 @@ export function errorText(error: unknown): string {
   return error instanceof Error ? error.message : 'Please try again.'
 }
 
-// A completed or cancelled cohort can no longer be changed.
 export function isOpen(status: string): boolean {
   return ['DRAFT', 'ACTIVE'].includes(status.toUpperCase())
 }
