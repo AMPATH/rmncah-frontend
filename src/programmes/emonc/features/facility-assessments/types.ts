@@ -60,10 +60,6 @@ export interface SectionScore {
   unanswered: number
 }
 
-/**
- * Original source content stored with the official assessment template.
- * Paragraph strings must be rendered without rewriting their wording.
- */
 export interface AssessmentSourceCell {
   paragraphs: string[]
 }
