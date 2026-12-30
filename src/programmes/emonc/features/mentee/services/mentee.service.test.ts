@@ -318,6 +318,7 @@ describe('talking to the backend', () => {
     ])
     expect(resources[0]).toMatchObject({
       moduleTitle: 'Postpartum haemorrhage',
+      fileName: 'Recognition.pdf',
       section: { id: 'section-1', progressId: 'progress-1' },
     })
     expect(resources[3].section?.progressId).toBeNull()
