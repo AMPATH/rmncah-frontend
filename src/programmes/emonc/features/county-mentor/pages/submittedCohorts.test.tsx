@@ -19,7 +19,6 @@ import CohortsPage from './CohortsPage'
 const request = vi.mocked(backendRequest)
 const PATH = '/emonc/cohorts/submissions'
 
-// Carbon's tabs use these, which the test browser does not have.
 vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} })
 vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }))
 Element.prototype.scrollIntoView = () => {}
