@@ -9,19 +9,12 @@ import { recordSlideSeen, slidesViewed, type SlidesViewed } from '../services/sl
 interface MaterialViewerProps {
   material: ViewableMaterial | null
   onClose: () => void
-  // Shown when the material can still be marked done.
   onMarkDone?: () => Promise<void> | void
   markingDone?: boolean
-  // For PDF slides: counts the slides opened and calls onAllSeen once every
-  // slide has been seen, instead of offering Mark as done.
   trackPages?: { key: string; onAllSeen: () => Promise<void> | void }
-  // Where the PDF comes from; the material's download by default.
   loadFile?: () => Promise<Blob>
 }
 
-// Shows PDF slides (one at a time) or a YouTube video inside the page, with
-// a mark-done action. Slides are not offered for download here.
-// Give it a key per material so each one starts fresh.
 function MaterialViewer({ material, onClose, onMarkDone, markingDone = false, trackPages, loadFile }: MaterialViewerProps) {
   const [blob, setBlob] = useState<Blob | null>(null)
   const [viewed, setViewed] = useState<SlidesViewed | null>(() => (trackPages ? slidesViewed(trackPages.key) : null))
@@ -45,13 +38,11 @@ function MaterialViewer({ material, onClose, onMarkDone, markingDone = false, tr
     return () => {
       cancelled = true
     }
-    // A new loadFile comes with each render; the key on the viewer resets it.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [material, pdf])
 
   if (!material) return null
 
-  // Files the browser cannot show (PowerPoint, Word) are downloaded instead.
   const otherFile = material.hasFile && !pdf
 
   function handlePageShown(page: number, count: number) {
