@@ -51,8 +51,6 @@ function toModules(
   }))
 }
 
-// The mentor's active mentees with their learning progress. The mentee list is
-// still returned when a cohort's progress cannot be loaded.
 export async function getMentorMenteeDirectory(
   assignmentId: string,
 ): Promise<MentorMenteeDirectory> {
@@ -110,7 +108,6 @@ export async function getMentorMenteeDirectory(
         entry.facilityNames.push(cohort.facility)
       }
 
-      // A mentee who left and rejoined is listed twice with the same modules.
       const own = report?.mentees.find((item) => item.id === mentee.id)
       if (own) entry.modules.push(...toModules(own, cohort.name))
       else entry.progressAvailable = false

@@ -10,7 +10,6 @@ import CohortModuleFields from './CohortModuleFields'
 import { FEEDBACK_CATEGORIES } from './supportHelpers'
 
 interface FeedbackFormProps {
-  // The feedback to change. Leave out to send new feedback.
   record?: MentorFeedbackRecord
   cohorts: SupportCohort[]
   assignmentId: string
@@ -32,7 +31,6 @@ function FeedbackForm({ record, cohorts, assignmentId, onSaved, onClose }: Feedb
   async function handleSave() {
     const subject = form.subject.trim()
     const description = form.description.trim()
-    // The backend only accepts feedback about a module of a cohort.
     if (!form.cohortId || !form.trainingModuleId || !form.category || !subject || !description) {
       setError('Fill in all the fields.')
       return
@@ -91,7 +89,6 @@ function FeedbackForm({ record, cohorts, assignmentId, onSaved, onClose }: Feedb
           value={form.description}
           onChange={(event) => setForm({ ...form, description: event.target.value })}
         />
-        {/* At the end, beside the button that was pressed. */}
         {error && <InlineNotification kind="error" lowContrast hideCloseButton title="Not saved" subtitle={error} />}
       </Stack>
     </Modal>

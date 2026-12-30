@@ -56,7 +56,6 @@ export interface MentorChallengeRecord {
 
 export interface MentorChallengeInput {
   facilityId: string
-  // Null when the challenge is not about one cohort or module.
   cohortId: string | null
   trainingModuleId: string | null
   category: MentorChallengeCategory
@@ -73,7 +72,6 @@ export type MentorActionStatus =
   | 'COMPLETED'
   | 'CANCELLED'
 
-// Follow-up work the County Mentor gave to this Mentor.
 export interface MentorActionRecord {
   id: string
   challengeId: string

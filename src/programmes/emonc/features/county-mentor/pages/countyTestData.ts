@@ -1,5 +1,3 @@
-// Sample backend answers shared by the County Mentor page tests. No real people.
-
 export const countyPlace = {
   organizationAssignmentId: 'county-place',
   level: 'COUNTY',
@@ -60,13 +58,11 @@ export const answers: Record<string, unknown> = {
   '/emonc/cohorts': [
     cohort('high', 'Cohort high', 'm1', 'High'),
     cohort('low', 'Cohort low', 'm2', 'Low'),
-    // Its mentor was deactivated, so the backend sends no name.
     cohort('empty', 'Cohort empty', 'm4', null),
     cohort('far', 'Cohort of another county', 'm9', 'Far', 'sub-9'),
   ],
   '/emonc/reports/county/mentees': {
     county: {},
-    // "a" moved from the low cohort to the high one.
     mentees: [member('a', 'low', 10, 'TRANSFERRED'), member('a', 'high', 90), member('b', 'low', 10)],
   },
   '/mentors': [

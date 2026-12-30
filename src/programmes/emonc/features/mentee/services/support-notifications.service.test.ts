@@ -45,7 +45,6 @@ beforeEach(() => {
   vi.stubGlobal('fetch', fetchMock)
 })
 
-// One test mentee's support request, as the backend sends it.
 const challenge = {
   id: 'request-1',
   facilityId: 'facility-1',

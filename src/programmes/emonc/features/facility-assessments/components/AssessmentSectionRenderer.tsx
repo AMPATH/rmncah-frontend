@@ -63,10 +63,6 @@ const PROFILE_GROUPS: ProfileGroup[] = [
   },
 ];
 
-/**
- * Returns today's date using the Africa/Nairobi timezone.
- * This avoids UTC and browser-timezone date shifts.
- */
 function getKenyaDateInputValue(): string {
   const parts = new Intl.DateTimeFormat("en-CA", {
     timeZone: "Africa/Nairobi",
@@ -892,7 +888,6 @@ function QuestionCard({
   readOnly: boolean;
   minDate?: string;
 }) {
-  // Number, text and date fields already show their own help text.
   const helpText = ["NUMBER", "TEXT", "DATE", "TIME"].includes(
     getResponseType(question),
   )

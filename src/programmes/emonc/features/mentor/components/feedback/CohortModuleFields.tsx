@@ -14,9 +14,7 @@ interface CohortModuleFieldsProps {
   onChange: (cohortId: string, moduleId: string) => void
 }
 
-// Choose a cohort, then one of the modules given to it.
 function CohortModuleFields({ cohorts, assignmentId, cohortId, moduleId, optional, onChange }: CohortModuleFieldsProps) {
-  // The modules are null when they could not be loaded.
   const [loaded, setLoaded] = useState<{ cohortId: string; modules: CohortModule[] | null } | null>(null)
 
   useEffect(() => {
@@ -58,7 +56,6 @@ function CohortModuleFields({ cohorts, assignmentId, cohortId, moduleId, optiona
         labelText={optional ? 'Module (optional)' : 'Module'}
         helperText={getHint()}
         disabled={modules.length === 0}
-        // The chosen module is only in the list once the list is loaded.
         value={modules.some((module) => module.moduleId === moduleId) ? moduleId : ''}
         onChange={(event) => onChange(cohortId, event.target.value)}
       >

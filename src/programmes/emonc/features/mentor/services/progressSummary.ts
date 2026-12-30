@@ -1,8 +1,5 @@
 import type { MentorProgressStatus } from '../types/mentor.types.ts'
 
-// Shared progress calculations for the mentor pages. Missing or invalid
-// values stay null, so pages can show them as unavailable instead of zero.
-
 export function toPercent(value: unknown): number | null {
   if (value === null || value === undefined || value === '') return null
   const number = Number(value)
@@ -22,14 +19,12 @@ export function toProgressStatus(value: unknown): MentorProgressStatus | null {
   }
 }
 
-// The rounded average of the known values, or null when there are none.
 export function averageOf(values: (number | null)[]): number | null {
   const known = values.filter((value): value is number => value !== null)
   if (known.length === 0) return null
   return Math.round(known.reduce((total, value) => total + value, 0) / known.length)
 }
 
-// One status for several modules: completed only when every module is.
 export function overallStatus(
   statuses: (MentorProgressStatus | null)[],
 ): MentorProgressStatus | null {

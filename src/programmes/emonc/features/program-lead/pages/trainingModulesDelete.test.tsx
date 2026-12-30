@@ -15,7 +15,6 @@ import * as service from '../services/program-lead-training-modules.service.ts'
 import type { ProgramLeadTrainingModule } from '../services/program-lead-training-modules.service.ts'
 import TrainingModulesPage from './TrainingModulesPage'
 
-// Carbon's modal measures itself; the test browser has no ResizeObserver.
 globalThis.ResizeObserver ??= class {
   observe() {}
   unobserve() {}

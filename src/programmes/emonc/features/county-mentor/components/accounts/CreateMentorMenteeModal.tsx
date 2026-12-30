@@ -51,7 +51,6 @@ function CreateMentorMenteeModal({
   const label = roleCode === 'MENTOR' ? 'mentor' : 'mentee'
   const today = getLocalDateKey()
 
-  // Form fields
   const [firstName, setFirstName] = useState('')
   const [lastName, setLastName] = useState('')
   const [email, setEmail] = useState('')
@@ -60,16 +59,14 @@ function CreateMentorMenteeModal({
   const [subCountyId, setSubCountyId] = useState('')
   const [facilityId, setFacilityId] = useState('')
 
-  // Dropdown lists
   const [subCounties, setSubCounties] = useState<Place[]>([])
   const [facilities, setFacilities] = useState<Place[]>([])
 
-  // Form status
   const [tried, setTried] = useState(false)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
+  const [notSentTo, setNotSentTo] = useState('')
 
-  // When the modal opens, load the sub-counties of the user's own county.
   useEffect(() => {
     if (!open || !countyId) return
 
@@ -88,9 +85,6 @@ function CreateMentorMenteeModal({
     }
   }, [open, countyId])
 
-  // When a sub-county is picked, load its facilities.
-  // This uses the EmONC route and sends the county assignment, so a County Mentor
-  // does not need the platform facilities permission.
   useEffect(() => {
     if (!subCountyId || !countyAssignmentId) return
 
@@ -133,6 +127,7 @@ function CreateMentorMenteeModal({
     setFacilities([])
     setTried(false)
     setError('')
+    setNotSentTo('')
   }
 
   function handleClose() {
@@ -154,7 +149,7 @@ function CreateMentorMenteeModal({
     setError('')
 
     try {
-      await createMentorMentee(
+      const created = await createMentorMentee(
         {
           firstName: firstName.trim(),
           lastName: lastName.trim(),
@@ -167,6 +162,11 @@ function CreateMentorMenteeModal({
         countyAssignmentId,
       )
 
+      if (created.invitationSent === false) {
+        setNotSentTo(email.trim())
+        return
+      }
+
       reset()
       onCreated()
       onClose()
@@ -175,6 +175,20 @@ function CreateMentorMenteeModal({
     } finally {
       setSaving(false)
     }
+  }
+
+  if (notSentTo) {
+    return (
+      <Modal open={open} passiveModal modalHeading="Invitation not sent" onRequestClose={handleClose}>
+        <InlineNotification
+          kind="warning"
+          lowContrast
+          hideCloseButton
+          title={`The ${label}'s account was created, but the email to ${notSentTo} was not sent.`}
+          subtitle={'Do not add them again. Open "Pending invitations" and select "Resend invitation".'}
+        />
+      </Modal>
+    )
   }
 
   return (

@@ -5,7 +5,6 @@ import { FacilityList } from '../components/records/RecordLists'
 import { StatTiles } from '../components/shared/PageParts'
 import { useCountyDirectory } from '../hooks/useCountyDirectory'
 
-// Every active facility in the county, so it is clear where mentorship has not reached yet.
 function FacilitiesPage({ title }: { title: string }) {
   const county = useCountyDirectory()
 

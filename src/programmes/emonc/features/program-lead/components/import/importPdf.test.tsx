@@ -8,14 +8,12 @@ vi.mock('../../services/program-lead-import.service.ts', async (importOriginal) 
   return { ...actual, importModule: vi.fn() }
 })
 
-// pdf.js needs a real browser; the pages it would read are given here.
 vi.mock('../../services/pdfReader.ts', () => ({ readPdfPages: vi.fn() }))
 
 import * as importService from '../../services/program-lead-import.service.ts'
 import { readPdfPages } from '../../services/pdfReader.ts'
 import ImportPdfModal from './ImportPdfModal'
 
-// Carbon's modal measures itself; the test browser has no ResizeObserver.
 globalThis.ResizeObserver ??= class {
   observe() {}
   unobserve() {}

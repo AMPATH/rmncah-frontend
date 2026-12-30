@@ -9,7 +9,6 @@ interface Loaded<Data> {
   error: string
 }
 
-// Loads the data of a page for the signed-in Mentor. `load` must be defined outside the component.
 export function useMentorData<Data>(load: (assignmentId: string) => Promise<Data>) {
   const { state } = useAuth()
   const user = state.status === 'signedIn' ? state.user : null
@@ -32,7 +31,6 @@ export function useMentorData<Data>(load: (assignmentId: string) => Promise<Data
       .catch((error: unknown) => {
         if (cancelled) return
         const message = error instanceof Error ? error.message : 'Please try again.'
-        // Keep what is already on the page when only a refresh failed.
         setLoaded((previous) => ({ key: requestKey, data: previous?.data ?? null, error: message }))
       })
 

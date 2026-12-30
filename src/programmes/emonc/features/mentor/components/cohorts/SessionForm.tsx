@@ -7,9 +7,7 @@ import { SESSION_TYPES } from './sessionLabels'
 
 interface SessionFormProps {
   moduleTitle: string
-  // The session to change. Leave out to schedule one.
   session?: TrainingSession
-  // Close the form here once it has worked. An error is shown in the form.
   onSave: (values: SessionInput) => Promise<unknown>
   onClose: () => void
 }

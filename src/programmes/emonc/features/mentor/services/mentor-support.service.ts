@@ -4,7 +4,6 @@ import type { MentorFeedbackRecord } from '../types/mentor-feedback.types.ts'
 import { getMentorChallenges, getMyActions } from './mentor-challenge.service.ts'
 import { getMentorFeedback } from './mentor-feedback.service.ts'
 
-// A cohort that feedback or a challenge can be about.
 export interface SupportCohort {
   id: string
   name: string
@@ -12,7 +11,6 @@ export interface SupportCohort {
 }
 
 export interface MentorSupport {
-  // Null when that list could not be loaded. The others still show.
   feedback: MentorFeedbackRecord[] | null
   challenges: MentorChallengeRecord[] | null
   actions: MentorActionRecord[] | null
@@ -27,7 +25,6 @@ async function getSupportCohorts(assignmentId: string): Promise<SupportCohort[]>
   return data.map(({ id, name, facility }) => ({ id, name, facility: facility ? { id: facility.id, name: facility.name } : null }))
 }
 
-// Everything the Feedback & Support page shows.
 export async function getMentorSupport(assignmentId: string): Promise<MentorSupport> {
   const warnings: string[] = []
   const orNull = <T,>(name: string, request: Promise<T>): Promise<T | null> =>

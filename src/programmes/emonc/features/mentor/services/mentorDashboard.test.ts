@@ -95,7 +95,6 @@ describe('mentees requiring attention', () => {
     const idle = [module('a', 0, 'NOT_STARTED')]
     expect(kinds([source([mentee('1', idle)])])).toEqual(['not-started'])
     expect(kinds([source([mentee('1', idle, 'ACTIVE', '2027-01-10T08:00:00')])])).toEqual([])
-    // Joined long ago, but only just given a module.
     expect(kinds([source([mentee('1', idle)], {}, '2027-01-19T08:00:00')])).toEqual([])
   })
 

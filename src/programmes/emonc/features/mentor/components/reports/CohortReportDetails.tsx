@@ -78,7 +78,6 @@ function ReportContent({ report }: { report: MentorCohortReport }) {
                   value: (mentee) => mentee.fullName,
                   cell: (mentee) => (
                     <div className="county-table__name">
-                      {/* The Mentees page lists active mentees only. */}
                       {mentee.membership.status === 'ACTIVE' ? (
                         <Link className="cds--link" to={menteeAddress(mentee.id)}>{mentee.fullName}</Link>
                       ) : (

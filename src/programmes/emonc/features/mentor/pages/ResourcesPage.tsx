@@ -20,10 +20,8 @@ const TYPE_TAGS: Record<MentorLearningResourceType, 'blue' | 'purple' | 'teal' |
 
 const isWebLink = (value: string) => /^https?:\/\//i.test(value)
 
-// A browser can show a PDF. Slides and Word files are downloaded instead.
 const isPdf = (resource: MentorLearningResource) => resource.fileName.toLowerCase().endsWith('.pdf')
 
-// The learning materials of the modules given to the Mentor's cohorts.
 function ResourcesPage({ title }: { title: string }) {
   const { assignmentId, data, error, loading, reload } = useMentorData(getMentorLearningResources)
   const [busyId, setBusyId] = useState<string | null>(null)
@@ -36,7 +34,6 @@ function ResourcesPage({ title }: { title: string }) {
     if (!resource.downloadPath || busyId) return
     setBusyId(resource.id)
     setFileError('')
-    // The tab has to open on the click itself, or the browser blocks it.
     const tab = action === 'open' ? window.open('', '_blank') : null
     try {
       const file = await downloadMentorLearningResource(resource.downloadPath)

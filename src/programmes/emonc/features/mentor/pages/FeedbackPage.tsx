@@ -20,10 +20,8 @@ import { getMentorSupport } from '../services/mentor-support.service'
 const TABS = { challenge: 0, feedback: 1, action: 2 }
 type Kind = keyof typeof TABS
 
-// The lists come sorted from the backend. This only moves what is still open to the top.
 const openFirst = <T,>(items: T[], isOpen: (item: T) => boolean) => [...items].sort((a, b) => Number(isOpen(b)) - Number(isOpen(a)))
 
-// Problems and feedback the Mentor sends to the County Mentor, and the work that comes back.
 function FeedbackPage({ title }: { title: string }) {
   const { state } = useAuth()
   const user = state.status === 'signedIn' ? state.user : null
@@ -34,8 +32,6 @@ function FeedbackPage({ title }: { title: string }) {
   const [form, setForm] = useState<{ kind: 'challenge' | 'feedback'; id?: string } | null>(null)
   const [notice, setNotice] = useState('')
 
-  // The County Mentor may have answered while the Mentor was away from the page.
-  // Not while the Mentor may be writing something.
   const isWriting = form !== null || open?.kind === 'action'
   useEffect(() => {
     if (isWriting) return
@@ -48,7 +44,6 @@ function FeedbackPage({ title }: { title: string }) {
   const actions = data?.actions ?? []
   const cohorts = data?.cohorts ?? []
 
-  // Where the Mentor works, and where their cohorts are.
   const facilities = useMemo(() => {
     const own = (user?.places ?? [])
       .filter((item) => item.level === 'FACILITY' && item.roles.some((role) => role.code === 'MENTOR' && role.module === 'EMONC'))
@@ -69,7 +64,6 @@ function FeedbackPage({ title }: { title: string }) {
   }
 
   function handleSaved(message: string) {
-    // Show the list that has the new record.
     if (form && !form.id) setTab(TABS[form.kind])
     setForm(null)
     setNotice(message)
@@ -88,7 +82,6 @@ function FeedbackPage({ title }: { title: string }) {
         <InlineNotification kind="success" role="status" lowContrast title={notice} onCloseButtonClick={() => setNotice('')} />
       )}
 
-      {/* The lists stay in the page while a record is open, so their search and filters are kept. */}
       <div hidden={openTitle !== undefined}>
         <PageHeader
           title={title}

@@ -7,19 +7,12 @@ import {
 import { getAccessToken } from '../../../../../app/auth/services/authSession.ts'
 import { clampPercent } from '../../../services/percent.ts'
 
-// Everything the mentee pages read from and send to the backend. Each page
-// gets plain view data, so the components never see the backend's shapes.
-
 const BACKEND_URL = import.meta.env.VITE_BACKEND_URL ?? '/backend'
 
 export async function requestData<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await backendRequest<T>(path, init)
   return response.data
 }
-
-// ---------------------------------------------------------------------------
-// Backend shapes
-// ---------------------------------------------------------------------------
 
 type ApiProgressStatus = 'NOT_STARTED' | 'IN_PROGRESS' | 'COMPLETED'
 type ApiItemStatus = 'NOT STARTED' | 'IN_PROGRESS' | 'COMPLETED'
@@ -35,12 +28,10 @@ export type FeedbackCategory =
   | 'GENERAL'
 type ApiFeedbackStatus = 'SUBMITTED' | 'UNDER_REVIEW' | 'RESPONDED' | 'CLOSED'
 
-// GET /emonc/reports/mentee/me: only its cohort history is used.
 export interface ApiMenteeReport {
   cohortMemberships: { cohortId: string; cohortName: string | null; status: string }[]
 }
 
-// GET /emonc/mentees/me/learning: the modules given to the mentee's cohort.
 interface ApiLearningSection {
   id: string
   title: string
@@ -69,7 +60,6 @@ interface ApiLearning {
   modules: ApiLearningModule[]
 }
 
-// GET /emonc/mentees/me/learning/sections/:id/materials
 export interface ApiSectionMaterial {
   id: string
   title: string
@@ -84,7 +74,6 @@ export interface ApiSectionMaterial {
   progress: { status: ApiItemStatus; watchedPercentage: number | string | null }
 }
 
-// GET /emonc/progress/mentees: one record per module the mentee started.
 interface ApiProgressRecord {
   id: string
   assignmentId: string
@@ -129,7 +118,6 @@ interface ApiDashboardSession {
   status: 'PLANNED' | 'IN_PROGRESS' | string
 }
 
-// GET /emonc/mentees/me/dashboard
 export interface ApiDashboard {
   profile: {
     fullName: string
@@ -190,10 +178,6 @@ export interface ApiFeedback {
   createdAt: string
 }
 
-// ---------------------------------------------------------------------------
-// View data
-// ---------------------------------------------------------------------------
-
 export type ModuleStatus = 'Not started' | 'In progress' | 'Completed'
 export type MaterialType = 'E-book' | 'Slides' | 'Video'
 export type AssessmentStatus = 'Not started' | 'In progress' | 'Passed' | 'Not passed'
@@ -210,9 +194,7 @@ export interface MenteeMaterial {
   duration: string | null
   isRequired: boolean
   completed: boolean
-  // How much of a video was watched, 0 to 100.
   watched: number
-  // Length of a video in seconds, when known.
   durationSeconds?: number | null
 }
 
@@ -225,7 +207,6 @@ export interface MenteeSection {
 
 export interface MenteeModule {
   assignmentId: string
-  // Null until the mentee's progress on the module has been set up.
   progressId: string | null
   id: string
   title: string
@@ -239,13 +220,10 @@ export interface MenteeModule {
   sections: MenteeSection[]
   completedSections: number
   materials: MenteeMaterial[]
-  // Materials open once the first section is unlocked.
   materialsLocked: boolean
-  // The materials list could not be loaded for this module.
   materialsUnavailable: boolean
 }
 
-// Every quiz on the mentee's modules, taken or not.
 export interface MenteeAssessment {
   id: string
   title: string
@@ -256,10 +234,8 @@ export interface MenteeAssessment {
   sectionTitle: string | null
   status: AssessmentStatus
   locked: boolean
-  // Why a locked quiz can't be taken yet.
   lockedReason: string | null
   attemptCount: number
-  // The passing score, else the latest one.
   score: number | null
   lastSubmittedAt: string | null
 }
@@ -335,6 +311,7 @@ export interface MenteeResource {
   fileName: string
   externalUrl: string | null
   duration: string | null
+  section?: { id: string; progressId: string | null; locked: boolean; completed: boolean }
 }
 
 export interface MenteeFeedback {
@@ -353,10 +330,6 @@ export interface MenteeFeedback {
   repliedBy: string | null
   repliedAt: string | null
 }
-
-// ---------------------------------------------------------------------------
-// Mapping
-// ---------------------------------------------------------------------------
 
 export function moduleStatusOf(status: ApiProgressStatus | undefined | null): ModuleStatus {
   switch (status) {
@@ -419,7 +392,6 @@ const cohortStatuses: Record<string, MenteeCohort['status']> = {
   REMOVED: 'Removed',
 }
 
-// Every cohort the mentee belongs or belonged to, current ones first.
 export function cohortsOf(report: ApiMenteeReport): MenteeCohort[] {
   const order = ['Active', 'Paused', 'Completed', 'Transferred', 'Removed']
   return report.cohortMemberships
@@ -431,7 +403,6 @@ export function cohortsOf(report: ApiMenteeReport): MenteeCohort[] {
     .sort((a, b) => order.indexOf(a.status) - order.indexOf(b.status))
 }
 
-// The cohort the mentee is in now, else the latest one.
 const sessionTypes: Record<ApiDashboardSession['trainingType'], SessionType> = {
   THEORY: 'Theory',
   PRACTICAL: 'Practical',
@@ -550,8 +521,6 @@ export function toMaterial(item: ApiSectionMaterial): MenteeMaterial {
     title: item.title,
     description: item.description ?? '',
     type: materialTypeOf(item.type),
-    // Uploads are kept in file storage now, so fileUrl is empty: a file name
-    // means there is a file to download.
     hasFile: Boolean(item.fileUrl) || (item.type !== 'VIDEO' && Boolean(item.fileName)),
     fileName: item.fileName ?? '',
     externalUrl: item.externalUrl,
@@ -619,24 +588,15 @@ export function toFeedback(item: ApiFeedback): MenteeFeedback {
   }
 }
 
-// ---------------------------------------------------------------------------
-// Reads
-// ---------------------------------------------------------------------------
-
-// The mentee's place, sent so the backend can check access there.
-// placeId is the organisation assignment id of the mentee's EmONC place.
 function placeHeaders(placeId?: string | null): Record<string, string> | undefined {
   return placeId ? { 'x-organization-assignment-id': placeId } : undefined
 }
 
-// The report returns at most 100 modules a page; a mentee has far fewer.
-// Only the cohort history comes from it now.
 function getReport(placeId?: string | null): Promise<ApiMenteeReport> {
   const headers = placeHeaders(placeId)
   return requestData<ApiMenteeReport>('/emonc/reports/mentee/me?limit=100', headers ? { headers } : undefined)
 }
 
-// Every cohort the mentee was in. Needs report access, so it may fail.
 export async function getCohortHistory(placeId?: string | null): Promise<MenteeCohort[]> {
   return cohortsOf(await getReport(placeId))
 }
@@ -649,7 +609,6 @@ function getLearning(): Promise<ApiLearning> {
   return requestData<ApiLearning>('/emonc/mentees/me/learning')
 }
 
-// Materials belong to the module, so the first unlocked section opens them all.
 async function getModuleMaterials(item: ApiLearningModule): Promise<ApiSectionMaterial[] | null> {
   const open = [...item.sections].sort((a, b) => a.displayOrder - b.displayOrder).find((section) => section.isUnlocked)
   if (!open) return []
@@ -659,8 +618,6 @@ async function getModuleMaterials(item: ApiLearningModule): Promise<ApiSectionMa
   return result.materials
 }
 
-// Each module with its sections and materials. A module whose materials
-// can't be loaded is still shown, marked as such.
 export async function getMenteeModules(): Promise<MenteeModule[]> {
   const [learning, progress] = await Promise.all([
     getLearning(),
@@ -679,7 +636,6 @@ export async function getMenteeModules(): Promise<MenteeModule[]> {
   })
 }
 
-// The mentee's current cohort and its modules, without their materials.
 export async function getMenteeTraining(): Promise<{ cohorts: MenteeCohort[]; modules: MenteeModule[] }> {
   const learning = await getLearning()
   return {
@@ -698,8 +654,25 @@ export async function getMenteeSessions(): Promise<MenteeSession[]> {
 
 export async function getMenteeResources(): Promise<MenteeResource[]> {
   const modules = await getMenteeModules()
-  return modules.flatMap((module) =>
-    module.materials.map((material) => ({
+  return modules.flatMap((module) => [
+    ...module.sections.map((section, index) => ({
+      id: `section:${section.id}`,
+      title: section.title,
+      description: `Section ${index + 1}`,
+      type: 'Slides' as const,
+      moduleTitle: module.title,
+      hasFile: true,
+      fileName: `${section.title.replace(/[\\/:*?"<>|]+/g, '-').trim()}.pdf`,
+      externalUrl: null,
+      duration: null,
+      section: {
+        id: section.id,
+        progressId: module.progressId,
+        locked: section.locked,
+        completed: section.completed,
+      },
+    })),
+    ...module.materials.map((material) => ({
       id: material.id,
       title: material.title,
       description: material.description,
@@ -710,19 +683,13 @@ export async function getMenteeResources(): Promise<MenteeResource[]> {
       externalUrl: material.externalUrl,
       duration: material.duration,
     })),
-  )
+  ])
 }
 
 export async function getMenteeFeedback(): Promise<MenteeFeedback[]> {
   return (await requestData<ApiFeedback[]>('/emonc/feedback/mine')).map(toFeedback)
 }
 
-// ---------------------------------------------------------------------------
-// Changes
-// ---------------------------------------------------------------------------
-
-// For a video the backend also needs how far it was watched, so marking it
-// done sends the video's full length.
 export async function markMaterialDone(
   progressId: string,
   materialId: string,
@@ -749,7 +716,6 @@ export async function sendFeedback(feedback: NewFeedback): Promise<MenteeFeedbac
   )
 }
 
-// Feedback can be changed until someone starts reviewing it.
 export async function updateFeedback(id: string, changes: NewFeedback): Promise<MenteeFeedback> {
   return toFeedback(
     await requestData<ApiFeedback>(`/emonc/feedback/${encodeURIComponent(id)}`, {
@@ -758,10 +724,6 @@ export async function updateFeedback(id: string, changes: NewFeedback): Promise<
     }),
   )
 }
-
-// ---------------------------------------------------------------------------
-// Quizzes
-// ---------------------------------------------------------------------------
 
 export interface QuizQuestion {
   id: string
@@ -811,14 +773,12 @@ function toQuiz(data: ApiQuizStart): QuizAttempt {
         id: question.id,
         text: question.questionText,
         type: question.type,
-        // True/false answers are sent as TRUE or FALSE.
         options: question.type === 'TRUE_FALSE' ? ['TRUE', 'FALSE'] : (question.options ?? []),
         points: question.points,
       })),
   }
 }
 
-// Starts a new attempt on a quiz the mentee did not pass.
 export async function startQuiz(assessment: MenteeAssessment): Promise<QuizAttempt> {
   return toQuiz(
     await requestData<ApiQuizStart>(
@@ -840,10 +800,6 @@ export async function submitQuiz(attemptId: string, answers: Record<string, stri
   )
   return { score: Number(result.score), passMark: Number(result.passMark), passed: result.passed, message: result.message }
 }
-
-// ---------------------------------------------------------------------------
-// Files
-// ---------------------------------------------------------------------------
 
 export async function requestFile(path: string, extraHeaders?: Record<string, string>): Promise<Blob> {
   const send = () => {
@@ -876,8 +832,6 @@ export async function requestFile(path: string, extraHeaders?: Record<string, st
   return response.blob()
 }
 
-// A section's own PDF, or null when the section has none (its slides are
-// then a "Section N:" learning material).
 export async function downloadSectionPdf(sectionId: string, progressId: string): Promise<Blob | null> {
   try {
     return await requestFile(
@@ -889,8 +843,6 @@ export async function downloadSectionPdf(sectionId: string, progressId: string):
   }
 }
 
-// Records that the mentee read the whole section PDF. The section is done
-// then, or once its quiz is passed.
 export async function completeSectionContent(progressId: string, sectionId: string): Promise<void> {
   await requestData(
     `/emonc/progress/${encodeURIComponent(progressId)}/sections/${encodeURIComponent(sectionId)}/content-complete`,
@@ -902,12 +854,10 @@ export function downloadMaterialFile(materialId: string): Promise<Blob> {
   return requestFile(`/emonc/learning-materials/${encodeURIComponent(materialId)}/download`)
 }
 
-// The mentee's own training report, as a PDF.
 export function downloadMyReport(placeId?: string | null): Promise<Blob> {
   return requestFile('/emonc/reports/mentee/me/pdf', placeHeaders(placeId))
 }
 
-// Saves a downloaded file under its own name.
 export function saveFile(blob: Blob, fileName: string): void {
   const url = URL.createObjectURL(blob)
   const link = document.createElement('a')

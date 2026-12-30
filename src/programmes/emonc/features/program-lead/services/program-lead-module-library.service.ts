@@ -35,7 +35,6 @@ export interface ModuleLibraryModule {
   status: ModuleLibraryStatus
   sections: ProgramLeadModuleSection[]
   materials: ProgramLeadLearningMaterial[]
-  // Active sections without a PDF; each needs one before publishing.
   sectionsMissingPdf: number
   isReady: boolean
 }
@@ -75,7 +74,6 @@ async function buildModuleLibraryEntry(
     materials.filter((material) => material.isActive),
   )
 
-  // Matches the backend's publishing rule; learning materials are optional.
   const sectionsMissingPdf = activeSections.filter(
     (section) => !section.pdf,
   ).length

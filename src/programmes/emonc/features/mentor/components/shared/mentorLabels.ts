@@ -1,4 +1,3 @@
-// The shared status tag is chosen by the backend's name, e.g. "In progress" is IN_PROGRESS.
 export function statusKey(status: string | null): string {
   return (status ?? 'NOT_RECORDED').toUpperCase().replaceAll(' ', '_')
 }

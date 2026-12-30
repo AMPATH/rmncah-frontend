@@ -15,7 +15,6 @@ export const CHALLENGE_CATEGORIES: MentorChallengeCategory[] = [
   'OTHER',
 ]
 
-// From the lowest to the highest.
 export const PRIORITIES: MentorChallengePriority[] = ['LOW', 'MEDIUM', 'HIGH', 'CRITICAL']
 
 export const ACTION_STATUS: Record<MentorActionStatus, { label: string; color: 'blue' | 'cyan' | 'gray' | 'green' | 'purple' | 'red' }> = {
@@ -30,6 +29,5 @@ export const ACTION_STATUS: Record<MentorActionStatus, { label: string; color: '
 export const isWaiting = (item: MentorFeedbackRecord) => ['SUBMITTED', 'UNDER_REVIEW'].includes(item.status)
 export const isUnsolved = (item: MentorChallengeRecord) => !['RESOLVED', 'CLOSED', 'REJECTED'].includes(item.status)
 
-// The Mentor still has to do it and hand it in.
 export const isToDo = (item: MentorActionRecord) => ['PENDING', 'IN_PROGRESS', 'NEEDS_REVISION'].includes(item.status)
 export const isOverdue = (item: MentorActionRecord) => isToDo(item) && item.dueDate.slice(0, 10) < today()

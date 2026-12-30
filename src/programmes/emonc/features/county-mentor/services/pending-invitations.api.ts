@@ -26,7 +26,6 @@ interface ApiMenteePage {
 
 type InvitedStatus = 'PENDING' | 'ACTIVE'
 
-// The ids of every mentee whose account has this status.
 async function getMenteeIds(status: InvitedStatus): Promise<Set<string>> {
   const ids = new Set<string>()
 
@@ -41,10 +40,6 @@ async function getMenteeIds(status: InvitedStatus): Promise<Set<string>> {
   return ids
 }
 
-// People this county mentor invited, newest first: PENDING until they accept, then ACTIVE.
-// The backend has no list of invited people, so this uses two it does have: /mentors returns
-// every account (with who created it, but not the role), and /emonc/mentees tells the mentees apart.
-// Replace both with a county list when the backend has one.
 async function getInvitedPeople(
   invitedByUserId: string,
   status: InvitedStatus,
@@ -78,5 +73,4 @@ export async function getPendingInvitations(
   return role === 'MENTOR' ? people.mentors : people.mentees
 }
 
-// People who accepted. The county report leaves them out until they have a cohort.
 export const getAcceptedPeople = (invitedByUserId: string) => getInvitedPeople(invitedByUserId, 'ACTIVE')

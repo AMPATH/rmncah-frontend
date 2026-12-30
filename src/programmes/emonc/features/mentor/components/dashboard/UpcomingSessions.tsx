@@ -6,7 +6,6 @@ import DashboardPanel from './DashboardPanel'
 
 const SHOWN = 5
 
-// "Mon 4 Jan, 09:00"
 function formatStart(value: string): string {
   const date = new Date(value)
   if (Number.isNaN(date.getTime())) return 'Date unavailable'

@@ -113,14 +113,6 @@ function getCompositeParts(
   })
 }
 
-/**
- * Groups composite parts by their groupLabel.
- *
- * Parts without a groupLabel are collected into one
- * ungrouped group rather than creating one card per field.
- *
- * Map preserves the original order of groups and fields.
- */
 function getCompositePartGroups(
   parts: CompositePart[],
 ): CompositePartGroup[] {

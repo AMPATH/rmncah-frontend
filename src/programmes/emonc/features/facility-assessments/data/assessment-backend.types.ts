@@ -22,10 +22,6 @@ export interface BackendFacility {
   subCounty?: BackendSubCounty;
 }
 
-/**
- * Facility information available from the authenticated user's
- * EmONC Mentor organization assignments.
- */
 export interface MentorAssignedFacility {
   id: string;
   name: string;

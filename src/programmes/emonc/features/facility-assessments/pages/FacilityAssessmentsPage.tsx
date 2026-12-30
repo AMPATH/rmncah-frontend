@@ -1,13 +1,15 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useBlocker } from "react-router";
-import { Button, InlineNotification, Modal, Tag, Tile } from "@carbon/react";
+import { Button, InlineNotification, Tag, Tile } from "@carbon/react";
 import { ArrowRight } from "@carbon/icons-react";
 
 import { useAuth } from "../../../../../app/auth/hooks/useAuth";
+import { PageHeader, PageStatus } from "../../county-mentor/components/shared/PageParts";
 
 import AssessmentSectionDispatcher from "../components/AssessmentSectionDispatcher";
-import AssessmentHistory from "../components/AssessmentHistory";
+import AssessmentsHome from "../components/AssessmentsHome";
+import ConfirmDialog from "../../mentor/components/cohorts/ConfirmDialog";
 import DeleteDraftAssessmentModal from "../components/DeleteDraftAssessmentModal";
 import AssessmentFindingsPage from "../features/findings/pages/AssessmentFindingsPage";
 
@@ -68,9 +70,6 @@ interface MentorUser {
   places?: MentorAssignmentPlace[];
 }
 
-/**
- * Returns the current date in the Africa/Nairobi timezone.
- */
 function getKenyaDateInputValue(date = new Date()): string {
   const parts = new Intl.DateTimeFormat("en-CA", {
     timeZone: "Africa/Nairobi",
@@ -90,9 +89,6 @@ function getKenyaDateInputValue(date = new Date()): string {
   return `${year}-${month}-${day}`;
 }
 
-/**
- * Converts a date or backend timestamp into HH:mm using Kenya time.
- */
 function getKenyaTimeInputValue(value: string | Date): string {
   const date = value instanceof Date ? value : new Date(value);
 
@@ -113,16 +109,10 @@ function getKenyaTimeInputValue(value: string | Date): string {
   return `${hour}:${minute}`;
 }
 
-/**
- * Waits longer after each failed save: 5 seconds, then 10, 20, up to a minute.
- */
 function getAutosaveDelay(failures: number): number {
   return failures === 0 ? 900 : Math.min(60_000, 5_000 * 2 ** (failures - 1));
 }
 
-/**
- * Reads the problems the backend found when it refused a submission.
- */
 function getSubmissionIssues(
   error: unknown,
   sections: BackendAssessmentSection[],
@@ -215,10 +205,6 @@ function getAssessmentProgress(
   );
 }
 
-/**
- * The end date and time are filled in on submission, so they are never
- * reported missing.
- */
 function getIncompleteSections(
   sections: BackendAssessmentSection[],
   answers: AnswersBySection,
@@ -298,7 +284,6 @@ function getMentorAssignedFacilities(
       name: assignment.place!.name,
       organizationAssignmentId: assignment.organizationAssignmentId,
     }))
-    // Two assignments to one facility still count as one facility.
     .filter(
       (facility, index, all) =>
         all.findIndex((other) => other.id === facility.id) === index,
@@ -316,10 +301,6 @@ function getProfileSection(
   );
 }
 
-/**
- * Fills in the given question codes where there is no answer yet.
- * Returns whether anything was filled in.
- */
 function fillEmptyAnswers(
   section: BackendAssessmentSection,
   answers: Record<string, unknown>,
@@ -339,9 +320,6 @@ function fillEmptyAnswers(
   return filled;
 }
 
-/**
- * Persists the supplied assessment sections and answer snapshot.
- */
 async function persistSections(
   assessment: BackendFacilityAssessment,
   assignmentId: string,
@@ -407,19 +385,18 @@ export default function FacilityAssessmentsPage({
   const [workspaceView, setWorkspaceView] =
     useState<AssessmentWorkspaceView>("assessment");
 
-  // Set when this visit submitted the assessment, to confirm it on the
-  // findings page.
   const [justSubmitted, setJustSubmitted] = useState(false);
 
   const [chosenFacilityId, setChosenFacilityId] = useState("");
 
-  // The dropdown starts on the mentor's facility when there is only one.
   const onlyFacility =
     activeFacilities.length === 1 ? activeFacilities[0] : null;
   const facilityId = onlyFacility?.id ?? chosenFacilityId;
 
   const [loading, setLoading] = useState(true);
   const [loadingAssessment, setLoadingAssessment] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+  const [loadKey, setLoadKey] = useState(0);
   const [saving, setSaving] = useState(false);
 
   const [autosaveStatus, setAutosaveStatus] =
@@ -428,12 +405,10 @@ export default function FacilityAssessmentsPage({
   const [error, setError] = useState("");
   const [historyError, setHistoryError] = useState("");
 
-  // Failed saves in a row, and why the last one failed.
   const [saveFailures, setSaveFailures] = useState(0);
   const [saveProblem, setSaveProblem] = useState("");
   const [confirmingLeave, setConfirmingLeave] = useState(false);
 
-  // Problems the backend found, and whether to show the page's own check.
   const [backendIssues, setBackendIssues] =
     useState<IncompleteSection[]>([]);
   const [showIncomplete, setShowIncomplete] = useState(false);
@@ -475,7 +450,6 @@ export default function FacilityAssessmentsPage({
     ? answersBySection[currentSection.id] ?? {}
     : {};
 
-  // Kept current while the mentor answers, so completed items drop off.
   const incompleteSections = useMemo(
     () => getIncompleteSections(sections, answersBySection),
     [sections, answersBySection],
@@ -488,8 +462,6 @@ export default function FacilityAssessmentsPage({
 
   const hasUnsavedAnswers = dirtySectionIds.size > 0;
 
-  // A save is running or about to run. After a failed save the mentor may
-  // leave, once they confirm.
   const waitingForSave =
     saving || (hasUnsavedAnswers && saveFailures === 0);
 
@@ -499,14 +471,12 @@ export default function FacilityAssessmentsPage({
       currentLocation.pathname !== nextLocation.pathname,
   );
 
-  // Continue to the other page once the answers are saved.
   useEffect(() => {
     if (blocker.state === "blocked" && !hasUnsavedAnswers) {
       blocker.proceed();
     }
   }, [blocker, hasUnsavedAnswers]);
 
-  // Warn before the tab is closed or refreshed.
   useEffect(() => {
     if (!hasUnsavedAnswers) return;
 
@@ -736,7 +706,7 @@ export default function FacilityAssessmentsPage({
     return () => {
       active = false;
     };
-  }, [user, activeFacilities, loadHistory, clearIssues]);
+  }, [user, activeFacilities, loadHistory, clearIssues, loadKey]);
 
   async function openAssessment(
     assessment: BackendFacilityAssessment,
@@ -820,7 +790,6 @@ export default function FacilityAssessmentsPage({
           ...(loadedAnswers[profileSection.id] ?? {}),
         };
 
-        // The mentor can still change these.
         const startedAt = new Date(detailedAssessment.startedAt);
         const defaults: Record<string, string> = {
           "PROF.DATE": getKenyaDateInputValue(),
@@ -1053,10 +1022,6 @@ export default function FacilityAssessmentsPage({
     ],
   );
 
-  /**
-   * Automatically saves changed sections after the user stops editing.
-   * Autosave only persists responses; it never submits the assessment.
-   */
   useEffect(() => {
     if (
       !selectedAssessment ||
@@ -1092,7 +1057,6 @@ export default function FacilityAssessmentsPage({
       return;
     }
 
-    // The backend accepts half-answered questions and scores the blanks as No.
     if (incompleteSections.length > 0) {
       setError("");
       setShowIncomplete(true);
@@ -1232,7 +1196,6 @@ export default function FacilityAssessmentsPage({
     clearIssues();
   }
 
-  // Opens the question's section, then brings the question into view.
   function goToQuestion(sectionId: string, questionId: string) {
     const index = sections.findIndex((section) => section.id === sectionId);
     if (index < 0) return;
@@ -1281,31 +1244,28 @@ export default function FacilityAssessmentsPage({
     }
   }
 
-  if (loading) {
+  if (loading || loadingAssessment || !template) {
     return (
-      <main className="facility-assessments">
-        <p>Loading Facility Assessments...</p>
-      </main>
-    );
-  }
-
-  if (!template) {
-    return (
-      <main className="facility-assessments">
-        <h1>{title}</h1>
-
-        <p role="alert">
-          {error || "The active assessment template is unavailable."}
-        </p>
-      </main>
-    );
-  }
-
-  if (loadingAssessment) {
-    return (
-      <main className="facility-assessments">
-        <p>Loading assessment responses...</p>
-      </main>
+      <div className="county-page">
+        <PageHeader
+          title={title}
+          description={
+            loadingAssessment
+              ? "Opening the assessment and its saved answers."
+              : "Check how ready a facility is for obstetric and newborn emergencies."
+          }
+          loading={loading || loadingAssessment}
+          onRefresh={() => setLoadKey((key) => key + 1)}
+        />
+        <PageStatus
+          error={
+            loading || loadingAssessment
+              ? ""
+              : error || "The assessment questions are not available."
+          }
+          hasData={false}
+        />
+      </div>
     );
   }
 
@@ -1615,29 +1575,28 @@ export default function FacilityAssessmentsPage({
           </div>
         </footer>
 
-        <Modal
-          open={
-            hasUnsavedAnswers &&
-            (confirmingLeave || blocker.state === "blocked")
-          }
-          danger
-          modalHeading="Leave without saving?"
-          primaryButtonText="Leave without saving"
-          secondaryButtonText="Stay on this page"
-          onRequestSubmit={() => {
-            if (blocker.state === "blocked") blocker.proceed();
-            else resetAssessment();
-          }}
-          onRequestClose={() => {
-            setConfirmingLeave(false);
-            if (blocker.state === "blocked") blocker.reset();
-          }}
-        >
-          <p>
-            Your latest answers have not been saved yet. If you leave now, they
-            will be lost. Answers saved earlier are kept.
-          </p>
-        </Modal>
+        {hasUnsavedAnswers &&
+          (confirmingLeave || blocker.state === "blocked") && (
+            <ConfirmDialog
+              danger
+              title="Leave without saving?"
+              action="Leave without saving"
+              backText="Stay on this page"
+              onConfirm={async () => {
+                if (blocker.state === "blocked") blocker.proceed();
+                else resetAssessment();
+              }}
+              onClose={() => {
+                setConfirmingLeave(false);
+                if (blocker.state === "blocked") blocker.reset();
+              }}
+            >
+              <p>
+                Your latest answers have not been saved yet. If you leave now,
+                they will be lost. Answers saved earlier are kept.
+              </p>
+            </ConfirmDialog>
+          )}
       </main>
     );
   }
@@ -1660,103 +1619,33 @@ export default function FacilityAssessmentsPage({
   }
 
   return (
-    <main className="facility-assessments">
-      <header className="facility-assessments__header">
-        <div>
-          <p className="facility-assessments__eyebrow">
-            MENTOR WORKSPACE
-          </p>
-
-          <h1>{title}</h1>
-
-          <p>
-            Conduct and review facility assessments using the active
-            EmONC Mentorship Assessment Tool.
-          </p>
-        </div>
-      </header>
-
-      <section className="facility-assessments__start">
-        <div>
-          <h2>Start a facility assessment</h2>
-
-          <p>
-            Select a facility assigned to your EmONC Mentor account.
-          </p>
-        </div>
-
-        <div className="facility-assessments__start-fields">
-          <label>
-            Facility
-
-            <select
-              value={facilityId}
-              onChange={(event) =>
-                setChosenFacilityId(event.target.value)
-              }
-            >
-              {!onlyFacility && (
-                <option value="">Select a facility</option>
-              )}
-
-              {activeFacilities.map((facility) => (
-                <option
-                  value={facility.id}
-                  key={facility.id}
-                >
-                  {facility.name}
-                  {onlyFacility ? " (your facility)" : ""}
-                </option>
-              ))}
-            </select>
-          </label>
-
-          <Button
-            disabled={saving || !facilityId}
-            onClick={() => void startAssessment()}
-          >
-            {saving ? "Starting..." : "Start assessment"}
-          </Button>
-        </div>
-      </section>
-
-      {activeFacilities.length === 0 && (
-        <p
-          className="facility-assessments__notice"
-          role="status"
-        >
-          No EmONC Mentor facility assignments are available on your
-          account.
-        </p>
-      )}
-
-      {error && (
-        <p
-          className="facility-assessments__error"
-          role="alert"
-        >
-          {error}
-        </p>
-      )}
-
-      <AssessmentHistory
+    <>
+      <AssessmentsHome
+        title={title}
         assessments={assessments}
         facilities={activeFacilities}
-        loadingAssessment={loadingAssessment}
+        facilityId={facilityId}
+        error={error}
         historyError={historyError}
-        canDeleteAssessment={canDeleteAssessment}
+        busy={saving || refreshing}
+        canDelete={canDeleteAssessment}
+        onChooseFacility={setChosenFacilityId}
+        onStart={startAssessment}
         onOpen={(assessment) => void openAssessment(assessment)}
         onDelete={requestDeleteAssessment}
+        onRefresh={() => {
+          setRefreshing(true);
+          void refreshHistory().finally(() => setRefreshing(false));
+        }}
       />
 
       <DeleteDraftAssessmentModal
         assessment={assessmentToDelete}
         facility={facilityForDeletion}
-        deleting={deletingAssessment}
         error={deleteError}
         onClose={closeDeleteModal}
-        onConfirm={() => void confirmDeleteAssessment()}
+        onConfirm={confirmDeleteAssessment}
       />
-    </main>
+    </>
   );
 }

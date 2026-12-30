@@ -30,7 +30,6 @@ import ResourcesPage from './ResourcesPage'
 
 const request = vi.mocked(backendRequest)
 
-// Carbon's tabs use these, which the test browser does not have.
 vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} })
 vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }))
 Element.prototype.scrollIntoView = () => {}
@@ -43,7 +42,6 @@ const summary = {
   totalCohorts: 1, activeCohorts: 1, completedCohorts: 0, totalMentees: 2, activeMentees: 1, pausedMentees: 0, removedMentees: 1,
   transferredMentees: 0, totalModules: 1, totalProgressRecords: 2, completedModules: 0, inProgressModules: 1, notStartedModules: 0,
   totalAssessmentAttempts: 4, passedAttempts: 1, failedAttempts: 2,
-  // What the backend really sends: 100 times too high.
   averageProgressPercentage: 6000,
 }
 const reportMentee = (id: string, name: string, status: string, progressPercentage: string, assessments: unknown[]) => ({
@@ -106,7 +104,6 @@ describe('AssessmentsPage', () => {
     const shown = rows('Results')
     expect(shown.map((row) => row.match(/Quiz [ABC]/)?.[0])).toEqual(['Quiz B', 'Quiz C', 'Quiz A'])
     expect(shown[2]).toContain('90%')
-    // The 0 of an unfinished attempt is not a score.
     expect(shown[1]).not.toMatch(/(^|\D)0%/)
   })
 

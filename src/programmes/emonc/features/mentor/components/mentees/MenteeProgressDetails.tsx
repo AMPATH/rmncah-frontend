@@ -63,7 +63,6 @@ function Attempts({ attempts, moduleTitle }: { attempts: MentorMenteeAttempt[]; 
       </StructuredListHead>
       <StructuredListBody>
         {attempts.map((attempt) => {
-          // An unfinished attempt is stored with a score of 0.
           const submitted = attempt.status === 'PASSED' || attempt.status === 'FAILED'
           return (
             <StructuredListRow key={attempt.id}>
@@ -124,7 +123,6 @@ export default function MenteeProgressDetails({ mentee, onClose }: MenteeProgres
   const [historyOpen, setHistoryOpen] = useState(false)
   const headingRef = useRef<HTMLHeadingElement>(null)
 
-  // The details open below the table, so bring them into view.
   useEffect(() => {
     headingRef.current?.focus({ preventScroll: true })
     headingRef.current?.scrollIntoView?.({ block: 'center' })

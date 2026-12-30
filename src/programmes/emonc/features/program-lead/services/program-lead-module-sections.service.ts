@@ -24,12 +24,9 @@ export interface ProgramLeadModuleSection {
   isActive: boolean
   createdAt: string
   updatedAt: string
-  // The section's own PDF, which mentees read. Every active section needs
-  // one before the module can be published.
   pdf: { fileName: string; fileSize: number | null } | null
 }
 
-// The largest section PDF the backend accepts.
 export const SECTION_PDF_MAX_MB = 10
 export const SECTION_PDF_MAX_BYTES = SECTION_PDF_MAX_MB * 1024 * 1024
 
@@ -108,9 +105,6 @@ function normalizeSection(
   }
 }
 
-/**
- * Retrieves sections belonging to one training module.
- */
 export async function getProgramLeadModuleSections(
   trainingModuleId: string,
 ): Promise<ProgramLeadModuleSection[]> {
@@ -132,9 +126,6 @@ export async function getProgramLeadModuleSections(
   )
 }
 
-/**
- * Retrieves sections for all Program Lead training modules.
- */
 export async function getProgramLeadModuleSectionsData(): Promise<ProgramLeadModuleSectionsData> {
   const modules = await getProgramLeadTrainingModules({
     includeCounts: false,
@@ -152,7 +143,6 @@ export async function getProgramLeadModuleSectionsData(): Promise<ProgramLeadMod
   }
 }
 
-// Returns the new section's id.
 export async function createProgramLeadModuleSection(
   payload: ModuleSectionPayload,
 ): Promise<string> {
@@ -167,7 +157,6 @@ export async function createProgramLeadModuleSection(
   return section?.id ?? ''
 }
 
-// Checks a file before it is sent as a section PDF. Returns a message, or ''.
 export function sectionPdfProblem(file: File): string {
   const isPdfFile =
     file.type === 'application/pdf' ||
@@ -183,7 +172,6 @@ export function sectionPdfProblem(file: File): string {
   return ''
 }
 
-// Attaches a PDF to a section, replacing any PDF it had.
 export async function uploadProgramLeadSectionPdf(
   sectionId: string,
   file: File,
@@ -192,7 +180,6 @@ export async function uploadProgramLeadSectionPdf(
   if (problem) throw new Error(problem)
 
   const body = new FormData()
-  // The backend accepts only application/pdf.
   body.append(
     'file',
     file.type === 'application/pdf'
@@ -206,7 +193,6 @@ export async function uploadProgramLeadSectionPdf(
   })
 }
 
-// The backend serves a section's PDF only once its module is published.
 export function downloadProgramLeadSectionPdf(
   sectionId: string,
 ): Promise<Blob> {

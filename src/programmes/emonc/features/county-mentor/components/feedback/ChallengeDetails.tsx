@@ -8,7 +8,6 @@ import { DetailHeader, Facts } from '../shared/DetailParts'
 import { formatDate, formatLabel, personName } from '../shared/labels'
 import { PriorityTag, StatusTag } from '../shared/PageParts'
 
-// The next steps the backend accepts from each status.
 const nextSteps: Record<CountyChallengeStatus, CountyChallengeStatus[]> = {
   REPORTED: ['UNDER_REVIEW', 'REJECTED'],
   UNDER_REVIEW: ['ACKNOWLEDGED', 'REJECTED'],
@@ -32,7 +31,6 @@ const priorities: CountyChallengePriority[] = ['LOW', 'MEDIUM', 'HIGH', 'CRITICA
 
 interface ChallengeDetailsProps {
   record: CountyChallengeRecord
-  // Called after a change, so the page can load the records again.
   onSaved: (message: string) => void
   onActionReviewed: () => void
 }
@@ -44,7 +42,6 @@ interface Review {
   resolution: string
 }
 
-// One reported challenge: move it to its next step, and give follow-up actions.
 function ChallengeDetails({ record, onSaved, onActionReviewed }: ChallengeDetailsProps) {
   const [review, setReview] = useState<Review | null>(null)
   const [saving, setSaving] = useState(false)

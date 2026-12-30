@@ -1,7 +1,5 @@
 import { requestData } from './mentee.service.ts'
 
-// Requests to move to another mentor at the same facility.
-
 export type TransferReason = 'MENTOR CHALLENGE' | 'RELOCATION' | 'PERSONAL CIRCUMSTANCES' | 'HEALTH' | 'OTHER'
 
 type ApiTransferStatus = 'PENDING' | 'APPROVED' | 'REJECTED'
@@ -31,7 +29,6 @@ export interface MentorTransfer {
   description: string
   status: TransferStatus
   fromCohort: string
-  // Where the mentee was moved, once approved.
   toCohort: string | null
   newMentor: string | null
   requestedAt: string

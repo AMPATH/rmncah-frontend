@@ -211,7 +211,6 @@ function mapSession(
     cohortName: cohort.name,
     sessionType: mapSessionType(session.trainingType),
     scheduledDate: session.startDate.slice(0, 10),
-    // Times come back as HH:MM:SS.
     startTime: session.startTime.slice(0, 5),
     endDate: session.endDate.slice(0, 10),
     endTime: session.endTime.slice(0, 5),
@@ -246,8 +245,6 @@ function getActiveMenteeIds(cohort: ApiCohort): Set<string> | null {
   )
 }
 
-// Progress records of a cohort's active mentees. Records of removed or
-// transferred mentees stay in the backend but no longer describe the cohort.
 function getActiveRecords(
   cohort: ApiCohort,
   activeIds: Set<string> | null,

@@ -75,7 +75,6 @@ export interface UpdateRecommendationPayload {
   title?: string
   description?: string
   priority?: RecommendationPriority
-  // Null removes the date.
   targetDate?: string | null
 }
 

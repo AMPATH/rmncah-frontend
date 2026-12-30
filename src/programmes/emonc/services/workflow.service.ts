@@ -2,9 +2,6 @@ import { backendRequest } from '../../../app/auth/services/authApi.ts'
 import type { AuthUser } from '../../../app/auth/services/authApi.ts'
 import { requestFile } from '../features/mentee/services/mentee.service.ts'
 
-// Shared EmONC workflow calls: mentee history, transfer reviews, challenge
-// follow-up actions, mentor deactivation and report downloads.
-
 type Headers = Record<string, string>
 
 function headersFor(assignmentId: string | null | undefined): Headers | undefined {
@@ -36,13 +33,10 @@ function personName(person: { firstName?: string; lastName?: string } | null | u
   return `${text(person?.firstName)} ${text(person?.lastName)}`.trim()
 }
 
-// The organisation assignment where the user holds an EmONC role, e.g. COUNTY_MENTOR_RH.
 export function findEmoncAssignmentId(user: AuthUser | null, roleCode: string): string | null {
   const place = user?.places?.find((item) => item.roles.some((role) => role.code === roleCode && role.module === 'EMONC'))
   return place?.organizationAssignmentId ?? null
 }
-
-// ---- Mentee cohort history ----
 
 export interface HistoryEntry {
   id: string
@@ -90,8 +84,6 @@ export async function getMenteeHistory(menteeId: string): Promise<HistoryEntry[]
     removedAt: text(item.removedAt),
   }))
 }
-
-// ---- Mentor change (transfer) requests ----
 
 export interface TransferRequest {
   id: string
@@ -157,7 +149,6 @@ interface ApiCohort {
   mentor?: { firstName?: string; lastName?: string } | null
 }
 
-// Cohorts a mentee can be moved to: running or about to start.
 export async function getOpenCohorts(assignmentId: string | null): Promise<CohortOption[]> {
   const data = await request<unknown>('/emonc/cohorts', {}, assignmentId)
   return rows<ApiCohort>(data)
@@ -191,8 +182,6 @@ export function reviewTransferRequest(
     assignmentId,
   )
 }
-
-// ---- Follow-up actions on challenges ----
 
 export interface ChallengeAction {
   id: string
@@ -274,21 +263,15 @@ export function reviewChallengeAction(
   )
 }
 
-// ---- Mentor accounts ----
-
 export function deactivateMentor(mentorUserId: string, assignmentId: string | null) {
   return request<unknown>(`/mentors/${encodeURIComponent(mentorUserId)}/deactivate`, { method: 'PATCH' }, assignmentId)
 }
-
-// ---- Report downloads ----
 
 export type ReportFormat = 'pdf' | 'xlsx'
 
 export function downloadReport(path: string, assignmentId: string | null): Promise<Blob> {
   return requestFile(path, headersFor(assignmentId))
 }
-
-// ---- County feedback and challenges report ----
 
 export interface CountCount {
   label: string

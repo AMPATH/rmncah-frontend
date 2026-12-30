@@ -14,7 +14,6 @@ import { countyMenteesApi } from '../services/county-mentees.api'
 import { countyMentorsApi } from '../services/county-mentors.api'
 import { findCountyAssignmentId } from '../services/mentor-account.api'
 
-// This page shows the backend's own report, so its numbers match the PDF and Excel files.
 async function loadReports(assignmentId: string) {
   const [summary, mentors, mentees, facilities] = await Promise.all([
     countyCohortsApi.getSummary(assignmentId),

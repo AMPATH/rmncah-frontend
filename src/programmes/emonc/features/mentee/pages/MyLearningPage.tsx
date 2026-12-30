@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Button, InlineNotification } from '@carbon/react'
 import { Checkmark, Document, Education, Locked, TaskComplete } from '@carbon/icons-react'
 
+import CohortDetails from '../components/CohortDetails'
 import MaterialViewer from '../components/MaterialViewer'
 import { materialSectionNumber, sectionSlides } from '../services/sectionSlides.ts'
 import { canViewInPage, isPdf } from '../components/materialViewer.helpers.ts'
@@ -16,6 +17,7 @@ import {
   downloadMaterialFile,
   downloadSectionPdf,
   getMenteeModules,
+  getMenteeOverview,
   markMaterialDone,
   type MenteeMaterial,
   type MenteeModule,
@@ -32,12 +34,10 @@ function sectionBusyId(section: MenteeSection): string {
   return `section:${section.id}`
 }
 
-// Where the pages seen of a section's PDF are counted.
 function sectionPdfKey(progressId: string, section: MenteeSection): string {
   return slidesProgressKey(progressId, `section:${section.id}`)
 }
 
-// A section's PDF, shown in the material viewer.
 function sectionAsMaterial(section: MenteeSection): MenteeMaterial {
   return {
     id: `section:${section.id}`,
@@ -54,18 +54,22 @@ function sectionAsMaterial(section: MenteeSection): MenteeMaterial {
   }
 }
 
-// "1 h 30 min", "45 min"
 function formatMinutes(minutes: number): string {
   const hours = Math.floor(minutes / 60)
   const rest = minutes % 60
   return [hours ? `${hours} h` : '', rest ? `${rest} min` : ''].filter(Boolean).join(' ')
 }
 
+async function loadCohort() {
+  const [modules, overview] = await Promise.allSettled([getMenteeModules(), getMenteeOverview()])
+  if (modules.status === 'rejected') throw modules.reason
+  return { modules: modules.value, overview: overview.status === 'fulfilled' ? overview.value : null }
+}
+
 function MyLearningPage({ title }: MyLearningPageProps) {
-  const { data: modules, loading, error, reload } = useMenteeData(getMenteeModules)
+  const { data, loading, error, reload } = useMenteeData(loadCohort)
   const [busyMaterialId, setBusyMaterialId] = useState<string | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
-  // A section's own PDF comes with the section it belongs to.
   const [viewing, setViewing] = useState<{
     module: MenteeModule
     material: MenteeMaterial
@@ -73,8 +77,6 @@ function MyLearningPage({ title }: MyLearningPageProps) {
   } | null>(null)
   const [missingSlides, setMissingSlides] = useState<string | null>(null)
 
-  // Opens a section in the page, one slide at a time: its own PDF, or else
-  // its "Section N:" slides material.
   async function handleOpenSection(module: MenteeModule, section: MenteeSection, number: number) {
     if (busyMaterialId) return
     setActionError(null)
@@ -104,7 +106,6 @@ function MyLearningPage({ title }: MyLearningPageProps) {
     }
   }
 
-  // Marks a section read once every page of its PDF has been opened.
   async function handleSectionRead(module: MenteeModule, section: MenteeSection) {
     if (!module.progressId) return
     setBusyMaterialId(sectionBusyId(section))
@@ -119,20 +120,16 @@ function MyLearningPage({ title }: MyLearningPageProps) {
     }
   }
 
-  // How much of a section's own PDF the mentee has opened, or null if it
-  // has not been opened in this browser.
   function sectionViewedPercent(module: MenteeModule, section: MenteeSection): number | null {
     if (!module.progressId) return null
     const viewed = slidesViewed(sectionPdfKey(module.progressId, section))
     return viewed.total > 0 ? viewed.percent : null
   }
 
-  // PDF slides are done once every slide has been opened, not by a button.
   function tracksPages(module: MenteeModule, material: MenteeMaterial): boolean {
     return Boolean(module.progressId) && !material.completed && isPdf(material)
   }
 
-  // How much of a material's slides the mentee has opened, 0 to 100.
   function viewedPercent(module: MenteeModule, material: MenteeMaterial): number {
     if (material.completed) return 100
     return module.progressId ? slidesViewed(slidesProgressKey(module.progressId, material.id)).percent : 0
@@ -177,7 +174,7 @@ function MyLearningPage({ title }: MyLearningPageProps) {
 
   const subtitle = "Work through each module's materials and mark them done as you finish."
 
-  if (!modules) {
+  if (!data) {
     return (
       <div className="mws-page">
         <PageHeader title={title} subtitle={subtitle} />
@@ -186,6 +183,7 @@ function MyLearningPage({ title }: MyLearningPageProps) {
     )
   }
 
+  const { modules, overview } = data
   const cohorts = [...new Set(modules.map((module) => module.cohortName).filter(Boolean))]
   const totalSections = modules.reduce((total, module) => total + module.sections.length, 0)
   const completedSections = modules.reduce((total, module) => total + module.completedSections, 0)
@@ -223,6 +221,10 @@ function MyLearningPage({ title }: MyLearningPageProps) {
           onCloseButtonClick={() => setActionError(null)}
         />
       )}
+
+      <div className="mws-cohort">
+        <CohortDetails overview={overview} />
+      </div>
 
       {modules.length === 0 ? (
         <div className="mws-panel">
@@ -346,7 +348,6 @@ function MyLearningPage({ title }: MyLearningPageProps) {
                       </thead>
                       <tbody>
                         {module.materials.map((material) => {
-                          // A section's materials stay locked until the previous sections are done.
                           const sectionNumber = materialSectionNumber(material)
                           const locked = sectionNumber !== null && Boolean(module.sections[sectionNumber - 1]?.locked)
                           const canOpen = !locked && (material.hasFile || Boolean(material.externalUrl))

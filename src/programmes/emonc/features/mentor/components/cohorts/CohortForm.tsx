@@ -5,10 +5,8 @@ import type { CohortChanges, MyCohort } from '../../services/mentor-cohort.servi
 import { errorText, today } from './cohortHelpers'
 
 interface CohortFormProps {
-  // The cohort to change. Leave out to create one.
   cohort?: MyCohort
   facility: string | null
-  // Close the form here once it has worked. An error is shown in the form.
   onSave: (values: CohortChanges) => Promise<unknown>
   onClose: () => void
 }
@@ -21,7 +19,6 @@ function CohortForm({ cohort, facility, onSave, onClose }: CohortFormProps) {
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
 
-  // The backend accepts past dates, so a new cohort is checked here.
   function findProblem(): string {
     if (!name.trim() || !startDate || !endDate) return 'Fill in the name, the start date and the end date.'
     if (!cohort && startDate < today()) return 'The start date cannot be in the past.'

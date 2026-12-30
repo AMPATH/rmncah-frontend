@@ -29,6 +29,7 @@ import {
   TrashCan,
 } from '@carbon/icons-react'
 
+import ConfirmDialog from '../../mentor/components/cohorts/ConfirmDialog'
 import {
   createProgramLeadTrainingModule,
   deleteProgramLeadTrainingModule,
@@ -394,7 +395,6 @@ const TrainingModulesPage = ({
     }
   }
 
-  // Ask before deleting; a published module is unpublished first.
   const handleDeleteModule = (module: ProgramLeadTrainingModule) => {
     if (isActing) return
 
@@ -428,8 +428,6 @@ const TrainingModulesPage = ({
         'The training module could not be deleted.',
       )
 
-      // The backend refuses while cohorts still have the module. It does
-      // not always say so, and may answer with a plain server error.
       const inUse = /cohort|foreign key|constraint|in use/i.test(message)
       const serverError = /internal server error/i.test(message)
 
@@ -537,41 +535,37 @@ const TrainingModulesPage = ({
         />
       )}
 
-      <Modal
-        open={deleteTarget !== null}
-        danger
-        size="sm"
-        modalHeading={deleteTarget ? `Delete "${deleteTarget.title}"?` : ''}
-        primaryButtonText={isActing ? 'Deleting...' : 'Delete module'}
-        secondaryButtonText="Cancel"
-        primaryButtonDisabled={isActing}
-        onRequestSubmit={() => void confirmDeleteModule()}
-        onRequestClose={() => {
-          if (!isActing) setDeleteTarget(null)
-        }}
-      >
-        <p className="program-modules__delete-text">
-          The module, its sections, learning materials and quizzes will be
-          deleted. This cannot be undone.
-        </p>
-
-        {deleteTarget?.status === 'Published' && (
+      {deleteTarget && (
+        <ConfirmDialog
+          danger
+          title={`Delete "${deleteTarget.title}"?`}
+          action="Delete module"
+          onClose={() => setDeleteTarget(null)}
+          onConfirm={confirmDeleteModule}
+        >
           <p className="program-modules__delete-text">
-            This module is published. It will be unpublished first, so
-            mentors can no longer give it to cohorts.
+            The module, its sections, learning materials and quizzes will be
+            deleted. This cannot be undone.
           </p>
-        )}
 
-        {deleteError && (
-          <InlineNotification
-            kind="error"
-            lowContrast
-            hideCloseButton
-            title="Not deleted."
-            subtitle={deleteError}
-          />
-        )}
-      </Modal>
+          {deleteTarget.status === 'Published' && (
+            <p className="program-modules__delete-text">
+              This module is published. It will be unpublished first, so
+              mentors can no longer give it to cohorts.
+            </p>
+          )}
+
+          {deleteError && (
+            <InlineNotification
+              kind="error"
+              lowContrast
+              hideCloseButton
+              title="Not deleted."
+              subtitle={deleteError}
+            />
+          )}
+        </ConfirmDialog>
+      )}
 
       <ImportPdfModal
         open={isImportOpen}

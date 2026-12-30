@@ -34,7 +34,6 @@ const COLUMNS: { key: SortKey; label: string }[] = [
 
 const STATUS_ORDER = ['Not started', 'In progress', 'Completed']
 
-// The value a column sorts by; null means there is nothing to compare.
 function sortValue(mentee: MentorAssignedMentee, key: SortKey): string | number | null {
   switch (key) {
     case 'name':
@@ -55,7 +54,6 @@ function sortValue(mentee: MentorAssignedMentee, key: SortKey): string | number 
 function compare(a: MentorAssignedMentee, b: MentorAssignedMentee, key: SortKey, descending: boolean) {
   const first = sortValue(a, key)
   const second = sortValue(b, key)
-  // Missing values stay at the end in both directions.
   if (first === null || second === null) {
     return first === second ? 0 : first === null ? 1 : -1
   }
@@ -84,7 +82,6 @@ export default function MenteeTable({ mentees, hasFilters, onViewMentee }: Mente
   }
 
   const sorted = [...mentees].sort((a, b) => compare(a, b, sortKey, descending))
-  // Filtering can leave fewer pages than the one that was open.
   const currentPage = Math.min(page, Math.ceil(sorted.length / pageSize))
   const visible = sorted.slice((currentPage - 1) * pageSize, currentPage * pageSize)
 

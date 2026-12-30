@@ -18,10 +18,8 @@ import type { MentorApiLearningPlan } from '../types/mentor.types'
 
 const nextSession = (plan: MentorApiLearningPlan) => plan.sessions.filter(isComing).sort(byDate)[0]
 
-// What each cohort is learning, and when the training sessions are. Changes are made in My Cohorts.
 function LearningPlanPage({ title }: { title: string }) {
   const { assignmentId, data, error, loading, reload } = useMentorData(getMentorLearningPlans)
-  // The overview page links here with the cohort to open.
   const [searchParams] = useSearchParams()
   const [openId, setOpenId] = useState(searchParams.get('cohort'))
 
@@ -34,7 +32,6 @@ function LearningPlanPage({ title }: { title: string }) {
 
   return (
     <div className="county-page">
-      {/* The list stays in the page while a plan is open, so its search and filters are kept. */}
       <div hidden={Boolean(openPlan)}>
         <PageHeader
           title={title}

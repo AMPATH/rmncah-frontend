@@ -36,7 +36,6 @@ const reportModule = (progressId: string, percent: number, status: string) => ({
   ],
 })
 
-// Answers each backend path; an Error is thrown instead of returned.
 function respond(answers: Record<string, unknown>) {
   vi.mocked(backendRequest).mockImplementation(async (path: string) => {
     const data = answers[path]

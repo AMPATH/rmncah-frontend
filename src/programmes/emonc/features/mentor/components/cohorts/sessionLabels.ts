@@ -7,7 +7,6 @@ export const SESSION_TYPES: Record<TrainingType, string> = {
   COMBINED: 'Theory and practical',
 }
 
-// What the mentor can do to a session. A completed or cancelled session cannot be changed again.
 export const SESSION_ACTIONS: { to: SessionStatus; label: string; final?: boolean }[] = [
   { to: 'IN_PROGRESS', label: 'Start session' },
   { to: 'PLANNED', label: 'Set back to planned' },

@@ -15,13 +15,10 @@ import '../../styles/county-mentor.scss'
 
 interface Props {
   roleCode: InvitedRole
-  // Change this number to load the list again, e.g. after someone is added.
   reloadKey: number
-  // Tells the page how many there are, for the tab.
   onCount?: (count: number) => void
 }
 
-// County Mentor / RH: people they invited who have not accepted yet.
 function PendingInvitations({ roleCode, reloadKey, onCount }: Props) {
   const { state } = useAuth()
   const userId = state.status === 'signedIn' ? state.user.id : ''

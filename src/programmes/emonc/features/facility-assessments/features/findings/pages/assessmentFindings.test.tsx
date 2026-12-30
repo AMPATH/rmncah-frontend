@@ -50,7 +50,6 @@ afterEach(() => {
 describe('AssessmentFindingsPage', () => {
   it('lets the mentor edit a gap and add it as a finding', async () => {
     await open()
-    // The drugs gap is already recorded, so only the equipment gap is left.
     expect(screen.queryByRole('button', { name: 'Add as finding: Parenteral oxytocin' })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Add as finding: Vacuum extractor set' }))
     expect(screen.getByLabelText<HTMLTextAreaElement>('Description').value).toContain('Enough for one month: No')
@@ -93,7 +92,6 @@ describe('AssessmentFindingsPage', () => {
     vi.mocked(client.updateAssessmentRecommendation).mockResolvedValue({ ...recommendation, title: 'Order more oxytocin' })
     fireEvent.click(screen.getByRole('button', { name: 'Save recommendation' }))
     expect(await screen.findByRole('heading', { name: 'Order more oxytocin' })).toBeTruthy()
-    // The old date has passed but was not changed, so it is not sent.
     expect(vi.mocked(client.updateAssessmentRecommendation).mock.lastCall?.[1]).toEqual({
       title: 'Order more oxytocin', description: 'Restock', priority: 'HIGH',
     })

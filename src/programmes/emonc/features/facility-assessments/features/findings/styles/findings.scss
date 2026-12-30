@@ -161,7 +161,6 @@
     font-size: 14px;
   }
 
-  // Kept at the top of the details so the next step is always in view.
   &__main-actions {
     display: flex;
     flex-wrap: wrap;
@@ -771,7 +770,6 @@
   }
 }
 
-/* Findings workspace refinements */
 .emonc-findings {
   &__summary {
     article {

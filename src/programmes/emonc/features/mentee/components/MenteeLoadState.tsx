@@ -9,7 +9,6 @@ interface MenteeLoadStateProps {
   what: string
 }
 
-// Shown while a mentee page loads, or when it could not.
 function MenteeLoadState({ loading, error, onRetry, what }: MenteeLoadStateProps) {
   if (loading) {
     return (

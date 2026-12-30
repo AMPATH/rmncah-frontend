@@ -22,7 +22,6 @@ const challenge = (id: string, title: string, status: string) => ({
 
 let answers: Record<string, unknown>
 
-// Carbon's tabs and dialogs use these two, which the test browser does not have.
 vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} })
 vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }))
 Element.prototype.scrollIntoView = () => {}
@@ -63,12 +62,26 @@ describe('County FeedbackPage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Respond' }))
     const dialog = within(screen.getByRole('dialog'))
     fireEvent.click(dialog.getByRole('button', { name: 'Send response' }))
-    expect(dialog.getByText('Write a response first.')).toBeTruthy()
+    expect(await dialog.findByText('Write a response first.')).toBeTruthy()
 
     fireEvent.change(dialog.getByLabelText('Your response'), { target: { value: 'Thank you.' } })
     fireEvent.click(dialog.getByRole('button', { name: 'Send response' }))
     expect(await screen.findByText('Your response was sent.')).toBeTruthy()
     expect(sent('/emonc/feedback/county/f2/review')).toEqual({ status: 'RESPONDED', response: 'Thank you.' })
+  })
+
+  it('closes feedback only after it has a response', async () => {
+    render(<FeedbackPage title="Feedback" />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Waiting' }))
+    expect(screen.queryByRole('button', { name: 'Close feedback' })).toBeNull()
+    cleanup()
+
+    answers['/emonc/feedback/county'] = [{ ...feedback('f1', 'Answered', 'RESPONDED'), response: 'Thank you.' }]
+    render(<FeedbackPage title="Feedback" />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Answered' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Close feedback' }))
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Close feedback' }))
+    expect(await screen.findByText('The feedback is closed.')).toBeTruthy()
   })
 
   it('needs to know how a challenge was resolved', async () => {

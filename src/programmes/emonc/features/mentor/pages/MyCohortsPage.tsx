@@ -14,7 +14,6 @@ import { createCohort, findMentorAssignmentId, findMentorFacilityId, getMyCohort
 import type { MyCohort } from '../services/mentor-cohort.service'
 import { averageOf } from '../services/progressSummary.ts'
 
-// The Mentor's own cohorts: create them, choose the mentees and modules, and plan the sessions.
 function MyCohortsPage({ title }: { title: string }) {
   const { state } = useAuth()
   const user = state.status === 'signedIn' ? state.user : null
@@ -27,7 +26,6 @@ function MyCohortsPage({ title }: { title: string }) {
   const [reloadKey, setReloadKey] = useState(0)
   const [loadedKey, setLoadedKey] = useState(-1)
   const [creating, setCreating] = useState(false)
-  // The learning plans page links here with the cohort to open.
   const [opened, setOpened] = useState<{ id: string; notice: string } | null>(() => {
     const id = new URLSearchParams(window.location.search).get('cohort')
     return id ? { id, notice: '' } : null
@@ -43,7 +41,6 @@ function MyCohortsPage({ title }: { title: string }) {
         setError('')
       })
       .catch((err: unknown) => {
-        // Keep what is already on the page when only a refresh failed.
         if (!cancelled) setError(err instanceof Error ? err.message : 'Please try again.')
       })
       .finally(() => {
@@ -77,7 +74,6 @@ function MyCohortsPage({ title }: { title: string }) {
 
   return (
     <div className="county-page">
-      {/* The list stays in the page while a cohort is open, so its search and filters are kept. */}
       <div hidden={Boolean(openCohort)}>
         <PageHeader
           title={title}

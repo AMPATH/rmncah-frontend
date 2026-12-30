@@ -1,7 +1,3 @@
-// Which slides of a PDF a mentee has opened, kept in this browser. The
-// backend only records whether slides are done, so the page count lives here
-// and the slides are marked done once every page has been seen.
-
 export interface SlidesViewed {
   seen: number
   total: number
@@ -39,7 +35,6 @@ export function slidesViewed(key: string): SlidesViewed {
   return summary(read(key))
 }
 
-// Records that a page was shown and returns the new totals.
 export function recordSlideSeen(key: string, page: number, total: number): SlidesViewed {
   const stored = read(key) ?? { pages: [], total }
   const next: Stored = { pages: [...new Set([...stored.pages, page])], total }

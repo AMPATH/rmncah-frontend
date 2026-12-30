@@ -19,7 +19,6 @@ function formatDate(value: string): string {
     : new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }).format(date)
 }
 
-// The milestones of one membership, in order, skipping the ones that did not happen.
 function milestones(entry: HistoryEntry): string {
   return [
     entry.assignedAt && `Joined ${formatDate(entry.assignedAt)}`,
@@ -33,7 +32,6 @@ function milestones(entry: HistoryEntry): string {
     .join(', ')
 }
 
-// Shows every cohort a mentee has been in, newest first, in a dialog.
 function MenteeHistory({ menteeId, menteeName, onClose }: MenteeHistoryProps) {
   const [entries, setEntries] = useState<HistoryEntry[] | null>(null)
   const [error, setError] = useState('')
@@ -54,7 +52,6 @@ function MenteeHistory({ menteeId, menteeName, onClose }: MenteeHistoryProps) {
 
   return (
     <Modal open passiveModal size="sm" modalLabel="Cohort history" modalHeading={menteeName} onRequestClose={onClose}>
-      {/* The class carries the list styles, also on pages that do not use them. */}
       <div className="county-page">
         {error ? (
           <InlineNotification kind="error" lowContrast hideCloseButton title="The history could not be loaded" subtitle={error} />

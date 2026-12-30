@@ -8,10 +8,6 @@ import {
 } from './program-lead-module-sections.service.ts'
 import { createProgramLeadLearningMaterial } from './program-lead-learning-materials.service.ts'
 
-// Creates a draft module, its sections (each with its own PDF) and its videos
-// from what the Program Lead confirmed in the PDF import.
-
-// The largest PDF the backend accepts for one section.
 export const MAX_UPLOAD_MB = SECTION_PDF_MAX_MB
 export const MAX_UPLOAD_BYTES = SECTION_PDF_MAX_BYTES
 
@@ -19,9 +15,7 @@ export interface ImportPlan {
   title: string
   description: string
   durationMinutes: number | null
-  // With no sections, the module gets one section named after it.
   sections: string[]
-  // One PDF per section, in the same order.
   sectionPdfs: File[]
   videos: { title: string; url: string; minutes: number }[]
 }
@@ -32,10 +26,8 @@ export interface ImportResult {
   videos: number
 }
 
-// Reports each step so the page can show progress.
 export type ImportProgress = (step: string) => void
 
-// A step failed after the module itself was created as a draft.
 export class PartialImportError extends Error {
   readonly moduleId: string
 

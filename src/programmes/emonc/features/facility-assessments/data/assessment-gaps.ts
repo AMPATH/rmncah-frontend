@@ -3,16 +3,12 @@ import type {
   BackendAssessmentSection,
 } from "./assessment-backend.types";
 
-// Reads the questionnaire answers to suggest gaps for the mentor to review,
-// and to find questions that are not fully answered.
-
 export type AnswersBySection = Record<string, Record<string, unknown>>;
 
 export interface AssessmentGap {
   questionId: string;
   code: string;
   question: string;
-  // What is missing, one line per part of the question answered No.
   details: string[];
 }
 
@@ -23,7 +19,6 @@ export interface SectionGaps {
 }
 
 export interface IncompleteAnswer {
-  // Null when a problem is not linked to one question.
   questionId: string | null;
   text: string;
 }
@@ -38,7 +33,6 @@ interface QuestionPart {
   key: string;
   type: string;
   label: string;
-  // This part only applies when the named part is answered Yes.
   yesRequires: string | null;
   options: { value: string; label: string }[];
 }
@@ -90,7 +84,6 @@ function isNo(value: unknown): boolean {
   return value === false || String(value ?? "").trim().toUpperCase() === "NO";
 }
 
-// The reasons a part was answered No, stored under "<part key>Reasons".
 function reasonPart(parts: QuestionPart[], key: string) {
   return parts.find((part) => part.key === `${key}Reasons`);
 }
@@ -114,7 +107,6 @@ function gapDetails(question: BackendAssessmentQuestion, answer: unknown): strin
       (part) =>
         part.type === "YES_NO" &&
         isNo(answers[part.key]) &&
-        // "Not enough stock" says nothing new about an item that is missing.
         !(part.yesRequires && isNo(answers[part.yesRequires])),
     )
     .map((part) => {
@@ -131,7 +123,6 @@ function gapDetails(question: BackendAssessmentQuestion, answer: unknown): strin
     });
 }
 
-// Gaps in the answers, by section, without the questions already recorded.
 export function findGaps(
   sections: BackendAssessmentSection[],
   answers: AnswersBySection,
@@ -176,7 +167,6 @@ function incompleteText(question: BackendAssessmentQuestion, answer: unknown): s
     });
 }
 
-// Required questions without an answer, and questions answered only in part.
 export function findIncompleteAnswers(
   sections: BackendAssessmentSection[],
   answers: AnswersBySection,
@@ -195,8 +185,6 @@ export function findIncompleteAnswers(
     .filter((section) => section.items.length > 0);
 }
 
-// Replaces a question code from the backend ("DR.1" or "EQ.1: ...") with the
-// question itself, since the codes are not shown on the form.
 export function describeBackendIssue(
   issue: string,
   sections: BackendAssessmentSection[],
@@ -222,7 +210,6 @@ function answerText(value: unknown, options: QuestionPart["options"]): string {
   return options.find((option) => option.value === text)?.label ?? text;
 }
 
-// An answer in the words of the form, one line per answered part.
 export function describeAnswer(
   question: BackendAssessmentQuestion | undefined,
   answer: unknown,

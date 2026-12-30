@@ -8,11 +8,9 @@ import { byDate, isLate } from './sessionTimes'
 
 interface SessionScheduleProps {
   sessions: MentorApiLearningPlanSession[]
-  // Shows which cohort each session is for.
   withCohort?: boolean
 }
 
-// Training sessions: those still to come first, then the finished ones.
 function SessionSchedule({ sessions, withCohort }: SessionScheduleProps) {
   const cohortColumn: Column<MentorApiLearningPlanSession> = {
     key: 'cohort',

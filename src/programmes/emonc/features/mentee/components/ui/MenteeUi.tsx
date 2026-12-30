@@ -4,8 +4,6 @@ import type { Tone } from './menteeFormat'
 
 import '../../styles/mentee-ui.scss'
 
-// The building blocks every mentee page is made of.
-
 interface PageHeaderProps {
   eyebrow?: string | null
   title: string
@@ -50,7 +48,6 @@ export function Kpi({ icon, label, value, sub, children }: KpiProps) {
   )
 }
 
-// "3 / 4" with the total in smaller type.
 export function OutOf({ value, total }: { value: number; total: number }) {
   return (
     <>
@@ -92,7 +89,6 @@ interface BarProps {
   value: number
   label: string
   tone?: 'blue' | 'red' | 'green'
-  // A line across the bar, e.g. the pass mark.
   mark?: number
 }
 

@@ -2,6 +2,7 @@
 import { useState } from 'react'
 import { UserAvatar } from '@carbon/icons-react'
 
+import { useAuth } from '../../../../app/auth/hooks/useAuth'
 import type { RoleNavigation } from '../../config/navigation/navigation.types.ts'
 
 import SidebarBrand from './SidebarBrand'
@@ -26,8 +27,6 @@ export default function Sidebar({
 }: SidebarProps) {
   const [collapsedByUser, setCollapsedByUser] = useState<boolean>(false)
 
-  // The phone menu always shows its wording, even if the sidebar was
-  // collapsed on a wider screen.
   const collapsed = collapsedByUser && !mobileOpen
 
   function toggleSidebar() {
@@ -35,6 +34,12 @@ export default function Sidebar({
   }
 
   const roleLabel = navigation.title
+
+  const { state } = useAuth()
+  const userName =
+    state.status === 'signedIn'
+      ? `${state.user.firstName} ${state.user.lastName}`.trim()
+      : ''
 
   return (
     <aside
@@ -74,7 +79,8 @@ export default function Sidebar({
           </div>
 
           <div className="sidebar__user-info">
-            <strong>{roleLabel}</strong>
+            <strong>{userName || roleLabel}</strong>
+            {userName && <span>{roleLabel}</span>}
             <span>EmONC Workspace</span>
           </div>
         </div>

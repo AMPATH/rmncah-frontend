@@ -1,0 +1,48 @@
+.emonc-app {
+  .assessments-home__start {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 24px;
+    padding: 16px;
+    border: 1px solid #e0e0e0;
+    border-inline-start: 4px solid #0f62fe;
+    background: #fff;
+
+    > div:first-child {
+      flex: 1 1 280px;
+      max-width: 640px;
+    }
+
+    h2 {
+      font-size: 16px;
+      font-weight: 600;
+    }
+
+    p {
+      margin-top: 4px;
+      color: #525252;
+      font-size: 14px;
+      line-height: 1.5;
+    }
+
+    .cds--form-item {
+      margin-top: 16px;
+    }
+
+    .assessments-home__facility {
+      margin-top: 12px;
+      color: #161616;
+      font-weight: 600;
+    }
+  }
+
+  .assessments-home__actions {
+    display: flex;
+    flex-wrap: wrap;
+
+    margin-inline-start: -16px;
+  }
+}

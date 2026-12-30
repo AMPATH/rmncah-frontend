@@ -84,7 +84,6 @@ function toMentorCohort(cohort: ApiCohort): MentorCohort {
   }
 }
 
-// Retrieve cohorts for the authenticated Mentor assignment.
 export async function getMyCohorts(
   assignmentId: string,
 ): Promise<MentorCohort[]> {
@@ -98,7 +97,6 @@ export async function getMyCohorts(
 }
 
 export interface MyCohort extends MentorCohort {
-  // The average progress of each mentee in the cohort, by mentee id.
   progressByMentee: Record<string, number | null>
 }
 
@@ -110,13 +108,10 @@ interface ApiProgressRecord {
 
 const LEFT_COHORT = ['REMOVED', 'TRANSFERRED']
 
-// The Mentor's cohorts with their progress. The averages are worked out from the
-// progress records, because the averages in the backend reports are 100 times too high.
 export async function getMyCohortsWithProgress(assignmentId: string): Promise<MyCohort[]> {
   const init = { headers: { 'x-organization-assignment-id': assignmentId } }
   const [cohorts, records] = await Promise.all([
     requestData<ApiCohort[]>('/emonc/cohorts/mine', init),
-    // The cohorts are still useful when the progress cannot be loaded.
     requestData<ApiProgressRecord[]>('/emonc/progress/mentor', init).catch(() => []),
   ])
 
@@ -139,7 +134,6 @@ export async function getMyCohortsWithProgress(assignmentId: string): Promise<My
   })
 }
 
-// Retrieve mentees belonging to a specific cohort and assignment.
 export function getCohortMentees(
   cohortId: string,
   assignmentId: string,
@@ -154,7 +148,6 @@ export function getCohortMentees(
   )
 }
 
-// Retrieve mentees eligible for the authenticated Mentor assignment.
 export function getEligibleMentees(assignmentId: string) {
   return requestData<Mentee[]>('/emonc/mentees/eligible', {
     headers: {
@@ -163,8 +156,6 @@ export function getEligibleMentees(assignmentId: string) {
   })
 }
 
-// Find the facility-level organization assignment where the user holds
-// the EmONC MENTOR role.
 export function findMentorAssignmentId(
   user: AuthUser | null,
 ): string | null {
@@ -180,7 +171,6 @@ export function findMentorAssignmentId(
   return place?.organizationAssignmentId ?? null
 }
 
-// Find the facility associated with the Mentor's EmONC facility assignment.
 export function findMentorFacilityId(
   user: AuthUser | null,
 ): string | null {
@@ -196,7 +186,6 @@ export function findMentorFacilityId(
   return place?.place?.id ?? null
 }
 
-// Create a cohort using the authenticated Mentor assignment.
 export function createCohort(
   payload: CreateCohortPayload,
   assignmentId: string,
@@ -212,7 +201,6 @@ export function createCohort(
 
 export type CohortChanges = Pick<CreateCohortPayload, 'name' | 'description' | 'startDate' | 'endDate'>
 
-// Change the name, description or dates of a cohort.
 export function updateCohort(cohortId: string, changes: CohortChanges, assignmentId: string) {
   return requestData<ApiCohort>(`/emonc/cohorts/${encodeURIComponent(cohortId)}`, {
     method: 'PATCH',
@@ -223,7 +211,6 @@ export function updateCohort(cohortId: string, changes: CohortChanges, assignmen
   })
 }
 
-// Add a mentee to a cohort within the authenticated assignment.
 export function addMenteeToCohort(
   cohortId: string,
   menteeId: string,
@@ -241,7 +228,6 @@ export function addMenteeToCohort(
   )
 }
 
-// Remove a mentee's cohort membership without deleting their account.
 export function removeMenteeFromCohort(
   cohortId: string,
   menteeId: string,

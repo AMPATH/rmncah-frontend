@@ -21,7 +21,6 @@ const resultTone: Record<ReportAttempt['result'], Tone> = {
   Unfinished: 'blue',
 }
 
-// The mentee's full training record, and the same record as a PDF.
 function ReportPage({ title }: ReportPageProps) {
   const placeId = useMenteePlaceId()
   const { data: report, loading, error, reload } = useMenteeData(() => getMyReport(placeId))

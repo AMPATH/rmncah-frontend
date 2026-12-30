@@ -11,7 +11,6 @@ import {
 } from '../../services/transfer.service.ts'
 
 interface MentorTransferProps {
-  // Null when the requests could not be loaded.
   transfers: Transfer[] | null
   mentorName: string | null
   cohortName: string | null
@@ -26,8 +25,6 @@ const transferTone: Record<TransferStatus, Tone> = {
   'Not approved': 'red',
 }
 
-// Asking to move to another mentor at the same facility. The county mentor
-// decides; only one request can wait at a time.
 function MentorTransfer({ transfers, mentorName, cohortName, onRequest }: MentorTransferProps) {
   const [reason, setReason] = useState<TransferReason | ''>('')
   const [description, setDescription] = useState('')

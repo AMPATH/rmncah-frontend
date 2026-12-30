@@ -23,7 +23,6 @@ import { SESSION_ACTIONS, SESSION_TYPES, sessionWhen } from './sessionLabels'
 interface CohortModulesProps {
   cohortId: string
   assignmentId: string
-  // False once the cohort is completed or cancelled.
   canChange: boolean
   onChanged: () => void
 }
@@ -31,7 +30,6 @@ interface CohortModulesProps {
 interface Loaded {
   modules: CohortModule[]
   published: PublishedModule[]
-  // Null when the sessions of a module could not be loaded.
   sessions: Record<string, TrainingSession[] | null>
 }
 
@@ -41,7 +39,6 @@ type Dialog =
   | { kind: 'deleteSession'; session: TrainingSession }
   | { kind: 'finalStatus'; session: TrainingSession; status: SessionStatus; label: string }
 
-// The modules given to a cohort, and the training sessions planned for each.
 function CohortModules({ cohortId, assignmentId, canChange, onChanged }: CohortModulesProps) {
   const [data, setData] = useState<Loaded | null>(null)
   const [error, setError] = useState('')
@@ -73,7 +70,6 @@ function CohortModules({ cohortId, assignmentId, canChange, onChanged }: CohortM
     }
   }, [fetchAll])
 
-  // Shows what was done, then loads the list again.
   async function finish(done: string) {
     setDialog(null)
     setMessage(done)
@@ -85,7 +81,6 @@ function CohortModules({ cohortId, assignmentId, canChange, onChanged }: CohortM
     }
   }
 
-  // For changes that are made without asking first.
   async function run(action: () => Promise<unknown>, done: string) {
     setBusy(true)
     setMessage('')

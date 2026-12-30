@@ -21,7 +21,6 @@ import FeedbackPage from './FeedbackPage'
 
 const request = vi.mocked(backendRequest)
 
-// Carbon's tabs and dialogs use these, which the test browser does not have.
 vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} })
 vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }))
 Element.prototype.scrollIntoView = () => {}

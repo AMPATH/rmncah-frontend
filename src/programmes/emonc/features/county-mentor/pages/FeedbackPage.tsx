@@ -22,12 +22,10 @@ const isChallengeOpen = (item: CountyChallengeRecord) => !['RESOLVED', 'CLOSED',
 interface Records {
   feedback: CountyFeedbackRecord[] | null
   challenges: CountyChallengeRecord[] | null
-  // Challenges with a follow-up action waiting for review.
   toCheck: string[] | null
   errors: string[]
 }
 
-// What still needs an answer comes first, then the newest.
 function waitingFirst<T extends { createdAt: string }>(items: T[], isWaiting: (item: T) => boolean): T[] {
   return [...items].sort(
     (a, b) => Number(isWaiting(b)) - Number(isWaiting(a)) || b.createdAt.localeCompare(a.createdAt),
@@ -36,7 +34,6 @@ function waitingFirst<T extends { createdAt: string }>(items: T[], isWaiting: (i
 
 async function loadRecords(): Promise<Records> {
   const errors: string[] = []
-  // One list still shows when another can't be loaded.
   const orNull = <T,>(name: string, request: Promise<T>): Promise<T | null> =>
     request.catch((error: unknown) => {
       errors.push(`${name}: ${error instanceof Error ? error.message : 'could not be loaded'}`)
@@ -56,7 +53,6 @@ function FeedbackPage({ title }: { title: string }) {
   const [loaded, setLoaded] = useState<{ key: number; records: Records } | null>(null)
   const [open, setOpen] = useState<{ kind: 'feedback' | 'challenge'; id: string } | null>(null)
   const [notice, setNotice] = useState('')
-  // The overview links here with ?tab=challenges.
   const [tab, setTab] = useState(() =>
     new URLSearchParams(window.location.search).get('tab') === 'challenges' ? CHALLENGES_TAB : 0,
   )
@@ -107,7 +103,6 @@ function FeedbackPage({ title }: { title: string }) {
         <InlineNotification kind="success" role="status" lowContrast title={notice} onCloseButtonClick={() => setNotice('')} />
       )}
 
-      {/* The lists stay in the page while a record is open, so their search and filters are kept. */}
       <div hidden={isOpen}>
         <PageHeader
           title={title}

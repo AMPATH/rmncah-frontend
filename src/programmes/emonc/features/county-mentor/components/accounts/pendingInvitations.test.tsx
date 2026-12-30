@@ -42,7 +42,6 @@ beforeEach(() => {
   resend = () => Promise.resolve({ data: undefined })
   request.mockImplementation(((path: string) => {
     if (path === '/mentors') return Promise.resolve({ data: accounts })
-    // The pending mentees come in two pages.
     if (path.startsWith('/emonc/mentees')) {
       const id = path.endsWith('page=1') ? 'MenteeOne' : 'MenteeTwo'
       return Promise.resolve({ data: { data: [{ id }], pagination: { totalPages: 2 } } })

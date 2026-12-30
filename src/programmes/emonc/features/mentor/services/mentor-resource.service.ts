@@ -61,7 +61,6 @@ interface MentorResourceModule {
   id: string
   title: string
   sections: ApiModuleSection[]
-  // Whether one of the active cohorts has this module.
   inActiveCohort: boolean
 }
 
@@ -165,8 +164,6 @@ function mapMaterial(
     fileName: material.fileName ?? '',
     fileSize: formatFileSize(material.fileSize),
     externalUrl: type === 'Video' ? material.externalUrl ?? '' : '',
-    // Uploads are kept in file storage now, so fileUrl is empty: a file
-    // name means there is a file to download.
     downloadPath:
       type !== 'Video' &&
       [material.fileUrl, material.fileName].some(
@@ -178,7 +175,6 @@ function mapMaterial(
   }
 }
 
-// The PDFs of a module's sections. Sections without a file are left out.
 function mapSections(module: MentorResourceModule): MentorLearningResource[] {
   return module.sections
     .filter((section) => section.fileName?.trim())

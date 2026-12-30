@@ -1,11 +1,12 @@
 import { useState } from 'react'
-import { Button, InlineNotification, Modal, Stack, TextArea } from '@carbon/react'
+import { Button, TextArea } from '@carbon/react'
+import { TaskComplete } from '@carbon/icons-react'
 
 import { DetailHeader, Facts } from '../../../county-mentor/components/shared/DetailParts'
 import { formatDate, personName } from '../../../county-mentor/components/shared/labels'
 import { handInAction } from '../../services/mentor-challenge.service'
 import type { MentorActionRecord } from '../../types/mentor-challenge.types'
-import { errorText } from '../cohorts/cohortHelpers'
+import ConfirmDialog from '../cohorts/ConfirmDialog'
 import ActionTag from './ActionTag'
 import { isToDo } from './supportHelpers'
 
@@ -14,30 +15,15 @@ interface ActionDetailsProps {
   onSaved: (message: string) => void
 }
 
-// One action from the County Mentor: read it, do it, then hand it in.
 function ActionDetails({ action, onSaved }: ActionDetailsProps) {
   const [open, setOpen] = useState(false)
-  // When it was sent back, the Mentor carries on from what they wrote before.
   const [notes, setNotes] = useState(action.completionNotes ?? '')
-  const [saving, setSaving] = useState(false)
-  const [error, setError] = useState('')
 
   async function handleSubmit() {
-    if (!notes.trim()) {
-      setError('Say what you did first.')
-      return
-    }
-    setSaving(true)
-    setError('')
-    try {
-      await handInAction(action.id, notes.trim())
-      setOpen(false)
-      onSaved('The action was handed in. Your County Mentor will check it.')
-    } catch (err) {
-      setError(errorText(err))
-    } finally {
-      setSaving(false)
-    }
+    if (!notes.trim()) throw new Error('Say what you did first.')
+    await handInAction(action.id, notes.trim())
+    setOpen(false)
+    onSaved('The action was handed in. Your County Mentor will check it.')
   }
 
   return (
@@ -78,30 +64,23 @@ function ActionDetails({ action, onSaved }: ActionDetailsProps) {
         ]}
       />
       {open && (
-        <Modal
-          open
-          size="sm"
-          modalHeading="Hand in this action?"
-          primaryButtonText={saving ? 'Saving...' : 'Hand in'}
-          secondaryButtonText="Go back"
-          primaryButtonDisabled={saving}
-          onRequestClose={() => setOpen(false)}
-          onRequestSubmit={() => void handleSubmit()}
+        <ConfirmDialog
+          title="Hand in this action?"
+          action="Hand in"
+          icon={TaskComplete}
+          onClose={() => setOpen(false)}
+          onConfirm={handleSubmit}
         >
-          <Stack gap={5}>
-            <p>Your County Mentor checks it, then accepts it or sends it back.</p>
-            <TextArea
-              id="action-notes"
-              data-modal-primary-focus
-              labelText="What did you do?"
-              rows={5}
-              maxLength={5000}
-              value={notes}
-              onChange={(event) => setNotes(event.target.value)}
-            />
-            {error && <InlineNotification kind="error" lowContrast hideCloseButton title="Not saved" subtitle={error} />}
-          </Stack>
-        </Modal>
+          <p>Your County Mentor checks it, then accepts it or sends it back.</p>
+          <TextArea
+            id="action-notes"
+            labelText="What did you do?"
+            rows={5}
+            maxLength={5000}
+            value={notes}
+            onChange={(event) => setNotes(event.target.value)}
+          />
+        </ConfirmDialog>
       )}
     </>
   )

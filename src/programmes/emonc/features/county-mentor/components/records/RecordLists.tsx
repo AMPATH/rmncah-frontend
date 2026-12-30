@@ -7,7 +7,6 @@ import { formatDate, formatLabel } from '../shared/labels'
 import { ProgressValue, StatusTag } from '../shared/PageParts'
 import RecordTable from '../shared/RecordTable'
 
-// Which record is open. A mentee can be in several cohorts, so membershipId says which one to show.
 export type OpenRecord =
   | { kind: 'mentor'; id: string }
   | { kind: 'cohort'; id: string }
@@ -22,7 +21,6 @@ interface ListProps<Item> {
   empty: string
 }
 
-// The name in the first column. It opens the record.
 function NameLink({ name, detail, onClick }: { name: string; detail?: string; onClick: () => void }) {
   return (
     <span className="county-table__name">
@@ -248,7 +246,6 @@ export function MenteeList({ items, onOpen, title = 'Mentees', ...text }: ListPr
   )
 }
 
-// The mentees of one cohort, or of all cohorts of one mentor.
 export function MemberList({ items, onOpen, title = 'Mentees', ...text }: ListProps<CountyMenteeRecord>) {
   return (
     <RecordTable

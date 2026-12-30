@@ -1,8 +1,6 @@
 import { requestData, cohortsOf, moduleStatusOf, type MenteeCohort, type ModuleStatus } from './mentee.service.ts'
 import { clampPercent } from '../../../services/percent.ts'
 
-// The mentee's full training record: GET /emonc/reports/mentee/me.
-
 type ApiItemStatus = 'NOT STARTED' | 'IN_PROGRESS' | 'COMPLETED'
 
 interface ApiReport {
@@ -125,7 +123,6 @@ export function toReport(report: ApiReport): MenteeReport {
       materialsTotal: item.learningMaterials.length,
       completedAt: item.completedAt,
     })),
-    // Newest attempt first.
     attempts: modules
       .flatMap((item) =>
         item.assessments.map((attempt) => ({
@@ -156,7 +153,6 @@ export function toReport(report: ApiReport): MenteeReport {
   }
 }
 
-// placeId: the organisation assignment of the mentee's EmONC place.
 export async function getMyReport(placeId?: string | null): Promise<MenteeReport> {
   return toReport(
     await requestData<ApiReport>(

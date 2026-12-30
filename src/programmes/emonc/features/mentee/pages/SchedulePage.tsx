@@ -11,7 +11,6 @@ interface SchedulePageProps {
   title: string
 }
 
-// Upcoming and running sessions for the modules given to the mentee's cohort.
 function SchedulePage({ title }: SchedulePageProps) {
   const { data: sessions, loading, error, reload } = useMenteeData(getMenteeSessions)
   const header = <PageHeader title={title} subtitle="Your mentorship sessions and when they take place." />

@@ -1,7 +1,4 @@
 
-/**
- * Mentor My Cohorts
- */
 export interface MentorCohort {
   id: string
   name: string
@@ -19,9 +16,6 @@ export interface MentorCohort {
   description: string | null
 }
 
-/**
- * Mentor Mentees
- */
 export type MenteeCompetencyStatus =
   | 'Competent'
   | 'In Progress'
@@ -48,16 +42,6 @@ export interface MenteeSummaryItem {
   description: string
 }
 
-/**
- * Mentor Learning Plans — backend API contract.
- *
- * Represents actual cohort assignments, curriculum modules and sections,
- * training sessions, and progress returned by the backend.
- *
- * The current mentor progress API does not supply completed curriculum
- * sections or competency results. Those values are therefore not included
- * as required fields and must not be fabricated by the frontend.
- */
 export type MentorApiLearningPlanStatus =
   | 'Draft'
   | 'Active'
@@ -88,7 +72,6 @@ export interface MentorApiLearningPlanModule {
   title: string
   description: string | null
   sectionsCount: number | null
-  // Progress of the cohort's active mentees; null means unavailable.
   progress: MentorPlanModuleProgress | null
 }
 
@@ -135,35 +118,18 @@ export interface MentorApiLearningPlan {
   sessions: MentorApiLearningPlanSession[]
   description: string | null
 
-  // Active mentees with progress records; null when progress is unavailable.
   mentees: MentorPlanMentee[] | null
 
-  /**
-   * Calculated from active mentees' actual progress records.
-   * Null or undefined means progress is unavailable, not zero.
-   */
   averageMenteeProgress?: number | null
 
-  /**
-   * Number of mentees associated with the cohort, when available.
-   */
   menteesCount?: number | null
 
-  /**
-   * Number of progress records used in the progress calculation.
-   */
   progressRecordsCount?: number | null
 
-  /**
-   * Whether the corresponding backend data was retrieved successfully.
-   */
   modulesAvailable?: boolean
   sessionsAvailable?: boolean
 }
 
-/**
- * Mentor Assessments
- */
 export type MentorAssessmentType =
   | 'Theory'
   | 'Practical'
@@ -210,9 +176,6 @@ export interface MentorAssessmentFormValues {
   followUpRequired: boolean
 }
 
-/**
- * Mentor Cohort Submissions
- */
 export type CohortSubmissionStatus =
   | 'Not Ready'
   | 'Draft'
@@ -240,22 +203,15 @@ export interface MentorCohortSubmission {
   reviewFeedback: string
 }
 
-/**
- * Mentee identity and cohort associations returned by the backend.
- *
- * Learning and competency metrics are intentionally excluded.
- */
 export interface MentorAssignedMentee {
   id: string
   name: string
   email: string
   cohortNames: string[]
   facilityNames: string[]
-  // False when a cohort's progress could not be loaded.
   progressAvailable: boolean
   averageProgress: number | null
   completedModules: number
-  // Null when no modules are assigned or progress is unavailable.
   status: MentorProgressStatus | null
   modules: MentorMenteeModule[]
 }
@@ -285,19 +241,6 @@ export interface MentorMenteeAttempt {
   submittedAt: string | null
 }
 
-/**
- * Mentor Learning Resources — backend-integrated contract.
- *
- * Resources are obtained from active learning materials belonging to
- * modules assigned to the signed-in mentor's cohorts.
- *
- * Uploaded E-books and Slides are retrieved through the authenticated
- * backend download endpoint. Their private file URLs are never exposed.
- *
- * Module sections are the PDFs the mentees read in a module.
- *
- * Videos use their external URL.
- */
 export type MentorLearningResourceType =
   | 'Module section'
   | 'E-book'
@@ -313,8 +256,6 @@ export interface MentorLearningResource {
   fileName: string
   fileSize: string
   externalUrl: string
-  // The backend path of the file; null when there is nothing to download.
   downloadPath: string | null
-  // The backend gives out section PDFs only while a cohort with the module is active.
   needsActiveCohort: boolean
 }

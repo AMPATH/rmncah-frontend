@@ -18,7 +18,6 @@ vi.mock('../services/mentee.service.ts', async (importOriginal) => ({
   startQuiz: vi.fn(),
   submitQuiz: vi.fn(),
   downloadMaterialFile: vi.fn(),
-  // Sections have no PDF of their own unless a test gives one.
   downloadSectionPdf: vi.fn(async () => null),
   completeSectionContent: vi.fn(),
   downloadMyReport: vi.fn(),
@@ -34,7 +33,6 @@ vi.mock('../services/support.service.ts', async (importOriginal) => ({
   submitSupportTask: vi.fn(),
 }))
 
-// Slides are drawn with pdf.js, which needs a real browser; draw nothing here.
 vi.mock('../services/pdfPages.ts', () => ({
   openPdf: vi.fn(async () => ({ pageCount: 3, renderPage: vi.fn(async () => {}), close: vi.fn() })),
 }))
@@ -59,7 +57,6 @@ vi.mock('../../notifications/services/notifications.service.ts', async (importOr
   deleteNotification: vi.fn(),
 }))
 
-// A test mentee at one facility.
 vi.mock('../../../../../app/auth/hooks/useAuth', () => ({
   useAuth: () => ({
     state: {
@@ -108,7 +105,6 @@ const notesMock = vi.mocked(notes)
 const transferMock = vi.mocked(transfers)
 const reportMock = vi.mocked(reports)
 
-// Carbon's text area measures itself; jsdom has no ResizeObserver.
 globalThis.ResizeObserver ??= class {
   observe() {}
   unobserve() {}
@@ -120,8 +116,6 @@ afterEach(() => {
   cleanup()
   vi.clearAllMocks()
 })
-
-// One test mentee's training, as the pages receive it.
 
 const learningModule: MenteeModule = {
   assignmentId: 'assignment-1',
@@ -330,7 +324,6 @@ describe('Overview', () => {
     expect(await screen.findByRole('heading', { name: 'Welcome back, Test' })).toBeTruthy()
     expect(screen.getByText('Your challenges could not be loaded.')).toBeTruthy()
     expect(screen.getByText('Your notifications could not be loaded.')).toBeTruthy()
-    // Without the report, the current cohort still shows.
     expect(within(screen.getByRole('region', { name: /My cohorts/ })).getByText('Test Cohort A')).toBeTruthy()
   })
 
@@ -356,6 +349,37 @@ describe('Overview', () => {
 })
 
 describe('My learning', () => {
+  it('shows the details of the cohort above its modules', async () => {
+    mocked.getMenteeModules.mockResolvedValue([learningModule])
+    mocked.getMenteeOverview.mockResolvedValue({ ...overview, mentor: { ...overview.mentor!, phone: '+254 711 000 000' } })
+    render(<MyLearningPage title="My cohort" />)
+
+    const details = await screen.findByRole('region', { name: 'Cohort details' })
+    expect(within(details).getByText('Test Cohort A')).toBeTruthy()
+    expect(within(details).getByText('Test Facility One')).toBeTruthy()
+    expect(within(details).getByText('1 November 2026')).toBeTruthy()
+    expect(within(details).getByText(/^31 January 2027/)).toBeTruthy()
+    expect(within(details).getByText('Test Mentor')).toBeTruthy()
+    expect(within(details).getByRole('link', { name: 'test.mentor@example.org' }).getAttribute('href')).toBe('mailto:test.mentor@example.org')
+    expect(within(details).getByRole('link', { name: '+254 711 000 000' }).getAttribute('href')).toBe('tel:+254711000000')
+    expect(within(details).getByText(/^PPH skills drill · .*Skills lab$/)).toBeTruthy()
+  })
+
+  it('says when there is no active cohort', async () => {
+    mocked.getMenteeModules.mockResolvedValue([])
+    mocked.getMenteeOverview.mockResolvedValue({ ...overview, cohort: null, mentor: null, sessions: [] })
+    render(<MyLearningPage title="My cohort" />)
+    expect(await screen.findByText('No active cohort')).toBeTruthy()
+  })
+
+  it('still shows the modules when the cohort details cannot be loaded', async () => {
+    mocked.getMenteeModules.mockResolvedValue([learningModule])
+    mocked.getMenteeOverview.mockRejectedValue(new Error('Offline'))
+    render(<MyLearningPage title="My cohort" />)
+    expect(await screen.findByText('The cohort details could not be loaded.')).toBeTruthy()
+    expect(screen.getByRole('region', { name: 'Postpartum haemorrhage' })).toBeTruthy()
+  })
+
   it('marks a material done and shows the updated module', async () => {
     mocked.getMenteeModules
       .mockResolvedValueOnce([learningModule])
@@ -398,7 +422,6 @@ describe('My learning', () => {
     const module = await screen.findByRole('region', { name: 'Postpartum haemorrhage' })
     expect(await within(module).findByRole('button', { name: 'Open Section 2: Management - slides' })).toBeTruthy()
     expect(within(module).queryByRole('button', { name: 'Open Section 3: Referral - slides' })).toBeNull()
-    // PDF slides show how much has been viewed instead of a Mark as done button.
     expect(within(module).queryByRole('button', { name: 'Mark as done' })).toBeNull()
     expect(within(module).getAllByText('0% viewed').length).toBeGreaterThan(0)
     expect(within(module).getByText('Locked: finish the previous section first')).toBeTruthy()
@@ -599,12 +622,21 @@ describe('Assessments', () => {
     render(<AssessmentsPage title="Assessments" />)
 
     expect(await screen.findByText('Opens when every section of the module is done.')).toBeTruthy()
-    expect(screen.getByText(/can't be reopened here yet/)).toBeTruthy()
     expect(screen.queryByRole('button', { name: /PPH final exam/ })).toBeNull()
 
     fireEvent.click(screen.getByRole('button', { name: 'Start: Management quiz' }))
     expect(await screen.findByRole('heading', { name: 'Management quiz' })).toBeTruthy()
     expect(mocked.startQuiz).toHaveBeenCalledWith(expect.objectContaining({ id: 'quiz-new' }))
+  })
+
+  it('continues a quiz the mentee left unfinished', async () => {
+    mocked.getMenteeAssessments.mockResolvedValue([{ ...quiz, id: 'quiz-open', title: 'Open quiz', status: 'In progress' }])
+    mocked.startQuiz.mockResolvedValue({ attemptId: 'attempt-1', attemptNumber: 1, title: 'Open quiz', passMark: 80, questions: [] })
+    render(<AssessmentsPage title="Assessments" />)
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Continue: Open quiz' }))
+    expect(await screen.findByRole('heading', { name: 'Open quiz' })).toBeTruthy()
+    expect(mocked.startQuiz).toHaveBeenCalledWith(expect.objectContaining({ id: 'quiz-open' }))
   })
 })
 
@@ -708,6 +740,59 @@ describe('Resources', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Download Resource material-2' }))
     await waitFor(() => expect(mocked.saveFile).toHaveBeenCalledWith(blob, 'material-2.pdf'))
     expect(mocked.downloadMaterialFile).toHaveBeenCalledWith('material-2')
+  })
+
+  it('lists section PDFs too, locks the later ones and saves a section once it is read', async () => {
+    const sectionPdf = (id: string, title: string, locked: boolean): MenteeResource => ({
+      ...resource(`section:${id}`, 'Postpartum haemorrhage'),
+      title,
+      type: 'Slides',
+      fileName: `${title}.pdf`,
+      section: { id, progressId: 'progress-1', locked, completed: false },
+    })
+    mocked.getMenteeResources.mockResolvedValue([
+      sectionPdf('section-1', 'Recognition', false),
+      sectionPdf('section-2', 'Management', true),
+    ])
+    mocked.downloadSectionPdf.mockResolvedValueOnce(new Blob(['pdf'], { type: 'application/pdf' }))
+    mocked.completeSectionContent.mockResolvedValue()
+    render(<ResourcesPage title="Modules" />)
+
+    expect(await screen.findByText('Management')).toBeTruthy()
+    expect(screen.getByText('Locked: finish the previous section first')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Open Management' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Download Management' })).toBeNull()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Open Recognition' }))
+    const dialog = await screen.findByRole('dialog')
+    expect(mocked.downloadSectionPdf).toHaveBeenCalledWith('section-1', 'progress-1')
+    expect(await within(dialog).findByText(/Viewed 1 of 3 slides/)).toBeTruthy()
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Next' }))
+    expect(await within(dialog).findByText(/Viewed 2 of 3 slides/)).toBeTruthy()
+    expect(mocked.completeSectionContent).not.toHaveBeenCalled()
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Next' }))
+    await waitFor(() => expect(mocked.completeSectionContent).toHaveBeenCalledWith('progress-1', 'section-1'))
+    expect(mocked.downloadMaterialFile).not.toHaveBeenCalled()
+  })
+
+  it('downloads a section PDF without marking the section read', async () => {
+    const blob = new Blob(['pdf'], { type: 'application/pdf' })
+    mocked.getMenteeResources.mockResolvedValue([
+      {
+        ...resource('section:section-1', 'Postpartum haemorrhage'),
+        title: 'Recognition',
+        fileName: 'Recognition.pdf',
+        section: { id: 'section-1', progressId: 'progress-1', locked: false, completed: false },
+      },
+    ])
+    mocked.downloadSectionPdf.mockResolvedValueOnce(blob)
+    render(<ResourcesPage title="Modules" />)
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Download Recognition' }))
+    await waitFor(() => expect(mocked.saveFile).toHaveBeenCalledWith(blob, 'Recognition.pdf'))
+    expect(mocked.downloadSectionPdf).toHaveBeenCalledWith('section-1', 'progress-1')
+    expect(mocked.completeSectionContent).not.toHaveBeenCalled()
+    expect(screen.queryByRole('dialog')).toBeNull()
   })
 
   it('opens a PowerPoint in the page window with a download, since browsers cannot show it', async () => {
@@ -991,7 +1076,6 @@ describe('Notifications bell', () => {
   it('shows the unread count, marks read and deletes', async () => {
     notesMock.getUnreadCount.mockResolvedValue(2)
     notesMock.getNotifications.mockResolvedValue(list)
-    // The bell asks the backend for the count again after each change.
     notesMock.markNotificationRead.mockImplementation(async () => {
       notesMock.getUnreadCount.mockResolvedValue(1)
     })

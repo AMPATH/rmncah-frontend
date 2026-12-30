@@ -1,7 +1,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Button, InlineNotification, Modal, Tag } from '@carbon/react'
-import { Add, Checkmark, Edit } from '@carbon/icons-react'
+import { Button, InlineNotification, Tag } from '@carbon/react'
+import { Add, Checkmark, CheckmarkOutline, Edit } from '@carbon/icons-react'
 
 import type {
   BackendAssessmentSection,
@@ -12,6 +12,7 @@ import type {
 import { describeAnswer, findGaps } from '../../../data/assessment-gaps'
 import type { AnswersBySection, AssessmentGap } from '../../../data/assessment-gaps'
 
+import ConfirmDialog from '../../../../mentor/components/cohorts/ConfirmDialog'
 import AddFindingModal from '../components/AddFindingModal'
 import type { FindingDraft } from '../components/AddFindingModal'
 import IdentifiedGaps from '../components/IdentifiedGaps'
@@ -51,7 +52,6 @@ interface AssessmentFindingsPageProps {
   sections: BackendAssessmentSection[]
   answersBySection: AnswersBySection
   organizationAssignmentId: string
-  // True when the mentor arrives here by submitting the assessment.
   justSubmitted?: boolean
   onBack: () => void
 }
@@ -129,7 +129,6 @@ export default function AssessmentFindingsPage({
   const today = getLocalDateKey()
   const pageRef = useRef<HTMLElement>(null)
 
-  // The submit button is at the end of a long form, so start at the top.
   useEffect(() => {
     pageRef.current?.scrollIntoView?.({ block: 'start' })
   }, [])
@@ -158,7 +157,6 @@ export default function AssessmentFindingsPage({
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
-  // Only a failed load hides the page; a failed action keeps it in view.
   const [loadFailed, setLoadFailed] = useState(false)
 
   const [confirmingAddressed, setConfirmingAddressed] = useState(false)
@@ -178,7 +176,6 @@ export default function AssessmentFindingsPage({
   >('MEDIUM')
   const [recommendationTargetDate, setRecommendationTargetDate] = useState('')
   const [recommendationFormOpen, setRecommendationFormOpen] = useState(false)
-  // The recommendation being edited; null when adding a new one.
   const [editedRecommendation, setEditedRecommendation] =
     useState<AssessmentRecommendation | null>(null)
 
@@ -385,7 +382,6 @@ export default function AssessmentFindingsPage({
       organizationAssignmentId,
     )
 
-    // The backend returns the new finding without its section and question.
     const section = sections.find((item) => item.id === draft.sectionId)
     const question = section?.questions.find(
       (item) => item.id === draft.questionId,
@@ -488,7 +484,6 @@ export default function AssessmentFindingsPage({
   async function saveRecommendation() {
     if (!editedRecommendation && !selectedFinding) return
 
-    // A date that has since passed can stay, but a new one must be ahead.
     const dateChanged =
       recommendationTargetDate !==
       (editedRecommendation?.targetDate?.slice(0, 10) ?? '')
@@ -599,7 +594,6 @@ export default function AssessmentFindingsPage({
     setSelectedFindingId(findingId)
     setEditingFinding(false)
 
-    // On small screens the details are below the register, out of sight.
     if (window.matchMedia?.('(max-width: 1100px)').matches) {
       detailRef.current?.scrollIntoView({ block: 'start' })
     }
@@ -1147,15 +1141,13 @@ export default function AssessmentFindingsPage({
             </aside>
           </div>
 
-          {selectedFinding && (
-            <Modal
-              open={confirmingAddressed}
-              danger
-              modalHeading="Mark this finding as addressed?"
-              primaryButtonText="Mark addressed"
-              secondaryButtonText="Cancel"
-              onRequestSubmit={() => void addressFinding()}
-              onRequestClose={() => setConfirmingAddressed(false)}
+          {selectedFinding && confirmingAddressed && (
+            <ConfirmDialog
+              title="Mark this finding as addressed?"
+              action="Mark addressed"
+              icon={CheckmarkOutline}
+              onClose={() => setConfirmingAddressed(false)}
+              onConfirm={addressFinding}
             >
               <p>
                 Do this once the problem has been dealt with. It cannot be
@@ -1164,7 +1156,7 @@ export default function AssessmentFindingsPage({
                 {selectedRecommendations.length === 0 &&
                   ' It does not have a recommendation yet.'}
               </p>
-            </Modal>
+            </ConfirmDialog>
           )}
         </>
       ) : activeTab === 'recommendations' ? (

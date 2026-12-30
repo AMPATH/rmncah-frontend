@@ -199,6 +199,21 @@ describe('add user', () => {
     });
     expect(await screen.findByText(/Invitation sent to/)).toBeTruthy();
   });
+
+  it('says so when the account was created but the email failed', async () => {
+    mocked.createUser.mockResolvedValue({ ...user('u9', 'Test', 'Mentor 01'), invitationSent: false });
+    mocked.getUser.mockResolvedValue(user('u9', 'Test', 'Mentor 01', { status: 'PENDING' }));
+    mocked.roleAssignmentsOf.mockResolvedValue([]);
+    renderAt('/platform/users/new');
+
+    fireEvent.change(await screen.findByLabelText('First name'), { target: { value: 'Test' } });
+    fireEvent.change(screen.getByLabelText('Last name'), { target: { value: 'Mentor 01' } });
+    fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'test.mentor01@mpdsr.test' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Add and send invitation' }));
+
+    expect(await screen.findByText(/was not sent. Use Resend invitation/)).toBeTruthy();
+    expect(screen.queryByText(/Invitation sent to/)).toBeNull();
+  });
 });
 
 describe('user page', () => {

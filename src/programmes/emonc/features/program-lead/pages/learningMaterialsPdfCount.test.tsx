@@ -16,7 +16,6 @@ vi.mock('../../mentee/services/mentee.service.ts', async (importOriginal) => ({
   requestFile: vi.fn(),
 }))
 
-// pdf.js needs a real browser; one page stands in for the slides.
 vi.mock('../../mentee/services/pdfPages.ts', () => ({
   openPdf: vi.fn().mockResolvedValue({ pageCount: 5, renderPage: vi.fn().mockResolvedValue(undefined), close: vi.fn() }),
 }))

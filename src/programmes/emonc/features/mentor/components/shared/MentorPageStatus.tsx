@@ -6,11 +6,9 @@ interface MentorPageStatusProps {
   assignmentId: string | null
   error: string
   hasData: boolean
-  // Parts that could not be loaded while the rest of the page could.
   warnings?: string[]
 }
 
-// What to show above the content: no facility, an error, still loading or parts that are missing.
 function MentorPageStatus({ assignmentId, error, hasData, warnings = [] }: MentorPageStatusProps) {
   if (!assignmentId) {
     return (

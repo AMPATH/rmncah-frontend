@@ -6,8 +6,6 @@ async function requestData<T>(path: string, init?: RequestInit): Promise<T> {
   return response.data
 }
 
-// The signed-in user's EmONC notifications.
-
 interface ApiNotification {
   id: string
   type: string
@@ -51,12 +49,6 @@ export function notificationKindOf(type: string): NotificationKind {
   return 'other'
 }
 
-/**
- * Converts a backend notification action URL into a frontend route.
- *
- * Only internal EmONC paths are accepted. External URLs, query strings,
- * fragments, encoded paths and malformed paths are rejected.
- */
 export function notificationPathOf(actionUrl: string | null): string | null {
   if (
     !actionUrl ||
@@ -67,7 +59,6 @@ export function notificationPathOf(actionUrl: string | null): string | null {
 
   const path = actionUrl.slice('/emonc'.length)
 
-  // The backend's legacy plural route maps to the current frontend route.
   if (path === '/mentee/cohorts') {
     return '/mentee/cohort'
   }
@@ -121,7 +112,6 @@ export async function deleteNotification(id: string): Promise<void> {
   )
 }
 
-// "Today", "Yesterday", else the date.
 export function formatWhen(date: string, now = new Date()): string {
   const parsed = new Date(date)
 

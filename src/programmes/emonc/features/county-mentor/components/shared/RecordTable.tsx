@@ -21,18 +21,14 @@ import '../../styles/county-mentor.scss'
 export interface Column<Row> {
   key: string
   header: string
-  // Used for sorting, and shown as it is when there is no cell.
   value: (row: Row) => string | number | null
   cell?: (row: Row) => ReactNode
-  // For columns that hold buttons.
   notSortable?: boolean
-  // Other columns are hidden on phones.
   onPhone?: boolean
 }
 
 export interface Filter<Row> {
   key: string
-  // The first choice, e.g. "All facilities".
   all: string
   value: (row: Row) => string
 }
@@ -44,7 +40,6 @@ interface RecordTableProps<Row> {
   rowId: (row: Row) => string
   columns: Column<Row>[]
   filters?: Filter<Row>[]
-  // The text a row is searched by. Leave out for a short list with no search.
   searchText?: (row: Row) => string
   empty: string
 }
@@ -56,7 +51,6 @@ function compare(a: string | number | null, b: string | number | null): number {
   return String(a).localeCompare(String(b))
 }
 
-// A Carbon table with search, filters, sorting and pages. The first column names the row.
 function RecordTable<Row>({ title, description, rows, rowId, columns, filters = [], searchText, empty }: RecordTableProps<Row>) {
   const [search, setSearch] = useState('')
   const [chosen, setChosen] = useState<Record<string, string>>({})
@@ -75,13 +69,11 @@ function RecordTable<Row>({ title, description, rows, rowId, columns, filters = 
   if (sort && sortColumn) {
     found.sort((a, b) => {
       const [first, second] = [sortColumn.value(a), sortColumn.value(b)]
-      // Rows with nothing recorded stay last in both directions.
       if (first === null || second === null) return Number(first === null) - Number(second === null)
       return sort.direction === 'ASC' ? compare(first, second) : compare(second, first)
     })
   }
 
-  // The list can become shorter while a later page is open.
   const lastPage = Math.max(1, Math.ceil(found.length / pageSize))
   const shownPage = Math.min(page, lastPage)
   const shown = found.slice((shownPage - 1) * pageSize, shownPage * pageSize)

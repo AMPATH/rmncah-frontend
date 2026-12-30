@@ -7,7 +7,6 @@ export interface CountyMentorRecord {
     firstName: string
     lastName: string
     email: string
-    // The account was deactivated, so the backend sends only the id.
     isDeactivated: boolean
   }
   totalCohorts: number
@@ -37,7 +36,6 @@ interface ApiCountyMentorsResponse extends Omit<CountyMentorsResponse, 'mentors'
   mentors: (Omit<CountyMentorRecord, 'mentor'> & { mentor: ApiMentor })[]
 }
 
-// The backend leaves out the name and email of a deactivated mentor who still has cohorts.
 function readMentor(mentor: ApiMentor): CountyMentorRecord['mentor'] {
   const isDeactivated = !mentor.firstName && !mentor.lastName && !mentor.email
 
