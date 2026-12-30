@@ -9,7 +9,6 @@ import type { ReportFormat } from '../../services/workflow.service.ts'
 import '../../styles/workflow.scss'
 
 interface ReportDownloadsProps {
-  // Backend paths for each format, e.g. { pdf: '/emonc/reports/county/pdf', xlsx: '/emonc/reports/county/export' }.
   paths: Partial<Record<ReportFormat, string>>
   fileName: string
   assignmentId: string | null
@@ -21,7 +20,6 @@ const FORMAT_LABEL: Record<ReportFormat, string> = {
   xlsx: 'Excel',
 }
 
-// Buttons that download a report as PDF or Excel.
 function ReportDownloads({ paths, fileName, assignmentId, label = 'Download' }: ReportDownloadsProps) {
   const [busy, setBusy] = useState<ReportFormat | null>(null)
   const [error, setError] = useState('')
