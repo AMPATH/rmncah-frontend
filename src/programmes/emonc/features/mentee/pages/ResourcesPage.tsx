@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Button, InlineNotification, Search, Select, SelectItem } from '@carbon/react'
-import { Document, FolderOpen, Play, PresentationFile } from '@carbon/icons-react'
+import { Document, FolderOpen, Locked, Play, PresentationFile } from '@carbon/icons-react'
 
 import MaterialViewer from '../components/MaterialViewer'
 import { canViewInPage } from '../components/materialViewer.helpers.ts'
@@ -10,12 +10,15 @@ import { materialIcon } from '../components/ui/menteeFormat'
 
 import { useMenteeData } from '../hooks/useMenteeData'
 import {
+  completeSectionContent,
   downloadMaterialFile,
+  downloadSectionPdf,
   getMenteeResources,
   saveFile,
   type MenteeResource,
 } from '../services/mentee.service.ts'
 import { openFile } from '../services/openFile.ts'
+import { slidesProgressKey } from '../services/slideProgress.ts'
 
 interface ResourcesPageProps {
   title: string
@@ -31,7 +34,8 @@ export default function ResourcesPage({ title }: ResourcesPageProps) {
   const [selectedModule, setSelectedModule] = useState(ALL_MODULES)
   const [selectedType, setSelectedType] = useState(ALL_TYPES)
   const [busyId, setBusyId] = useState<string | null>(null)
-  const [viewing, setViewing] = useState<MenteeResource | null>(null)
+  // A section's own PDF comes with the section it belongs to.
+  const [viewing, setViewing] = useState<{ resource: MenteeResource; pdf?: Blob } | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
 
   const all = useMemo(() => resources ?? [], [resources])
@@ -67,8 +71,12 @@ export default function ResourcesPage({ title }: ResourcesPageProps) {
   async function handleFile(resource: MenteeResource, mode: 'open' | 'download') {
     if (busyId) return
     setActionError(null)
+    if (resource.section) {
+      await handleOpenSection(resource, resource.section)
+      return
+    }
     if (mode === 'open' && canViewInPage(resource)) {
-      setViewing(resource)
+      setViewing({ resource })
       return
     }
     if (mode === 'open' && !resource.hasFile && resource.externalUrl) {
@@ -89,7 +97,37 @@ export default function ResourcesPage({ title }: ResourcesPageProps) {
     }
   }
 
-  const header = <PageHeader title={title} subtitle="Materials for the modules given to your cohort." />
+  async function handleOpenSection(resource: MenteeResource, section: NonNullable<MenteeResource['section']>) {
+    if (!section.progressId) return
+    setBusyId(resource.id)
+    try {
+      const pdf = await downloadSectionPdf(section.id, section.progressId)
+      if (pdf) setViewing({ resource, pdf })
+      else setActionError(`There are no slides for ${resource.title} yet.`)
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'This section could not be opened.')
+    } finally {
+      setBusyId(null)
+    }
+  }
+
+  // Reading a section here counts the same as reading it in My cohort.
+  async function handleSectionRead(resource: MenteeResource, progressId: string, sectionId: string) {
+    setBusyId(resource.id)
+    setActionError(null)
+    try {
+      await completeSectionContent(progressId, sectionId)
+      await reload()
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'This section could not be marked as read.')
+    } finally {
+      setBusyId(null)
+    }
+  }
+
+  const header = (
+    <PageHeader title={title} subtitle="All the learning materials in your modules: section slides, e-books and videos." />
+  )
 
   if (!resources) {
     return (
@@ -100,6 +138,8 @@ export default function ResourcesPage({ title }: ResourcesPageProps) {
     )
   }
 
+  const viewingPdf = viewing?.pdf
+  const viewingSection = viewing?.resource.section
   const count = (type: MenteeResource['type']) => all.filter((item) => item.type === type).length
 
   return (
@@ -191,7 +231,8 @@ export default function ResourcesPage({ title }: ResourcesPageProps) {
               </thead>
               <tbody>
                 {filteredResources.map((resource) => {
-                  const canOpen = resource.hasFile || Boolean(resource.externalUrl)
+                  const section = resource.section
+                  const canOpen = section ? Boolean(section.progressId) : resource.hasFile || Boolean(resource.externalUrl)
                   const busy = busyId === resource.id
                   return (
                     <tr key={resource.id}>
@@ -214,7 +255,12 @@ export default function ResourcesPage({ title }: ResourcesPageProps) {
                         {resource.duration && <span className="mws-row-title__meta">{resource.duration}</span>}
                       </td>
                       <td className="mws-table__end">
-                        {canOpen ? (
+                        {section?.locked ? (
+                          <span className="mws-row-locked" title="Finish the previous section first">
+                            <Locked size={16} aria-hidden="true" />
+                            <span className="cds--visually-hidden">Locked: finish the previous section first</span>
+                          </span>
+                        ) : canOpen ? (
                           <span className="mws-row-actions">
                             <Button
                               kind="tertiary"
@@ -225,7 +271,7 @@ export default function ResourcesPage({ title }: ResourcesPageProps) {
                             >
                               {busy ? 'Opening...' : 'Open'}
                             </Button>
-                            {resource.hasFile && (
+                            {resource.hasFile && !section && (
                               <Button
                                 kind="ghost"
                                 size="sm"
@@ -250,7 +296,21 @@ export default function ResourcesPage({ title }: ResourcesPageProps) {
         )}
       </Panel>
 
-      <MaterialViewer key={viewing?.id ?? 'none'} material={viewing} onClose={() => setViewing(null)} />
+      <MaterialViewer
+        key={viewing?.resource.id ?? 'none'}
+        material={viewing?.resource ?? null}
+        onClose={() => setViewing(null)}
+        loadFile={viewingPdf ? () => Promise.resolve(viewingPdf) : undefined}
+        markingDone={viewing ? busyId === viewing.resource.id : false}
+        trackPages={
+          viewing && viewingSection?.progressId && !viewingSection.completed
+            ? {
+                key: slidesProgressKey(viewingSection.progressId, viewing.resource.id),
+                onAllSeen: () => handleSectionRead(viewing.resource, viewingSection.progressId!, viewingSection.id),
+              }
+            : undefined
+        }
+      />
     </div>
   )
 }
