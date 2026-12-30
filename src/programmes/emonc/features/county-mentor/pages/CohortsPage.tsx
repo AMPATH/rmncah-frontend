@@ -8,7 +8,6 @@ import { CohortList } from '../components/records/RecordLists'
 import { StatTiles } from '../components/shared/PageParts'
 import { useCountyDirectory } from '../hooks/useCountyDirectory'
 
-// The County Mentor can see every cohort in the county. Only the cohort's mentor can change it.
 function CohortsPage({ title }: { title: string }) {
   const county = useCountyDirectory()
   const submissions = useCohortSubmissions('county', county.assignmentId)
@@ -40,7 +39,6 @@ function CohortsPage({ title }: { title: string }) {
                 { label: 'Average progress', value: progress === null ? '–' : `${progress}%`, detail: 'Across county cohorts' },
               ]}
             />
-            {/* There is only the list until the backend has cohort submissions. */}
             {submissions.items && county.assignmentId ? (
               <Tabs selectedIndex={tab} onChange={({ selectedIndex }) => setTab(selectedIndex)}>
                 <TabList aria-label="Cohort lists">
