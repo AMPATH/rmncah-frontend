@@ -81,7 +81,6 @@ function ChallengesPage({ title }: ChallengesPageProps) {
   }
 
   const { requests, tasks, training } = data
-  // The mentee's own places, else the facility on their profile.
   const facilities: MenteeFacility[] =
     placeFacilities.length > 0
       ? placeFacilities
