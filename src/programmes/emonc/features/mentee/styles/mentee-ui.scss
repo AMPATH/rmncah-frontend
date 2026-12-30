@@ -553,6 +553,26 @@ $mentee-blue-soft: #eff6ff;
     }
   }
 
+  /* The same facts side by side, with the label above */
+
+  .mws-facts--columns {
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    gap: 16px 24px;
+
+    div {
+      display: block;
+    }
+
+    dd {
+      margin-top: 2px;
+      line-height: 1.4;
+    }
+  }
+
+  .mws-cohort {
+    margin-bottom: 20px;
+  }
+
   /* Simple list rows (notifications, cohorts) */
 
   .mws-list {
