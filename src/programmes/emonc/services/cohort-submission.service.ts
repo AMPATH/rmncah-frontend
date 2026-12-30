@@ -1,8 +1,5 @@
 import { AuthError, backendRequest } from '../../../app/auth/services/authApi.ts'
 
-// A Mentor submits a completed cohort, the County Mentor approves or returns it,
-// and then records the result of certifying the Mentor with the Ministry of Health (MOH).
-
 export type CertificationStatus = 'REQUESTED' | 'CERTIFIED' | 'NOT_CERTIFIED'
 
 export interface Certification {
@@ -22,7 +19,6 @@ export interface CohortSubmission {
   notes: string
   submittedAt: string
   reviewedAt: string
-  // The County Mentor who approved or returned it.
   reviewedBy: string
   reviewComments: string
   certification: Certification | null
@@ -84,8 +80,6 @@ function toSubmission(item: ApiSubmission): CohortSubmission {
 
 const headers = (assignmentId: string) => ({ 'x-organization-assignment-id': assignmentId })
 
-// "mine" is for the Mentor and "county" for the County Mentor. The newest comes first.
-// Gives null when the backend does not have submissions yet, so the screens stay hidden.
 export async function getCohortSubmissions(list: 'mine' | 'county', assignmentId: string): Promise<CohortSubmission[] | null> {
   try {
     const { data } = await backendRequest<ApiSubmission[]>(`/emonc/cohorts/submissions/${list}`, { headers: headers(assignmentId) })
@@ -120,7 +114,6 @@ export function recordCertification(id: string, values: Certification, assignmen
     'PATCH',
     {
       status: values.status,
-      // Only a certified mentor has a certificate.
       certificateNumber: isCertified ? values.certificateNumber.trim() : undefined,
       issuedAt: isCertified ? values.issuedAt : undefined,
       notes: values.notes.trim() || undefined,
