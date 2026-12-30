@@ -16,7 +16,6 @@ interface DirectoryPageProps {
   children: (directory: CountyDirectory, onOpen: (record: OpenRecord) => void) => ReactNode
 }
 
-// The Mentors, Mentees and Cohorts pages: a list, and the record opened from it.
 function DirectoryPage({ title, description, county, action, children }: DirectoryPageProps) {
   const { assignmentId, directory, error, loading, reload } = county
   const [trail, setTrail] = useState<OpenRecord[]>([])
@@ -24,7 +23,6 @@ function DirectoryPage({ title, description, county, action, children }: Directo
 
   return (
     <div className="county-page">
-      {/* The list stays in the page while a record is open, so its search and filters are kept. */}
       <div hidden={trail.length > 0}>
         <PageHeader title={title} description={description} loading={loading} onRefresh={reload} action={action} />
         {notice && (
