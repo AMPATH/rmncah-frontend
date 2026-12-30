@@ -27,8 +27,6 @@ export default function Sidebar({
 }: SidebarProps) {
   const [collapsedByUser, setCollapsedByUser] = useState<boolean>(false)
 
-  // The phone menu always shows its wording, even if the sidebar was
-  // collapsed on a wider screen.
   const collapsed = collapsedByUser && !mobileOpen
 
   function toggleSidebar() {
@@ -81,7 +79,6 @@ export default function Sidebar({
           </div>
 
           <div className="sidebar__user-info">
-            {/* An account without a name shows its role instead. */}
             <strong>{userName || roleLabel}</strong>
             {userName && <span>{roleLabel}</span>}
             <span>EmONC Workspace</span>
