@@ -29,6 +29,7 @@ import {
   TrashCan,
 } from '@carbon/icons-react'
 
+import ConfirmDialog from '../../mentor/components/cohorts/ConfirmDialog'
 import {
   createProgramLeadTrainingModule,
   deleteProgramLeadTrainingModule,
@@ -537,41 +538,37 @@ const TrainingModulesPage = ({
         />
       )}
 
-      <Modal
-        open={deleteTarget !== null}
-        danger
-        size="sm"
-        modalHeading={deleteTarget ? `Delete "${deleteTarget.title}"?` : ''}
-        primaryButtonText={isActing ? 'Deleting...' : 'Delete module'}
-        secondaryButtonText="Cancel"
-        primaryButtonDisabled={isActing}
-        onRequestSubmit={() => void confirmDeleteModule()}
-        onRequestClose={() => {
-          if (!isActing) setDeleteTarget(null)
-        }}
-      >
-        <p className="program-modules__delete-text">
-          The module, its sections, learning materials and quizzes will be
-          deleted. This cannot be undone.
-        </p>
-
-        {deleteTarget?.status === 'Published' && (
+      {deleteTarget && (
+        <ConfirmDialog
+          danger
+          title={`Delete "${deleteTarget.title}"?`}
+          action="Delete module"
+          onClose={() => setDeleteTarget(null)}
+          onConfirm={confirmDeleteModule}
+        >
           <p className="program-modules__delete-text">
-            This module is published. It will be unpublished first, so
-            mentors can no longer give it to cohorts.
+            The module, its sections, learning materials and quizzes will be
+            deleted. This cannot be undone.
           </p>
-        )}
 
-        {deleteError && (
-          <InlineNotification
-            kind="error"
-            lowContrast
-            hideCloseButton
-            title="Not deleted."
-            subtitle={deleteError}
-          />
-        )}
-      </Modal>
+          {deleteTarget.status === 'Published' && (
+            <p className="program-modules__delete-text">
+              This module is published. It will be unpublished first, so
+              mentors can no longer give it to cohorts.
+            </p>
+          )}
+
+          {deleteError && (
+            <InlineNotification
+              kind="error"
+              lowContrast
+              hideCloseButton
+              title="Not deleted."
+              subtitle={deleteError}
+            />
+          )}
+        </ConfirmDialog>
+      )}
 
       <ImportPdfModal
         open={isImportOpen}
