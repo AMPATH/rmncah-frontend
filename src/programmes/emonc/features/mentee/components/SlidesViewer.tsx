@@ -8,11 +8,9 @@ import type { OpenedPdf } from '../services/pdfPages.ts'
 interface SlidesViewerProps {
   file: Blob
   title: string
-  // Called each time a slide has been drawn, with its number and the total.
   onPageShown?: (page: number, count: number) => void
 }
 
-// Shows a PDF one slide at a time, with Previous and Next, inside the page.
 function SlidesViewer({ file, title, onPageShown }: SlidesViewerProps) {
   const frameRef = useRef<HTMLDivElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
@@ -50,7 +48,6 @@ function SlidesViewer({ file, title, onPageShown }: SlidesViewerProps) {
     if (!pdf || !canvas || !frame) return
     let cancelled = false
     const width = Math.max(320, Math.min(frame.clientWidth || 960, 1200))
-    // Drawing is async, so the "drawing" flag is set from the promise only.
     Promise.resolve()
       .then(() => {
         if (!cancelled) setDrawing(true)
