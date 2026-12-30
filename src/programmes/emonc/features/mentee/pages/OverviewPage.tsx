@@ -26,7 +26,6 @@ interface OverviewPageProps {
   onNavigate?: (path: string) => void
 }
 
-// The dashboard is needed; the rest of the page still shows without the others.
 async function loadOverview(placeId: string | null) {
   const [overview, history, support, notifications] = await Promise.allSettled([
     getMenteeOverview(),
@@ -36,7 +35,6 @@ async function loadOverview(placeId: string | null) {
   ])
   if (overview.status === 'rejected') throw overview.reason
 
-  // Every past cohort when the report can be read, else the current one.
   const current = overview.value.cohort
   const cohorts: MenteeCohort[] =
     history.status === 'fulfilled' && history.value.length > 0
