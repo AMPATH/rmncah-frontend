@@ -11,7 +11,6 @@ import type { UserRole } from '../config/roles'
 import { getEmoncRoles } from '../config/roleAccess'
 import { navigationByRole } from '../config/navigation'
 
-// County Mentor pages
 import CountyMentorOverviewPage from '../features/county-mentor/pages/OverviewPage'
 import CountyMentorsPage from '../features/county-mentor/pages/MentorsPage'
 import CountyCohortsPage from '../features/county-mentor/pages/CohortsPage'
@@ -20,10 +19,8 @@ import CountyFacilitiesPage from '../features/county-mentor/pages/FacilitiesPage
 import CountyFeedbackPage from '../features/county-mentor/pages/FeedbackPage'
 import CountyReportsPage from '../features/county-mentor/pages/ReportsPage'
 
-// Facility Assessments
 import FacilityAssessmentsPage from '../features/facility-assessments/pages/FacilityAssessmentsPage'
 
-// Program Lead pages
 import ProgramLeadOverviewPage from '../features/program-lead/pages/OverviewPage'
 import TrainingModulesPage from '../features/program-lead/pages/TrainingModulesPage'
 import ModuleSectionsPage from '../features/program-lead/pages/ModuleSectionsPage'
@@ -32,7 +29,6 @@ import AssessmentQuestionsPage from '../features/program-lead/pages/AssessmentQu
 import ProgramLeadReportsPage from '../features/program-lead/pages/ReportsPage'
 import ModuleLibraryPage from '../features/program-lead/pages/ModuleLibraryPage'
 
-// Mentor pages
 import MentorOverviewPage from '../features/mentor/pages/OverviewPage'
 import MyCohortsPage from '../features/mentor/pages/MyCohortsPage'
 import MenteesPage from '../features/mentor/pages/MenteesPage'
@@ -42,7 +38,6 @@ import ResourcesPage from '../features/mentor/pages/ResourcesPage'
 import CohortSubmissionsPage from '../features/mentor/pages/CohortSubmissionsPage'
 import FeedbackPage from '../features/mentor/pages/FeedbackPage'
 
-// Mentee pages
 import MenteeOverviewPage from '../features/mentee/pages/OverviewPage'
 import MyLearningPage from '../features/mentee/pages/MyLearningPage'
 import SchedulePage from '../features/mentee/pages/SchedulePage'
@@ -52,7 +47,6 @@ import MenteeFeedbackPage from '../features/mentee/pages/FeedbackPage'
 import MenteeChallengesPage from '../features/mentee/pages/ChallengesPage'
 import MenteeReportPage from '../features/mentee/pages/ReportPage'
 
-// Shared EmONC notifications
 import NotificationsBell from '../features/notifications/components/NotificationsBell'
 
 import './App.scss'
@@ -60,7 +54,6 @@ import './App.scss'
 const DEFAULT_PATH = '/program-lead/overview'
 const EMONC_PREFIX = '/emonc'
 
-// Old mentee addresses, kept so saved links still open the right page.
 const RENAMED_PATHS: Record<string, string> = {
   '/mentee/learning': '/mentee/cohort',
   '/mentee/resources': '/mentee/modules',
@@ -85,18 +78,15 @@ function App() {
 
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false)
 
-  // Derive EmONC access exclusively from the authenticated user.
   const user = state.status === 'signedIn' ? state.user : null
   const availableRoles = getEmoncRoles(user)
 
-  // Identify the requested internal EmONC route.
   const rawPath = location.pathname.startsWith(EMONC_PREFIX)
     ? location.pathname.slice(EMONC_PREFIX.length) || DEFAULT_PATH
     : DEFAULT_PATH
 
   const requestedPath = RENAMED_PATHS[rawPath] ?? rawPath
 
-  // Determine which role owns the requested route.
   const matchedRole = (
     Object.keys(navigationByRole) as UserRole[]
   ).find((role) =>
@@ -105,21 +95,17 @@ function App() {
       .some((item) => item.path === requestedPath),
   )
 
-  // Keep the requested role when it is assigned to this user.
-  // Otherwise, use the user's first assigned EmONC role.
   const activeRole =
     matchedRole && availableRoles.includes(matchedRole)
       ? matchedRole
       : availableRoles[0]
 
-  // Used only for safe navigation calculations.
   const navigationRole: UserRole = activeRole ?? 'program-lead'
 
   const defaultPath = activeRole
     ? getRoleDefaultPath(activeRole)
     : DEFAULT_PATH
 
-  // Resolve the active page using the authenticated role.
   const activePath = activeRole
     ? matchedRole && availableRoles.includes(matchedRole)
       ? requestedPath
@@ -134,8 +120,6 @@ function App() {
 
   const pageTitle = activeItem?.label ?? 'Overview'
 
-  // Redirect users to their assigned role's default page.
-  // Users without a recognized EmONC role return to programme selection.
   useEffect(() => {
     if (!activeRole) {
       navigate('/', { replace: true })
@@ -158,7 +142,6 @@ function App() {
     return null
   }
 
-  // Navigate only to pages belonging to roles assigned to this user.
   function handleNavigate(path: string) {
     const targetRole = (
       Object.keys(navigationByRole) as UserRole[]
@@ -185,7 +168,6 @@ function App() {
   }
 
   function renderPage() {
-    // County Mentor
     if (
       activeRole === 'county-mentor' &&
       activePath === '/county-mentor/overview'
@@ -240,7 +222,6 @@ function App() {
       return <CountyReportsPage title={pageTitle} />
     }
 
-    // Program Lead
     if (
       activeRole === 'program-lead' &&
       activePath === '/program-lead/overview'
@@ -305,7 +286,6 @@ function App() {
       )
     }
 
-    // Mentor
     if (
       activeRole === 'mentor' &&
       activePath === '/mentor/facility-assessments'
@@ -369,7 +349,6 @@ function App() {
       return <FeedbackPage title={pageTitle} />
     }
 
-    // Mentee
     if (
       activeRole === 'mentee' &&
       activePath === '/mentee/overview'
