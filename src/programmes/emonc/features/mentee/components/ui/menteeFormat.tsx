@@ -39,7 +39,6 @@ export const assessmentTone: Record<AssessmentStatus, Tone> = {
   'Not passed': 'red',
 }
 
-// "Mon 21 Dec, 09:00 – 13:00", across days when it runs longer.
 export function formatSessionTime(session: Pick<MenteeSession, 'startDate' | 'startTime' | 'endDate' | 'endTime'>): string {
   const day = (date: string) =>
     new Date(`${date.slice(0, 10)}T00:00:00`).toLocaleDateString('en-GB', {
