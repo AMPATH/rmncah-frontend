@@ -42,14 +42,12 @@ function submissionFacts(submission: Submission): [string, ReactNode][] {
   return facts
 }
 
-// Sends a completed cohort to the County Mentor and shows what they decided.
 function CohortSubmission({ cohort, assignmentId }: { cohort: MyCohort; assignmentId: string }) {
   const { items, error, reload } = useCohortSubmissions('mine', assignmentId)
   const [submitting, setSubmitting] = useState(false)
   const [notes, setNotes] = useState('')
   const [message, setMessage] = useState('')
 
-  // The backend does not have submissions yet, or they are still loading.
   if (!items) return null
   if (error) {
     return <InlineNotification kind="error" lowContrast hideCloseButton title="The submission could not be loaded" subtitle={error} />
