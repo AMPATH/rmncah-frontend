@@ -9,19 +9,15 @@ import '../../styles/confirm-dialog.scss'
 
 interface ConfirmDialogProps {
   title: string
-  // The text of the button that goes ahead.
   action: string
   danger?: boolean
   icon?: CarbonIconType
-  // The text of the button that closes the dialog without doing anything.
   backText?: string
   children: ReactNode
-  // Close the dialog here once it has worked. An error is shown in the dialog.
   onConfirm: () => Promise<unknown>
   onClose: () => void
 }
 
-// Asks before doing something. It looks like the sign-out question in the top bar.
 function ConfirmDialog({ title, action, danger, icon, backText = 'Go back', children, onConfirm, onClose }: ConfirmDialogProps) {
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
@@ -46,7 +42,6 @@ function ConfirmDialog({ title, action, danger, icon, backText = 'Go back', chil
       size="xs"
       className={`emonc-confirm${danger ? ' emonc-confirm--danger' : ''}`}
       aria-label={title}
-      // Start at the first field, or at "Go back" when there is none.
       selectorPrimaryFocus="select, textarea, [data-modal-primary-focus]"
       modalHeading={
         <>
