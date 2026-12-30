@@ -26,6 +26,7 @@ import {
   TrashCan,
 } from '@carbon/icons-react'
 
+import ConfirmDialog from '../../mentor/components/cohorts/ConfirmDialog'
 import {
   getProgramLeadModuleSectionsData,
   type ProgramLeadModuleSection,
@@ -1405,24 +1406,20 @@ const AssessmentQuestionsPage = ({
         </div>
       </Modal>
 
-      <Modal
-        open={Boolean(questionToDeactivate)}
-        modalHeading="Deactivate question"
-        primaryButtonText="Deactivate"
-        secondaryButtonText="Cancel"
-        danger
-        primaryButtonDisabled={isActing}
-        onRequestClose={() => {
-          if (!isActing) setQuestionToDeactivate(null)
-        }}
-        onRequestSubmit={() => void handleDeactivateQuestion()}
-        size="sm"
-      >
-        <p>
-          This question will no longer be active in the assessment. The question
-          record will remain in the system.
-        </p>
-      </Modal>
+      {questionToDeactivate && (
+        <ConfirmDialog
+          danger
+          title="Deactivate this question?"
+          action="Deactivate"
+          onClose={() => setQuestionToDeactivate(null)}
+          onConfirm={handleDeactivateQuestion}
+        >
+          <p>
+            This question will no longer be active in the assessment. The question
+            record will remain in the system.
+          </p>
+        </ConfirmDialog>
+      )}
     </div>
   )
 }
