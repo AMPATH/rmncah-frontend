@@ -6,7 +6,6 @@ interface DashboardPanelProps {
   title: string
   description: string
   count?: string
-  // Shown under the list when it has more items than the page shows.
   viewAll?: { label: string; to: string } | null
   children: ReactNode
 }
