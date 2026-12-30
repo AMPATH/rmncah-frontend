@@ -6,7 +6,6 @@ import { formatDate, formatLabel, personName } from '../../../county-mentor/comp
 import type { MentorActionRecord, MentorChallengeRecord, MentorChallengeStatus } from '../../types/mentor-challenge.types'
 import ActionTag from './ActionTag'
 
-// What each status means for the person who reported it.
 const NEXT: Record<MentorChallengeStatus, string> = {
   REPORTED: 'Your County Mentor has not looked at it yet. You can still edit it.',
   UNDER_REVIEW: 'Your County Mentor is looking at it.',
@@ -19,7 +18,6 @@ const NEXT: Record<MentorChallengeStatus, string> = {
 
 interface ChallengeDetailsProps {
   record: MentorChallengeRecord
-  // The actions on this challenge that were given to the Mentor.
   actions: MentorActionRecord[]
   onEdit: () => void
   onOpenAction: (id: string) => void
