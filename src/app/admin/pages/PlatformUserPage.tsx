@@ -76,6 +76,7 @@ function PlatformUserPage() {
   const { data, loading, error, reload } = useAsync(() => load(id), { user: null, roles: [], held: [] });
 
   const [notice, setNotice] = useState<string>((location.state as { notice?: string } | null)?.notice ?? '');
+  const [warning, setWarning] = useState<string>((location.state as { warning?: string } | null)?.warning ?? '');
   const [actionError, setActionError] = useState('');
   const [busy, setBusy] = useState('');
   const [confirmDeactivate, setConfirmDeactivate] = useState(false);
@@ -100,6 +101,7 @@ function PlatformUserPage() {
     setNotice('');
     try {
       await run();
+      setWarning('');
       setNotice(done);
       reload();
     } catch (err) {
@@ -150,6 +152,7 @@ function PlatformUserPage() {
       </div>
 
       {notice && <InlineNotification kind="success" lowContrast title={notice} onClose={() => setNotice('')} />}
+      {warning && <InlineNotification kind="warning" lowContrast title={warning} onClose={() => setWarning('')} />}
       {actionError && <InlineNotification kind="error" lowContrast title="That didn't work" subtitle={actionError} onClose={() => setActionError('')} />}
 
       <div className="platform-card">
