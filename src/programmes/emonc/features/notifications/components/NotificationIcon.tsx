@@ -2,7 +2,6 @@ import { Chat, Education, Help, Notification, UserMultiple } from '@carbon/icons
 
 import type { NotificationKind } from '../services/notifications.service.ts'
 
-// A small round icon showing what a notification is about.
 function NotificationIcon({ kind }: { kind: NotificationKind }) {
   const icon = {
     module: <Education size={16} />,
