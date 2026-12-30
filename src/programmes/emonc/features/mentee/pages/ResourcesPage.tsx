@@ -72,7 +72,7 @@ export default function ResourcesPage({ title }: ResourcesPageProps) {
     if (busyId) return
     setActionError(null)
     if (resource.section) {
-      await handleOpenSection(resource, resource.section)
+      await handleSectionFile(resource, resource.section, mode)
       return
     }
     if (mode === 'open' && canViewInPage(resource)) {
@@ -97,15 +97,21 @@ export default function ResourcesPage({ title }: ResourcesPageProps) {
     }
   }
 
-  async function handleOpenSection(resource: MenteeResource, section: NonNullable<MenteeResource['section']>) {
+  // Downloading a section does not mark it read; opening every slide does.
+  async function handleSectionFile(
+    resource: MenteeResource,
+    section: NonNullable<MenteeResource['section']>,
+    mode: 'open' | 'download',
+  ) {
     if (!section.progressId) return
     setBusyId(resource.id)
     try {
       const pdf = await downloadSectionPdf(section.id, section.progressId)
-      if (pdf) setViewing({ resource, pdf })
-      else setActionError(`There are no slides for ${resource.title} yet.`)
+      if (!pdf) setActionError(`There are no slides for ${resource.title} yet.`)
+      else if (mode === 'download') saveFile(pdf, resource.fileName)
+      else setViewing({ resource, pdf })
     } catch (err) {
-      setActionError(err instanceof Error ? err.message : 'This section could not be opened.')
+      setActionError(err instanceof Error ? err.message : `This section could not be ${mode === 'open' ? 'opened' : 'downloaded'}.`)
     } finally {
       setBusyId(null)
     }
@@ -271,7 +277,7 @@ export default function ResourcesPage({ title }: ResourcesPageProps) {
                             >
                               {busy ? 'Opening...' : 'Open'}
                             </Button>
-                            {resource.hasFile && !section && (
+                            {resource.hasFile && (
                               <Button
                                 kind="ghost"
                                 size="sm"
