@@ -1,8 +1,5 @@
 import { backendRequest } from '../../../../../app/auth/services/authApi.ts'
 
-// Cohort management for the mentor: cohort status, modules given to the
-// cohort, training sessions and pausing or resuming mentees.
-
 export type CohortStatusChange = 'ACTIVE' | 'COMPLETED' | 'CANCELLED'
 export type TrainingType = 'THEORY' | 'PRACTICAL' | 'COMBINED'
 export type SessionStatus = 'PLANNED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED' | 'POSTPONED'
@@ -78,7 +75,6 @@ function text(value: unknown): string {
   return typeof value === 'string' ? value : ''
 }
 
-// Times come back as HH:MM:SS; the form works with HH:MM.
 function shortTime(value: unknown): string {
   return text(value).slice(0, 5)
 }
@@ -87,8 +83,6 @@ function dateOnly(value: unknown): string {
   return text(value).slice(0, 10)
 }
 
-// ---- Cohort status ----
-
 export function changeCohortStatus(cohortId: string, status: CohortStatusChange, assignmentId: string | null) {
   return request<unknown>(
     `/emonc/cohorts/${encodeURIComponent(cohortId)}/status`,
@@ -96,8 +90,6 @@ export function changeCohortStatus(cohortId: string, status: CohortStatusChange,
     assignmentId,
   )
 }
-
-// ---- Modules given to the cohort ----
 
 export async function getPublishedModules(assignmentId: string | null): Promise<PublishedModule[]> {
   const data = await request<unknown>('/emonc/cohort-module-assignments/published-modules', {}, assignmentId)
@@ -138,8 +130,6 @@ export function removeModuleFromCohort(cohortId: string, moduleAssignmentId: str
     assignmentId,
   )
 }
-
-// ---- Training sessions ----
 
 interface ApiSession {
   id: string
@@ -224,8 +214,6 @@ export function deleteSession(sessionId: string, assignmentId: string | null) {
   return request<unknown>(`/emonc/training-sessions/${encodeURIComponent(sessionId)}`, { method: 'DELETE' }, assignmentId)
 }
 
-// ---- Pausing and resuming mentees ----
-
 interface ApiCohortDetail {
   memberships?: {
     menteeId?: string
@@ -234,8 +222,6 @@ interface ApiCohortDetail {
   }[]
 }
 
-// All members of the cohort with their membership status (the mentee list
-// only returns active members, so paused ones come from the cohort itself).
 export async function getCohortMemberStatuses(cohortId: string, assignmentId: string | null): Promise<CohortMemberStatus[]> {
   const data = await request<ApiCohortDetail>(`/emonc/cohorts/${encodeURIComponent(cohortId)}`, {}, assignmentId)
   return (data?.memberships ?? []).map((membership) => ({
