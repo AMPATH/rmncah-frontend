@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Button, InlineNotification } from '@carbon/react'
 import { Checkmark, Document, Education, Locked, TaskComplete } from '@carbon/icons-react'
 
+import CohortDetails from '../components/CohortDetails'
 import MaterialViewer from '../components/MaterialViewer'
 import { materialSectionNumber, sectionSlides } from '../services/sectionSlides.ts'
 import { canViewInPage, isPdf } from '../components/materialViewer.helpers.ts'
@@ -16,6 +17,7 @@ import {
   downloadMaterialFile,
   downloadSectionPdf,
   getMenteeModules,
+  getMenteeOverview,
   markMaterialDone,
   type MenteeMaterial,
   type MenteeModule,
@@ -61,8 +63,15 @@ function formatMinutes(minutes: number): string {
   return [hours ? `${hours} h` : '', rest ? `${rest} min` : ''].filter(Boolean).join(' ')
 }
 
+// The modules are needed; the page still shows without the cohort's details.
+async function loadCohort() {
+  const [modules, overview] = await Promise.allSettled([getMenteeModules(), getMenteeOverview()])
+  if (modules.status === 'rejected') throw modules.reason
+  return { modules: modules.value, overview: overview.status === 'fulfilled' ? overview.value : null }
+}
+
 function MyLearningPage({ title }: MyLearningPageProps) {
-  const { data: modules, loading, error, reload } = useMenteeData(getMenteeModules)
+  const { data, loading, error, reload } = useMenteeData(loadCohort)
   const [busyMaterialId, setBusyMaterialId] = useState<string | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
   // A section's own PDF comes with the section it belongs to.
@@ -177,7 +186,7 @@ function MyLearningPage({ title }: MyLearningPageProps) {
 
   const subtitle = "Work through each module's materials and mark them done as you finish."
 
-  if (!modules) {
+  if (!data) {
     return (
       <div className="mws-page">
         <PageHeader title={title} subtitle={subtitle} />
@@ -186,6 +195,7 @@ function MyLearningPage({ title }: MyLearningPageProps) {
     )
   }
 
+  const { modules, overview } = data
   const cohorts = [...new Set(modules.map((module) => module.cohortName).filter(Boolean))]
   const totalSections = modules.reduce((total, module) => total + module.sections.length, 0)
   const completedSections = modules.reduce((total, module) => total + module.completedSections, 0)
@@ -223,6 +233,10 @@ function MyLearningPage({ title }: MyLearningPageProps) {
           onCloseButtonClick={() => setActionError(null)}
         />
       )}
+
+      <div className="mws-cohort">
+        <CohortDetails overview={overview} />
+      </div>
 
       {modules.length === 0 ? (
         <div className="mws-panel">
