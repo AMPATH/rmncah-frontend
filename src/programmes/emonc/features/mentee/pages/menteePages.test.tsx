@@ -755,7 +755,7 @@ describe('Resources', () => {
       ...resource(`section:${id}`, 'Postpartum haemorrhage'),
       title,
       type: 'Slides',
-      fileName: 'section.pdf',
+      fileName: `${title}.pdf`,
       section: { id, progressId: 'progress-1', locked, completed: false },
     })
     mocked.getMenteeResources.mockResolvedValue([
@@ -769,7 +769,7 @@ describe('Resources', () => {
     expect(await screen.findByText('Management')).toBeTruthy()
     expect(screen.getByText('Locked: finish the previous section first')).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Open Management' })).toBeNull()
-    expect(screen.queryByRole('button', { name: 'Download Recognition' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Download Management' })).toBeNull()
 
     fireEvent.click(screen.getByRole('button', { name: 'Open Recognition' }))
     const dialog = await screen.findByRole('dialog')
@@ -781,6 +781,26 @@ describe('Resources', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: 'Next' }))
     await waitFor(() => expect(mocked.completeSectionContent).toHaveBeenCalledWith('progress-1', 'section-1'))
     expect(mocked.downloadMaterialFile).not.toHaveBeenCalled()
+  })
+
+  it('downloads a section PDF without marking the section read', async () => {
+    const blob = new Blob(['pdf'], { type: 'application/pdf' })
+    mocked.getMenteeResources.mockResolvedValue([
+      {
+        ...resource('section:section-1', 'Postpartum haemorrhage'),
+        title: 'Recognition',
+        fileName: 'Recognition.pdf',
+        section: { id: 'section-1', progressId: 'progress-1', locked: false, completed: false },
+      },
+    ])
+    mocked.downloadSectionPdf.mockResolvedValueOnce(blob)
+    render(<ResourcesPage title="Modules" />)
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Download Recognition' }))
+    await waitFor(() => expect(mocked.saveFile).toHaveBeenCalledWith(blob, 'Recognition.pdf'))
+    expect(mocked.downloadSectionPdf).toHaveBeenCalledWith('section-1', 'progress-1')
+    expect(mocked.completeSectionContent).not.toHaveBeenCalled()
+    expect(screen.queryByRole('dialog')).toBeNull()
   })
 
   it('opens a PowerPoint in the page window with a download, since browsers cannot show it', async () => {
