@@ -13,13 +13,10 @@ function useMenteePlaces() {
   )
 }
 
-// The organisation assignment of the user's first EmONC mentee place, sent to
-// the backend with report requests. Null when the user has none.
 export function useMenteePlaceId(): string | null {
   return useMenteePlaces()[0]?.organizationAssignmentId ?? null
 }
 
-// The facilities where the signed-in user is an EmONC mentee.
 export function useMenteeFacilities(): MenteeFacility[] {
   const facilities = new Map<string, MenteeFacility>()
 
