@@ -39,7 +39,8 @@ export async function createMentorMentee(
   input: CreateMentorMenteeInput,
   countyAssignmentId: string,
 ) {
-  const response = await backendRequest<{ id: string }>(
+  // invitationSent is false when the account was saved but the email failed.
+  const response = await backendRequest<{ id: string; invitationSent?: boolean }>(
     '/users/emonc-mentor-mentees',
     {
       method: 'POST',
