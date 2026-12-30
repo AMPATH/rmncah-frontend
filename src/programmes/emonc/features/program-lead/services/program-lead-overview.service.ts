@@ -60,14 +60,10 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 function normalizeResponse<T>(response: unknown): ApiResponse<T> {
   let payload = response
 
-  // Unwrap the standard backend response:
-  // { success, requestId, message, data, timestamp }
   if (isRecord(payload) && 'data' in payload) {
     payload = payload.data
   }
 
-  // Unwrap the paginated response:
-  // { data: [...], meta: {...} }
   if (isRecord(payload) && 'data' in payload) {
     return {
       data: payload.data as T,
@@ -90,7 +86,6 @@ function normalizeResponse<T>(response: unknown): ApiResponse<T> {
     }
   }
 
-  // Some endpoints, including module sections, return plain arrays.
   if (Array.isArray(payload)) {
     return {
       data: payload as T,
