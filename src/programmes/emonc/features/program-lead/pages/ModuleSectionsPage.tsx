@@ -29,6 +29,7 @@ import {
   Close,
 } from '@carbon/icons-react'
 
+import ConfirmDialog from '../../mentor/components/cohorts/ConfirmDialog'
 import type { ProgramLeadTrainingModule } from '../services/program-lead-training-modules.service'
 
 import {
@@ -947,49 +948,43 @@ const ModuleSectionsPage = ({
         }
       />
 
-      <Modal
-        open={Boolean(sectionPdfToRemove)}
-        danger
-        modalHeading="Remove section PDF"
-        primaryButtonText={pdfBusyId ? 'Removing...' : 'Remove PDF'}
-        secondaryButtonText="Cancel"
-        primaryButtonDisabled={Boolean(pdfBusyId)}
-        onRequestClose={() => {
-          if (!pdfBusyId) setSectionPdfToRemove(null)
-        }}
-        onRequestSubmit={() => void handleRemovePdf()}
-      >
-        <p>
-          Remove <strong>{sectionPdfToRemove?.pdf?.fileName}</strong> from{' '}
-          <strong>{sectionPdfToRemove?.title}</strong>?
-        </p>
+      {sectionPdfToRemove && (
+        <ConfirmDialog
+          danger
+          title="Remove this PDF?"
+          action="Remove PDF"
+          onClose={() => setSectionPdfToRemove(null)}
+          onConfirm={handleRemovePdf}
+        >
+          <p>
+            Remove <strong>{sectionPdfToRemove.pdf?.fileName}</strong> from{' '}
+            <strong>{sectionPdfToRemove.title}</strong>?
+          </p>
 
-        <p>
-          The module cannot be published until this section has a PDF again.
-        </p>
-      </Modal>
+          <p>
+            The module cannot be published until this section has a PDF again.
+          </p>
+        </ConfirmDialog>
+      )}
 
-      <Modal
-        open={Boolean(sectionToDelete)}
-        danger
-        modalHeading="Delete section"
-        primaryButtonText={isSaving ? 'Deleting...' : 'Delete section'}
-        secondaryButtonText="Cancel"
-        primaryButtonDisabled={isSaving}
-        onRequestClose={() => {
-          if (!isSaving) setSectionToDelete(null)
-        }}
-        onRequestSubmit={handleDeleteSection}
-      >
-        <p>
-          Are you sure you want to delete{' '}
-          <strong>{sectionToDelete?.title}</strong>?
-        </p>
+      {sectionToDelete && (
+        <ConfirmDialog
+          danger
+          title="Delete this section?"
+          action="Delete section"
+          onClose={() => setSectionToDelete(null)}
+          onConfirm={handleDeleteSection}
+        >
+          <p>
+            Are you sure you want to delete{' '}
+            <strong>{sectionToDelete.title}</strong>?
+          </p>
 
-        <p>
-          This action will permanently delete the selected section.
-        </p>
-      </Modal>
+          <p>
+            This action will permanently delete the selected section.
+          </p>
+        </ConfirmDialog>
+      )}
     </div>
   )
 }
