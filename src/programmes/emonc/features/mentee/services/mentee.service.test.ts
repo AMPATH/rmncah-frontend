@@ -307,10 +307,20 @@ describe('talking to the backend', () => {
     expect(module).toMatchObject({ materialsLocked: true, materialsUnavailable: false, materials: [] })
   })
 
-  it('lists the materials of every module as resources', async () => {
+  it('lists every section PDF and material of every module as resources', async () => {
     backendWith({ 'section-1': [material('m-1', 1)], 'section-3': [] })
     const resources = await getMenteeResources()
-    expect(resources).toEqual([expect.objectContaining({ id: 'm-1', moduleTitle: 'Postpartum haemorrhage', type: 'Video' })])
+    expect(resources.map((item) => [item.id, item.type, item.section?.locked])).toEqual([
+      ['section:section-1', 'Slides', false],
+      ['section:section-2', 'Slides', true],
+      ['m-1', 'Video', undefined],
+      ['section:section-3', 'Slides', false],
+    ])
+    expect(resources[0]).toMatchObject({
+      moduleTitle: 'Postpartum haemorrhage',
+      section: { id: 'section-1', progressId: 'progress-1' },
+    })
+    expect(resources[3].section?.progressId).toBeNull()
   })
 
   it('gives the current cohort and its modules for the forms', async () => {
