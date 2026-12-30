@@ -44,7 +44,6 @@ afterEach(cleanup)
 describe('County Mentor OverviewPage', () => {
   it('shows only what is waiting, and opens the page that handles it', async () => {
     const onNavigate = openPage()
-    // One transfer, one open feedback and one submitted action.
     expect(await screen.findByText('3 waiting')).toBeTruthy()
 
     fireEvent.click(screen.getByRole('button', { name: /Transfer requests/ }))
