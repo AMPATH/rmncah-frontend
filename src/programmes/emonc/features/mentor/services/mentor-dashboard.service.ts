@@ -9,7 +9,6 @@ import {
   toProgressStatus,
 } from './progressSummary.ts'
 
-// A mentee who has not started this long after joining needs attention.
 export const NOT_STARTED_DAYS = 14
 
 const DAY_MS = 24 * 60 * 60 * 1000
@@ -40,7 +39,6 @@ export interface MentorDashboardCohort {
   status: string
   facility: string | null
   menteesCount: number | null
-  // Mentees by progress; null when progress is unavailable.
   completedCount: number | null
   inProgressCount: number | null
   notStartedCount: number | null
@@ -53,7 +51,6 @@ export interface MentorDashboardSession {
   title: string
   cohortId: string
   cohort: string
-  // The local start time, as "2027-01-04T09:00:00".
   start: string
   sessionType: 'Theory' | 'Practical' | 'Combined'
   location: string | null
@@ -66,7 +63,6 @@ export interface MentorDashboardAttention {
   cohortName: string
   kind: 'failed' | 'not-started'
   reason: string
-  // When the attempt failed, or when the wait to start began.
   since: number
 }
 
@@ -87,13 +83,11 @@ export interface MentorDashboardData {
   sessions: MentorDashboardSession[]
   attention: MentorDashboardAttention[]
   activity: MentorDashboardActivity[]
-  // False when some cohorts are missing from the figures.
   progressAvailable: boolean
   sessionsAvailable: boolean
   warnings: string[]
 }
 
-// What was loaded for one cohort; null marks a part that failed.
 export interface CohortSource {
   cohort: ApiCohort
   report: MentorCohortReport | null
@@ -110,7 +104,6 @@ function is(status: string | null | undefined, expected: string): boolean {
   return status?.trim().toUpperCase() === expected
 }
 
-// Completed and cancelled cohorts are final, so nothing is planned in them.
 function isOpen(cohort: ApiCohort): boolean {
   return is(cohort.status, 'ACTIVE') || is(cohort.status, 'DRAFT')
 }
@@ -146,7 +139,6 @@ function menteeStatus(mentee: ReportMentee) {
   return overallStatus(mentee.modules.map((module) => toProgressStatus(module.status)))
 }
 
-// Submitted quiz and exam attempts, newest first.
 function submittedAttempts(mentee: ReportMentee) {
   return mentee.modules
     .flatMap((module) => module.assessments)
@@ -188,7 +180,6 @@ function toSessions({ cohort, sessions }: CohortSource, now: number): MentorDash
   return sessions
     .filter((session) => {
       if (session.status === 'IN_PROGRESS') return true
-      // A planned session stays listed until its end time has passed.
       const end = timeOf(`${session.endDate}T${session.endTime}`)
       return session.status === 'PLANNED' && end !== null && end >= now
     })
@@ -211,7 +202,6 @@ function toSessions({ cohort, sessions }: CohortSource, now: number): MentorDash
 function toAttention({ cohort, report }: CohortSource, now: number): MentorDashboardAttention[] {
   if (!report || !is(cohort.status, 'ACTIVE')) return []
 
-  // Waiting starts once the mentee has joined and has a module to start.
   const assignedAt = new Map(
     report.assignedModules.map((item) => [item.assignmentId, timeOf(item.assignedAt)]),
   )
@@ -299,7 +289,6 @@ export function buildMentorDashboard(sources: CohortSource[], now = Date.now()):
     activeCohorts: sources.filter(({ cohort }) => is(cohort.status, 'ACTIVE')).length,
     menteesCount: memberIds.includes(null) ? null : new Set(memberIds.flat()).size,
     averageProgress: progressAvailable ? averageOf(averages) : null,
-    // Active cohorts first; the rest keep the backend's order.
     cohorts: [
       ...cohorts.filter((cohort) => cohort.status === 'Active'),
       ...cohorts.filter((cohort) => cohort.status !== 'Active'),
@@ -311,7 +300,6 @@ export function buildMentorDashboard(sources: CohortSource[], now = Date.now()):
           Number(b.inProgress) - Number(a.inProgress) ||
           (timeOf(a.start) ?? 0) - (timeOf(b.start) ?? 0),
       ),
-    // Failed attempts first, then those who have waited longest.
     attention: sources
       .flatMap((source) => toAttention(source, now))
       .sort((a, b) => a.kind.localeCompare(b.kind) || a.since - b.since),
@@ -335,7 +323,6 @@ export async function getMentorDashboardData(assignmentId: string): Promise<Ment
   const sources = await Promise.all(
     cohorts.map(async (cohort): Promise<CohortSource> => {
       const report = await getMentorCohortReport(cohort.id, assignmentId).catch(() => null)
-      // The report lists the assigned modules whose sessions are needed.
       if (!report) return { cohort, report, sessions: null }
       if (!isOpen(cohort)) return { cohort, report, sessions: [] }
 
