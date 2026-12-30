@@ -34,7 +34,6 @@ export default function ResourcesPage({ title }: ResourcesPageProps) {
   const [selectedModule, setSelectedModule] = useState(ALL_MODULES)
   const [selectedType, setSelectedType] = useState(ALL_TYPES)
   const [busyId, setBusyId] = useState<string | null>(null)
-  // A section's own PDF comes with the section it belongs to.
   const [viewing, setViewing] = useState<{ resource: MenteeResource; pdf?: Blob } | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
 
@@ -97,7 +96,6 @@ export default function ResourcesPage({ title }: ResourcesPageProps) {
     }
   }
 
-  // Downloading a section does not mark it read; opening every slide does.
   async function handleSectionFile(
     resource: MenteeResource,
     section: NonNullable<MenteeResource['section']>,
@@ -117,7 +115,6 @@ export default function ResourcesPage({ title }: ResourcesPageProps) {
     }
   }
 
-  // Reading a section here counts the same as reading it in My cohort.
   async function handleSectionRead(resource: MenteeResource, progressId: string, sectionId: string) {
     setBusyId(resource.id)
     setActionError(null)
