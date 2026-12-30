@@ -51,7 +51,6 @@ function CreateMentorMenteeModal({
   const label = roleCode === 'MENTOR' ? 'mentor' : 'mentee'
   const today = getLocalDateKey()
 
-  // Form fields
   const [firstName, setFirstName] = useState('')
   const [lastName, setLastName] = useState('')
   const [email, setEmail] = useState('')
@@ -60,18 +59,14 @@ function CreateMentorMenteeModal({
   const [subCountyId, setSubCountyId] = useState('')
   const [facilityId, setFacilityId] = useState('')
 
-  // Dropdown lists
   const [subCounties, setSubCounties] = useState<Place[]>([])
   const [facilities, setFacilities] = useState<Place[]>([])
 
-  // Form status
   const [tried, setTried] = useState(false)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
-  // The email address, when the account was saved but the invitation was not sent.
   const [notSentTo, setNotSentTo] = useState('')
 
-  // When the modal opens, load the sub-counties of the user's own county.
   useEffect(() => {
     if (!open || !countyId) return
 
@@ -90,9 +85,6 @@ function CreateMentorMenteeModal({
     }
   }, [open, countyId])
 
-  // When a sub-county is picked, load its facilities.
-  // This uses the EmONC route and sends the county assignment, so a County Mentor
-  // does not need the platform facilities permission.
   useEffect(() => {
     if (!subCountyId || !countyAssignmentId) return
 
