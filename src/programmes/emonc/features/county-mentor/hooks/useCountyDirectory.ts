@@ -11,7 +11,6 @@ interface Loaded {
   error: string
 }
 
-// Loads the county's mentors, mentees and cohorts for the signed-in County Mentor.
 export function useCountyDirectory() {
   const { state } = useAuth()
   const user = state.status === 'signedIn' ? state.user : null
@@ -35,7 +34,6 @@ export function useCountyDirectory() {
       .catch((error: unknown) => {
         if (cancelled) return
         const message = error instanceof Error ? error.message : 'Please try again.'
-        // Keep what is already on the page when only a refresh failed.
         setLoaded((previous) => ({ key: requestKey, directory: previous?.directory ?? null, error: message }))
       })
 
