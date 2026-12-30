@@ -19,7 +19,6 @@ import CohortModules from './CohortModules'
 
 const mocked = vi.mocked(service)
 
-// Carbon's dialog and menu use this, which the test browser does not have.
 vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} })
 
 const pph = { assignmentId: 'assignment-1', moduleId: 'module-1', title: 'Postpartum haemorrhage' }
