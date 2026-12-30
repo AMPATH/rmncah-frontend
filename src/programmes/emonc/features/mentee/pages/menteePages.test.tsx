@@ -599,12 +599,21 @@ describe('Assessments', () => {
     render(<AssessmentsPage title="Assessments" />)
 
     expect(await screen.findByText('Opens when every section of the module is done.')).toBeTruthy()
-    expect(screen.getByText(/can't be reopened here yet/)).toBeTruthy()
     expect(screen.queryByRole('button', { name: /PPH final exam/ })).toBeNull()
 
     fireEvent.click(screen.getByRole('button', { name: 'Start: Management quiz' }))
     expect(await screen.findByRole('heading', { name: 'Management quiz' })).toBeTruthy()
     expect(mocked.startQuiz).toHaveBeenCalledWith(expect.objectContaining({ id: 'quiz-new' }))
+  })
+
+  it('continues a quiz the mentee left unfinished', async () => {
+    mocked.getMenteeAssessments.mockResolvedValue([{ ...quiz, id: 'quiz-open', title: 'Open quiz', status: 'In progress' }])
+    mocked.startQuiz.mockResolvedValue({ attemptId: 'attempt-1', attemptNumber: 1, title: 'Open quiz', passMark: 80, questions: [] })
+    render(<AssessmentsPage title="Assessments" />)
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Continue: Open quiz' }))
+    expect(await screen.findByRole('heading', { name: 'Open quiz' })).toBeTruthy()
+    expect(mocked.startQuiz).toHaveBeenCalledWith(expect.objectContaining({ id: 'quiz-open' }))
   })
 })
 
