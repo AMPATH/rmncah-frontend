@@ -1,7 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 
-// Loads one piece of mentee data from the backend, with loading and error
-// states. reload() loads it again and resolves once the new data is shown.
 export function useMenteeData<T>(load: () => Promise<T>) {
   const [data, setData] = useState<T | null>(null)
   const [loading, setLoading] = useState(true)
@@ -9,7 +7,6 @@ export function useMenteeData<T>(load: () => Promise<T>) {
   const [reloadCount, setReloadCount] = useState(0)
   const waiting = useRef<(() => void)[]>([])
 
-  // Keep the latest loader without loading again on every render.
   const loadRef = useRef(load)
   useEffect(() => {
     loadRef.current = load
@@ -38,7 +35,6 @@ export function useMenteeData<T>(load: () => Promise<T>) {
         }
       })
 
-    // An answer for an earlier load is ignored.
     return () => {
       ignore = true
     }
