@@ -335,6 +335,8 @@ export interface MenteeResource {
   fileName: string
   externalUrl: string | null
   duration: string | null
+  // Set when this is a section's own PDF, which opens section by section.
+  section?: { id: string; progressId: string | null; locked: boolean; completed: boolean }
 }
 
 export interface MenteeFeedback {
@@ -696,10 +698,29 @@ export async function getMenteeSessions(): Promise<MenteeSession[]> {
   return (await getMenteeOverview()).sessions
 }
 
+// Everything there is to learn from: each section's PDF, then the module's
+// e-books, slides and videos.
 export async function getMenteeResources(): Promise<MenteeResource[]> {
   const modules = await getMenteeModules()
-  return modules.flatMap((module) =>
-    module.materials.map((material) => ({
+  return modules.flatMap((module) => [
+    ...module.sections.map((section, index) => ({
+      id: `section:${section.id}`,
+      title: section.title,
+      description: `Section ${index + 1}`,
+      type: 'Slides' as const,
+      moduleTitle: module.title,
+      hasFile: true,
+      fileName: 'section.pdf',
+      externalUrl: null,
+      duration: null,
+      section: {
+        id: section.id,
+        progressId: module.progressId,
+        locked: section.locked,
+        completed: section.completed,
+      },
+    })),
+    ...module.materials.map((material) => ({
       id: material.id,
       title: material.title,
       description: material.description,
@@ -710,7 +731,7 @@ export async function getMenteeResources(): Promise<MenteeResource[]> {
       externalUrl: material.externalUrl,
       duration: material.duration,
     })),
-  )
+  ])
 }
 
 export async function getMenteeFeedback(): Promise<MenteeFeedback[]> {
