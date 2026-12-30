@@ -61,7 +61,6 @@ const UPDATES_SHOWN = 6
 const openChallengeStatuses = ['REPORTED', 'UNDER_REVIEW', 'ACKNOWLEDGED', 'IN_PROGRESS']
 const openFeedbackStatuses = ['SUBMITTED', 'UNDER_REVIEW']
 
-// Each request can fail on its own. A null value means that one could not be loaded.
 async function loadOverview(assignmentId: string, countyId: string, userId: string) {
   const orNull = <T,>(request: Promise<T>): Promise<T | null> => request.catch(() => null)
 
@@ -77,8 +76,6 @@ async function loadOverview(assignmentId: string, countyId: string, userId: stri
 }
 
 type OverviewData = Awaited<ReturnType<typeof loadOverview>>
-
-// ---- Needs your action ----
 
 interface ActionItem {
   label: string
@@ -161,8 +158,6 @@ function ActionList({ data, onNavigate }: { data: OverviewData; onNavigate: (pat
   )
 }
 
-// ---- Totals ----
-
 function TotalTiles({ data, onNavigate }: { data: OverviewData; onNavigate: (path: string) => void }) {
   const { mentors, mentees, cohorts, progress } = data.directory ?? {}
   const active = cohorts?.filter((cohort) => cohort.status === 'ACTIVE').length ?? 0
@@ -202,7 +197,6 @@ function TotalTiles({ data, onNavigate }: { data: OverviewData; onNavigate: (pat
           key={tile.label}
           href={`/emonc${tile.path}`}
           onClick={(event: MouseEvent | KeyboardEvent) => {
-            // Ctrl or Cmd click still opens a new tab.
             if (event.ctrlKey || event.metaKey || event.shiftKey) return
             event.preventDefault()
             onNavigate(tile.path)
@@ -219,8 +213,6 @@ function TotalTiles({ data, onNavigate }: { data: OverviewData; onNavigate: (pat
   )
 }
 
-// ---- Mentor progress ----
-
 const mentorHeaders = [
   { key: 'name', header: 'Mentor' },
   { key: 'cohorts', header: 'Cohorts' },
@@ -231,8 +223,6 @@ const mentorHeaders = [
 const NO_COHORT = 102
 const NOT_RECORDED = 101
 
-// Lowest progress first, so the mentors who may need support are on top.
-// Mentors with nothing recorded get a number above 100, which keeps them last.
 function getMentorRows(mentors: CountyMentor[]) {
   return mentors
     .map((mentor) => ({
@@ -309,8 +299,6 @@ function MentorProgress({ data, onNavigate }: { data: OverviewData; onNavigate: 
   )
 }
 
-// ---- Recent updates ----
-
 function getUpdates(feedback: CountyFeedbackRecord[] | null, challenges: CountyChallengeRecord[] | null) {
   return [
     ...(feedback ?? []).map((item) => ({
@@ -373,8 +361,6 @@ function RecentUpdates({ data, onNavigate }: { data: OverviewData; onNavigate: (
   )
 }
 
-// ---- Page ----
-
 function LoadingOverview() {
   return (
     <div className="county-home__grid" role="status" aria-label="Loading the overview">
@@ -402,7 +388,6 @@ function OverviewPage({ title, onNavigate }: OverviewPageProps) {
   const [loaded, setLoaded] = useState<{ key: string; data: OverviewData } | null>(null)
 
   const requestKey = `${assignmentId}:${reloadKey}`
-  // The numbers already on the page stay visible while they refresh.
   const data = loaded?.key.startsWith(`${assignmentId}:`) ? loaded.data : null
   const refreshing = loaded?.key !== requestKey
 
