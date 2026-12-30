@@ -72,7 +72,7 @@ describe('MentorsPage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Mentors' }))
     fireEvent.click(screen.getByRole('button', { name: 'Low Mentor' }))
     fireEvent.click(screen.getByRole('button', { name: 'Deactivate account' }))
-    fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Deactivate' }))
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Deactivate' }))
 
     expect(await screen.findByText("Low Mentor's account is deactivated.")).toBeTruthy()
     expect(request).toHaveBeenCalledWith('/mentors/m2/deactivate', expect.objectContaining({ method: 'PATCH' }))
