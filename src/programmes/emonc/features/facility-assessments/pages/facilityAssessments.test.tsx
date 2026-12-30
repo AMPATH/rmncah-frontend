@@ -122,7 +122,6 @@ describe('FacilityAssessmentsPage', () => {
     vi.mocked(client.submitBackendAssessment).mockResolvedValue({ assessment: draft, score: null })
     await openDraft()
     expect(screen.getByText('Only score YES if cold chain is maintained.')).toBeTruthy()
-    // Only the question that is not required says so.
     expect(screen.getAllByText('(optional)')).toHaveLength(1)
 
     fireEvent.click(screen.getByRole('button', { name: 'Submit assessment' }))
@@ -167,7 +166,6 @@ describe('FacilityAssessmentsPage', () => {
 
     await openDraft()
     await wait(1000)
-    // The draft was started two days before it was opened here.
     expect(savedAnswers()).toEqual({ 'PROF.DATE': '2026-12-22', 'PROF.START_DATE': '2026-12-20' })
     fireEvent.click(screen.getByRole('button', { name: 'Submit assessment' }))
     await wait()
